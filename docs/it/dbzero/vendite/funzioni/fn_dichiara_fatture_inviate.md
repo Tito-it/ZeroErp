@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/vendite/manual/fn_dichiara_fatture_inviate.md" %}
 # ⚙️ Funzione `fn_dichiara_fatture_inviate`
 
 ```sql

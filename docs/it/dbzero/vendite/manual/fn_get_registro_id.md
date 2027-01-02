@@ -1,102 +1,88 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_get_registro_id`
 
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-**Approfondimento tabelle:**
+> Approfondimento tabelle:
 >
-• [config.tipi_doc_fiscale](/dbzero/config/tabelle/tipi_doc_fiscale)  
-> • [vendite.tipi_doc_fiscale_registri](/dbzero/vendite/manual/tipi_doc_fiscale_registri)  
-> • [vendite.registri_fatturazione](/dbzero/vendite/tabelle/registri_fatturazione)  
+> * [vendite.tipi_doc_fiscale_registri](/dbzero/vendite/tabelle/tipi_doc_fiscale_registri) — il collegamento fra tipo documento, natura e registro
+> * [vendite.registri_fatturazione](/dbzero/vendite/tabelle/registri_fatturazione) — il registro, con la sua azienda e la sua utility
+> * [config.tipi_doc_fiscale](/dbzero/config/tabelle/tipi_doc_fiscale) — il vocabolario dei tipi documento
 >
-**Approfondimento funzioni:**
+> Approfondimento funzioni:
 >
-• [vendite.fn_get_anno_registro](/dbzero/vendite/funzioni/fn_get_anno_registro)  
-> • [vendite.fn_get_next_progressivo](/dbzero/vendite/funzioni/fn_get_next_progressivo)  
+> * [vendite.fn_lookup_registro_id](/dbzero/vendite/funzioni/fn_lookup_registro_id) — la ricerca, che non solleva mai
+> * [vendite.fn_get_registro_documento](/dbzero/vendite/funzioni/fn_get_registro_documento) — la stessa domanda per le altre famiglie di documento
 >
+> Guide:
+>
+> * [Numerazione dei documenti e codici automatici](/guide/numerazione-documenti-e-codici) — registri e famiglie di documento
+
+---
+
 ### 🎯 Scopo Principale
-(latest review 27-01-2026)
-La funzione **`vendite.fn_get_registro_id`** risolve il registro di fatturazione
-in base al mapping **tipo documento → registro**, considerando utility/emittente se presenti.
+
+Dà il registro e la serie su cui numerare una fattura, dal tipo documento e dalla natura, e si ferma se non si risolvono.
+
+È la funzione di chi **scrive**. Chi deve solo sapere, per esempio una lista che mostra una previsione, usa
+`vendite.fn_lookup_registro_id`, che in mancanza risponde vuoto.
 
 ---
 
-### Parametri di input
+### La ricerca sta tutta nel lettore
 
-| Parametro | Tipo | Descrizione |
-| --- | --- | --- |
-| `p_tipo_doc_fiscale_id` | `config.tipi_doc_fiscale.id%TYPE` | Tipo documento fiscale. |
-| `p_utility_id` | `config.utilities.id%TYPE` | Utility di riferimento (opzionale). |
-| `p_emittente_soggetto_ruolo_id` | `anagrafiche.soggetti_ruoli.id%TYPE` | Emittente fiscale (opzionale). |
+Questa funzione non cerca niente da sé: chiama il lettore e trasforma una risposta vuota in un errore. La regola è
+quella:
 
----
+1. il registro dell'azienda dedicato a quella **utility**;
+2. in mancanza, il registro dell'azienda che vale per **tutte** le utility.
 
-### Regola applicata
-
-1. tipo_doc + utility + emittente
-2. tipo_doc + utility
-3. tipo_doc + emittente
-4. tipo_doc (generico)
-5. Se assente → errore bloccante.
+L'**azienda** è sempre esatta. Il parametro si può omettere nella chiamata, ma senza azienda non si trova nessun
+registro. La **natura**, se manca, è la fattura.
 
 ---
 
-### Note operative
+### ⚠️ La natura è un filtro esatto, non un ripiego
 
-* Funzione pensata per la numerazione e per i processi che richiedono il registro contabile.
-* Le varianti sono gestite tramite registri con utility/emittente valorizzati.
+Se per la nota di credito non c'è un collegamento, la risposta è `E_CONFIG_MANCANTE`. Ripiegare sulla fattura emetterebbe
+una nota di credito nel registro delle fatture, in silenzio.
+
+Il lettore restituisce anche la natura risolta: è così che qui si distingue «natura non risolta» da «registro non
+trovato» senza rifare il calcolo.
 
 ---
 
+### La serie esce insieme al registro
+
+È il collegamento a saperla. Serve quando due nature devono numerare separate **dentro** lo stesso registro.
+
+⚠️ Esce com'è scritta sul collegamento: vuota vuol dire «vale la serie predefinita del registro», e la risolve chi
+numera. Sostituirla qui scriverebbe il default dentro la colonna della serie delle fatture, dove oggi c'è vuoto.
+
+⭐ «Registro proprio o serie dedicata?» diventa così una scelta di configurazione, che appartiene all'azienda:
+
+| Il collegamento dice | Effetto |
+| --- | --- |
+| stesso registro, con una serie | le note di credito numerano in una serie a parte dentro il registro delle fatture |
+| un altro registro | un sezionale proprio, con contatore e politica di azzeramento suoi |
 
 ---
 
-### 🔄 rev 2026-08-18 — la natura entra, la SERIE esce
+### Codici errore
 
-Brief: `brief-design-note-credito-resi` (slice **N2**).
+* `E_VENDITE_CHIAMATA_NON_VALIDA` — tipo documento assente o non positivo. È un errore tecnico: il tipo arriva da
+  un'attività già approvata, dove è obbligatorio, quindi un vuoto è un guasto del programma e non una dimenticanza.
+* `E_CONFIG_MANCANTE` — natura non risolta, oppure nessun registro per quella coppia, azienda e utility.
 
-La firma e il **tipo di ritorno** sono cambiati (`DROP` + `CREATE`: un
-`CREATE OR REPLACE` non cambia un tipo di ritorno):
+---
 
-```text
-prima    fn_get_registro_id(tipo_doc, utility, emittente)          → bigint
-ora      fn_get_registro_id(tipo_doc, NATURA, utility, emittente)  → TABLE(registro_id, serie)
-```
+### Test
 
-La natura entra in **seconda posizione**, accanto al tipo documento, perché i due
-sono la coppia che identifica la riga di mapping; utility ed emittente restano il
-raffinamento.
-
-#### ⚠️ La natura è un filtro ESATTO, non un livello di fallback
-
-Il fallback a quattro livelli (utility+emittente → utility → emittente → nessuno
-dei due) è la gerarchia di specificità del **registro** e resta identico. La
-natura no: se il mapping per `(tipo_doc, NOTA_CREDITO)` non esiste, la risposta è
-`E_CONFIG_MANCANTE`. Ripiegare sulla fattura emetterebbe **una nota di credito
-nel registro delle fatture**, in silenzio.
-
-#### Perché restituisce anche la serie
-
-Perché è il mapping a saperlo, e perché `vendite.fatture.serie` **non era mai
-stata scritta dalla pipeline**: restava `NULL` e la numerazione cadeva sul
-`serie_default` del registro. Va benissimo finché esiste una serie sola per
-registro; smette di funzionare nel momento in cui due nature devono numerare
-separate **dentro** lo stesso registro.
-
-⚠️ La serie esce **grezza** (l'override del mapping), non `COALESCE`-ata sul
-default del registro: scrivere il default dentro `fatture.serie`, dove oggi c'è
-`NULL`, cambierebbe il valore di una colonna **su documenti già emessi**.
-
-#### ⭐ E così «registro proprio o serie dedicata?» diventa una riga di seed
-
-| Se il seed dice… | Effetto |
-|---|---|
-| stesso `registro_id`, `serie = 'NC'` | le note di credito numerano in una serie a parte **dentro** il registro vendite |
-| `registro_id` diverso | **sezionale proprio**, progressivo e `reset_policy` indipendenti |
-
-Entrambe funzionano **senza una riga di codice diversa**. È la forma che il
-progetto usa per le scelte che appartengono all'azienda e non allo sviluppatore.
-⭐ La scelta è stata il **sezionale proprio** (D-NC-3b), e lo dice il seed, non
-questa funzione.
+* `db/pgtap/vendite/test-registro-documento-previsto-v1.sql` — solleva dove il lettore tace, e dà lo stesso registro del
+  lettore.
+* `db/pgtap/vendite/test-registri-per-emittente-v1.sql` — il registro trovato è dell'azienda giusta.
+* `db/pgtap/vendite/test-registro-fattura-nasce-con-emittente-v1.sql` — un'azienda appena nata risolve ogni coppia.
 
 ---
 

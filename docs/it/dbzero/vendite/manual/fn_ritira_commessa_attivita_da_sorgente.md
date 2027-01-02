@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_ritira_commessa_attivita_da_sorgente`
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
 > 👀 **Vedi anche**
 >
@@ -23,7 +23,7 @@
 
 ### 🎯 Scopo Principale
 
-**Il ritiro: il documento riprende ciò che aveva spinto.** Porta ad `ANNULLATA`
+Il ritiro: il documento riprende ciò che aveva spinto. Porta ad `ANNULLATA`
 le sole righe di commessa in **`NON_EMESSA`** della sorgente indicata, e lascia
 una riga di registro **per ciascuna**. Restituisce **quante** ne ha ritirate.
 
@@ -52,11 +52,12 @@ fatturabile, e l'unico modo di uscirne sarebbe **essere fatturato**.
 
 Insieme coprono il piano, e nessuna delle due invade l'altra.
 
-⚠️ Le righe **sourceless** — `ONERE` e `RETTIFICA` — non hanno sorgente e il
-ritiro per sorgente **non le trova**. È corretto: per l'onere la via è
-`fn_annulla_commessa_attivita`, per la rettifica
-`fn_annulla_accredito_riga_reso`. È la stessa distinzione **origine / natura**
-dell'annullo manuale.
+⚠️ Le righe **senza documento** — l'onere caricato a mano e la rettifica di un accredito — il
+ritiro **non le trova**. È corretto: per l'onere a mano la via è `fn_annulla_commessa_attivita`, per la
+rettifica `fn_annulla_accredito_riga_reso`.
+
+⭐ Conta la **provenienza**, non il tipo di movimento. Un onere che nasce da un ordine o da una bolla (il
+trasporto addebitato, per esempio) ha il suo documento, e si ritira con quello.
 
 ---
 
@@ -94,11 +95,7 @@ Una riga di `vendite.commesse_attivita_log` — evento
 **`RIGA_RITIRATA_DA_SORGENTE`** — **per riga ritirata**, con il motivo, lo stato
 precedente, la sorgente, il `segment_key`, il prezzo e il tipo movimento.
 
-Senza, «il lavoro è sparito» diventa indistinguibile da un difetto — che è
-esattamente il male da cui nasce il cantiere.
-
-ℹ️ La colonna `evento` non ha `CHECK` né tabella-vocabolario: **nessun seed da
-estendere**.
+Senza, «il lavoro è sparito» diventa indistinguibile da un difetto.
 
 ---
 
@@ -106,8 +103,7 @@ estendere**.
 
 1. **fotografa** le righe `NON_EMESSA` della sorgente — *prima* di annullarle:
    lo stato precedente è ciò che il registro deve raccontare, e l'`UPDATE` lo
-   sovrascrive. È la stessa disciplina del riordino di
-   `fn_cleanup_fatture_by_ids`: **si legge il dato finché è vivo**;
+   sovrascrive: **si legge il dato finché è vivo**;
 2. **porta ad `ANNULLATA`** le sole `NON_EMESSA`;
 3. **scrive il registro**, riga per riga.
 
@@ -140,22 +136,39 @@ Il filtro è residuo: l'accesso resta dalla provenienza.
   l'unico modo di accorgersene.
 * `stato_approvazione` resta com'è: sono due assi distinti, e una riga ritirata
   conserva la memoria di essere stata approvata.
-* `data_update` / `user_update` / `tx_id` / storico: li mettono i trigger.
 * Non è raggiungibile dall'interfaccia: la chiama il BB
   [`fn_documento_ritira_legami`](/dbzero/vendite/funzioni/fn_documento_ritira_legami)
-  dentro i verbi di annullo (`fn_annulla_ddt`, `fn_annulla_ordine`,
-  `fn_annulla_preventivo`, `fn_annulla_contratto`), **dopo la conferma** di chi
+  dentro i verbi di annullo del documento e della commessa, **dopo la conferma** di chi
   annulla. Il motivo registrato è «Ritiro all'annullo confermato del documento di
   origine (…)».
-* Test: `db/pgtap/vendite/test-ritiro-commessa-attivita-da-sorgente-v1.sql`.
-  ⭐ Il **7** è quello che vale: con la chiave sbagliata ritira zero e non solleva.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+* **L'emissione che sta già girando.** Come per l'annullo a mano, una riga ritirata mentre
+  `vendite.fn_emit_attivita_fatturabili_da_commessa` la sta emettendo può uscirne `EMESSA`: l'emissione non ricontrolla
+  lo stato quando la marca (CO-3).
+
+---
+
+### Codici errore
+
+* `E_RITIRO_SORGENTE_PARAMETRO_MANCANTE` — manca il tipo, la chiave o il motivo, oppure la commessa è zero o negativa.
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-ritiro-commessa-attivita-da-sorgente-v1.sql` — il ritiro e il registro. ⭐ Quello che vale di
+  più: con la chiave sbagliata ritira zero e non solleva.
 
 ---
 
 ### Note di migrazione
 
 * 2026-08-26 — nasce la funzione: fino ad allora annullare l'ordine fermava i push futuri e non
-  ritirava niente di ciò che era già passato (brief-db-lavoro-che-non-torna-indietro, lotto L7).
+  ritirava niente di ciò che era già passato (brief-db-lavoro-che-non-torna-indietro).
 * 2026-10-11 — non la chiama più un trigger `_z90_` all'ingresso in uno stato abortito, ma il BB
   `fn_documento_ritira_legami` dopo la conferma dell'annullo
   (brief-db-annullo-documento-con-legami, D-5).

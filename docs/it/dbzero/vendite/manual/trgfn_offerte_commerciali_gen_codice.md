@@ -1,104 +1,67 @@
-## 📘 Documentazione Concettuale – Funzione `vendite.trgfn_offerte_commerciali_gen_codice()`
+## 📘 Documentazione Concettuale – Trigger function `vendite.trgfn_offerte_commerciali_gen_codice`
 
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-Approfondimento tabelle:
-> • [vendite.offerte_commerciali](/dbzero/vendite/tabelle/offerte_commerciali)
-> • [config.sistema_codici](/dbzero/config/tabelle/sistema_codici)
+> Approfondimento tabelle:
 >
-Approfondimento funzioni:
-> • [script.fn_generate_codice](/dbzero/script/funzioni/fn_generate_codice)
-> • [vendite.trgfn_contratti_gen_codice](/dbzero/vendite/funzioni/trgfn_contratti_gen_codice)
+> * [vendite.offerte_commerciali](/dbzero/vendite/tabelle/offerte_commerciali) — la tabella su cui è montato
+> * [config.sistema_codici](/dbzero/config/tabelle/sistema_codici) — la riga `offerta_commerciale`, che la fa nascere
+> * [dbops.automation_lock_columns](/dbzero/dbops/tabelle/automation_lock_columns) — il registro del lucchetto sul codice
+>
+> Approfondimento funzioni:
+>
+> * [script.fn_generate_codice](/dbzero/script/funzioni/fn_generate_codice) — il generatore dei codici
+> * [script.trgfn_config_sistema_codici_sync_gen_codice](/dbzero/script/funzioni/trgfn_config_sistema_codici_sync_gen_codice) — scrive questa funzione dalla configurazione
+> * [script.trgfn_lock_columns](/dbzero/script/funzioni/trgfn_lock_columns) — il lucchetto
+> * [vendite.trgfn_contratti_gen_codice](/dbzero/vendite/funzioni/trgfn_contratti_gen_codice) — la gemella del contratto
 
 ---
+
 ### 🎯 Scopo Principale
 
-(rev 2026-08-21)
+Dà il codice a un'offerta quando chi la scrive non lo indica, chiedendolo al generatore dei codici (`OFC-` e sette cifre). Un codice indicato non si tocca.
 
-Assegna il **codice dell'offerta commerciale** quando non viene fornito, delegando a
-`script.fn_generate_codice('offerta_commerciale')`. Stesso pattern dei `gen_codice` di
-anagrafiche, pratiche e contratti: riconoscere il campo vuoto e chiedere il valore al
-generatore centrale.
-
-Configurazione in `config.sistema_codici`, riga
-`codice_interno = 'offerta_commerciale'`: prefisso `OFC`, separatore `-`, numero a 7 cifre
-(`OFC-0000123`).
+Ogni revisione è un'offerta con un codice suo.
 
 ---
 
-### Aggancio
+### ⭐ Il codice non cambia mai
 
-Trigger `trg_offerte_commerciali_a10_gen_codice_ins_upd` — fase `_a10_`,
-`BEFORE INSERT OR UPDATE` su `vendite.offerte_commerciali`.
+Il trigger scatta anche quando qualcuno scrive la colonna del codice, ma lì c'è un lucchetto che parla **prima**: il rifiuto è `E_CODICE_NON_MODIFICABILE`. Senza il lucchetto, svuotare il codice ne farebbe nascere uno nuovo, e l'offerta cambierebbe identità per chiunque la
+citi, senza un errore.
 
----
-
-### Regole applicate
-
-1. Se `NEW.codice` è `NULL` o vuoto dopo `btrim`, viene valorizzato con
-   `script.fn_generate_codice('offerta_commerciale')`.
-2. Un codice già presente non viene mai sovrascritto.
+⚠️ In manutenzione il lucchetto si può spegnere. In quel caso svuotare il codice **cambia davvero** l'identità dell'offerta.
 
 ---
 
-### Il codice è immutabile — ma lo è solo dal 2026-08-21
+### ⚠️ È generata: non si modifica a mano
 
-Accanto a questo trigger agisce `trg_offerte_commerciali_a03_lock_columns_upd`
-(`script.trgfn_lock_columns('codice', 'CODICE_NON_MODIFICABILE')`), generato
-dall'automazione `LOCK_COLUMNS` dalla riga `vendite / offerte_commerciali / codice` di
-`dbops.automation_lock_columns`. I `BEFORE ROW` scattano in **ordine alfabetico**, e il lock
-(fase `a03`) gira *prima* di `gen_codice` (`a10`): chi azzera `codice` in un `UPDATE` riceve il
-rifiuto del lock, e il generatore non arriva a scriverne uno nuovo.
+La funzione, il suo trigger e la sequenza nascono da una riga di `config.sistema_codici`. Tutte le funzioni di questo tipo sono la stessa funzione, con un nome diverso. Di conseguenza:
 
-⚠️ **Fino al 2026-08-21 quel lock non c'era**, ed è l'unico motivo per cui vale la pena
-raccontarlo qui. Questa tabella aveva il `gen_codice` agganciato anche in `UPDATE` ma nessun
-lock, a differenza delle sette gemelle (`soggetti`, `billing_account`, `fornitori`,
-`istanze_utilities`, `vettori`, `contratti`, `pratiche`). Un `UPDATE` che azzerava il codice
-ne rigenerava quindi uno **nuovo**, consumando la sequenza, e l'offerta cambiava identità per
-chiunque la citasse per codice — senza GUC, senza manutenzione, senza nessun errore.
-
-Il percorso applicativo non era esposto (`codice` non compare in `_OFFERTA_UPDATE_COLS` del
-repository), l'`UPDATE` diretto sì. Classificata come dimenticanza, non come scelta, e chiusa
-aggiungendo la riga di configurazione. Presidio: `test-offerte-commerciali-codice-lock.sql`.
-
-⚠️ Con `SET LOCAL zeroerp.allow_lock_columns_override = 'on'` il lock si spegne e si torna
-esattamente al comportamento di prima: in manutenzione, svuotare `codice` **cambia davvero
-l'identità dell'offerta**.
-
----
-
-### ⚠️ Questa funzione è **generata**, non scritta a mano
-
-Il corpo compresso su una riga sola non è una svista di formattazione. La funzione, la
-sequenza e il trigger che la invoca sono creati con DDL dinamico da
-`script.trgfn_config_sistema_codici_sync_gen_codice` — il trigger
-`AFTER INSERT OR UPDATE OR DELETE` di `config.sistema_codici`. Basta la riga
-`codice_interno = 'offerta_commerciale'` con `schema_tabella`, `nome_tabella`, `nome_colonna` valorizzati
-e `usa_sequenza = true`, e i tre oggetti nascono da soli.
-
-È il motivo per cui **tutte** le `trgfn_*_gen_codice` del progetto hanno corpo identico: non
-sono sette funzioni simili, sono la stessa funzione parametrizzata sette volte.
-
-Conseguenze pratiche:
-
-* **Modificarla a mano non serve a niente.** Il loader del CSV `sistema_codici` è
-  `runOnChange`, quindi ripassa a ogni migrate: la funzione viene riscritta col template e
-  qualunque ritocco locale sparisce senza lasciare traccia.
-* **Non si spegne con un `DROP`, si spegne dalla configurazione.** Portando `usa_sequenza`
-  a `false` il trigger di sync cancella da sé trigger e funzione; un `DROP` manuale li fa
-  ricomparire al primo migrate.
-* **Cambiare `schema_tabella`/`nome_tabella`/`nome_colonna` sposta gli oggetti**: il sync
-  fa `DROP` di quelli vecchi e ricrea altrove. Nessun errore, nessun avviso.
+* **una modifica fatta qui si perde** alla prima riscrittura, senza avvisare;
+* **non si spegne cancellandola**, perché ricompare: si spegne dalla configurazione;
+* **cambiare tabella o colonna nella configurazione sposta gli oggetti**: quelli vecchi si cancellano e si ricreano altrove.
 
 ---
 
 ### Codici errore
 
-| Codice | Sollevato da | Quando |
-|--------|--------------|--------|
-| `E_SEQUENZA_NON_CONFIGURATA` | `script.fn_generate_codice` | Nessuna riga `codice_interno = 'offerta_commerciale'` in `config.sistema_codici` |
+La funzione non ne ha di suoi: se manca la configurazione del codice lo dice il generatore (`E_SEQUENZA_NON_CONFIGURATA`).
 
-La funzione non solleva errori propri.
+---
+
+### Test
+
+* `db/pgtap/vendite/offerte_commerciali/test_offerte_commerciali_codice.sql` — la forma del codice, e quello indicato da chi scrive.
+* `db/pgtap/vendite/offerte_commerciali/test-offerte-commerciali-codice-lock.sql` — il lucchetto.
+
+---
+
+### Note di migrazione
+
+* 2026-08-21 — arriva il lucchetto sul codice. Mancava solo qui, fra le tabelle con un codice generato: era una dimenticanza.
 
 ---
 

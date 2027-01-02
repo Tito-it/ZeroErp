@@ -1,53 +1,66 @@
-## 📘 Documentazione Concettuale – Funzione `vendite.fn_esigibilita_iva_fattura()`
+## 📘 Documentazione Concettuale – Funzione `vendite.fn_esigibilita_iva_fattura`
 
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-> [script.fn_esigibilita_iva](/dbzero/script/funzioni/fn_esigibilita_iva) (la regola)
-> [script.fn_esigibilita_iva_documento](/dbzero/script/funzioni/fn_esigibilita_iva_documento)
-> [vendite.trgfn_fatture_righe_guard_normalize](/dbzero/vendite/funzioni/trgfn_fatture_righe_guard_normalize)
-> [vendite.fn_ricalcola_riepilogo_iva_fattura](/dbzero/vendite/funzioni/fn_ricalcola_riepilogo_iva_fattura)
-> [vendite.fn_regime_fiscale_fattura](/dbzero/vendite/funzioni/fn_regime_fiscale_fattura) (il regime della fattura)
+> Approfondimento tabelle:
+>
+> * [vendite.fatture](/dbzero/vendite/tabelle/fatture) — emittente, cliente e intestazione congelata
+> * [vendite.fatture_righe](/dbzero/vendite/tabelle/fatture_righe) — dove la coppia si scrive
+>
+> Approfondimento funzioni:
+>
+> * [script.fn_esigibilita_iva](/dbzero/script/funzioni/fn_esigibilita_iva) — la regola
+> * [script.fn_esigibilita_iva_documento](/dbzero/script/funzioni/fn_esigibilita_iva_documento) — raccoglie le parti di un documento e chiede alla regola
+> * [vendite.fn_regime_fiscale_fattura](/dbzero/vendite/funzioni/fn_regime_fiscale_fattura) — il regime della fattura
+> * [vendite.trgfn_fatture_righe_guard_normalize](/dbzero/vendite/funzioni/trgfn_fatture_righe_guard_normalize) — la chiede a ogni scrittura di una riga
+> * [vendite.fn_ricalcola_riepilogo_iva_fattura](/dbzero/vendite/funzioni/fn_ricalcola_riepilogo_iva_fattura) — la richiede prima di aggregare
+>
+> Guide:
+>
+> * [Il risolutore IVA di riga](/guide/iva-risolutore-di-riga)
 
-### 🎯 Scopo
+---
 
-(01-10-2026 — brief `brief-db-esigibilita-iva-per-cassa-emittente`, D-7, D-8)
+### 🎯 Scopo Principale
 
-**La coppia (`esigibilita`, `split_payment`) di una riga di fattura.** Prende dalla
-testata l'emittente (`emittente_soggetto_ruolo_id` → `emittenti_fiscali`), il
-cliente (`billing_account_id`) e il **regime congelato** nello snapshot
-dell'intestazione (`emittente_snapshot ->> 'regime_fiscale_rf'`), e passa tutto a
-[script.fn_esigibilita_iva_documento](/dbzero/script/funzioni/fn_esigibilita_iva_documento).
+Dà la coppia **esigibilità e scissione dei pagamenti** di una riga di fattura, per un codice IVA: legge dalla testata chi emette, chi paga e il
+regime, e passa tutto alla regola unica.
 
-⭐ **Perché il regime dello snapshot (D-8).** La testata stampa il regime che lo
-snapshot ha congelato. Se le righe leggessero quello vivo dell'emittente, un cambio
-di regime con la fattura in bozza farebbe dire alla testata RF01 e alle righe `D`.
-Da quando lo snapshot c'è, le righe seguono la testata; prima, il regime vivo.
+Non decide niente da sé: la regola è `script.fn_esigibilita_iva`, la stessa dei documenti a monte.
 
-⭐ **Il regime lo dà [vendite.fn_regime_fiscale_fattura](/dbzero/vendite/funzioni/fn_regime_fiscale_fattura)**
-(dal 02-10-2026, `20261002-06`), la stessa funzione che leggono le annotazioni in
-stampa ([vendite.fn_annotazioni_fattura](/dbzero/vendite/funzioni/fn_annotazioni_fattura)):
-l'annotazione non può guardare un regime diverso da quello con cui le righe sono
-state calcolate.
+---
 
-### Firma
+### ⭐ Il regime è quello che la testata stampa
 
-| Parametro | Tipo | Significato |
-|---|---|---|
-| `p_fattura_id` | `vendite.fatture.id%TYPE` | la fattura |
-| `p_iva_id` | `config.iva.id%TYPE` | il codice IVA della riga |
-| **Ritorno** | `TABLE(esigibilita, split_payment)` | una riga |
+La testata stampa il regime che la fotografia dell'intestazione ha congelato. Se le righe leggessero quello di oggi, un cambio di regime con
+la fattura in bozza farebbe dire una cosa alla testata e un'altra alle righe. Da quando la fotografia c'è, le righe la seguono; prima, vale il
+regime dell'azienda.
 
-`STABLE`, `SECURITY INVOKER`.
+Il regime lo dà `vendite.fn_regime_fiscale_fattura`, la stessa funzione delle annotazioni in stampa: l'annotazione non può guardare un regime
+diverso da quello con cui le righe sono state calcolate.
 
-### Chi la chiama
+⚠️ Scissione e partita IVA del **cliente** si leggono invece dall'anagrafica di oggi, finché la fattura è viva.
 
-* il trigger di riga `vendite.trgfn_fatture_righe_guard_normalize`, a ogni scrittura;
-* `vendite.fn_ricalcola_riepilogo_iva_fattura`, che riallinea le righe prima di
-  aggregarle.
+---
+
+### Quando non si sa
+
+Senza un cliente risolto, per esempio per una fattura che non si trova, la coppia è vuota: «non determinato», non «immediata, non scissa».
+
+---
 
 ### Test
 
-`db/pgtap/vendite/test-esigibilita-iva-per-cassa-v1.sql` (casi 11-17).
+* `db/pgtap/vendite/test-esigibilita-iva-per-cassa-v1.sql` — le righe seguono il regime della testata, e il ricalcolo le riallinea.
+
+---
+
+### Note di migrazione
+
+* 2026-10-01 — nasce con l'IVA per cassa dell'emittente (brief-db-esigibilita-iva-per-cassa-emittente).
+* 2026-10-02 — il regime passa alla funzione comune con le annotazioni.
 
 ---
 

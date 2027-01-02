@@ -1,60 +1,74 @@
-## 📘 Documentazione Funzione – `vendite.fn_preventivo_ha_residuo_commessa`
+## 📘 Documentazione Concettuale – Funzione `vendite.fn_preventivo_ha_residuo_commessa`
 
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-[fn_preventivo_ha_residuo_ordine](fn_preventivo_ha_residuo_ordine.md) (gemella, ramo merce)
-> [vw_preventivi_righe_smistabili_commessa](vw_preventivi_righe_smistabili_commessa.md) (predicato unico)
-> [script.fn_available_actions_preventivo](/dbzero/script/funzioni/fn_available_actions_preventivo)
+> Approfondimento viste:
+>
+> * [vendite.vw_preventivi_righe_smistabili_commessa](/dbzero/vendite/views/vw_preventivi_righe_smistabili_commessa) — quali righe contano: il predicato sta lì
+>
+> Approfondimento funzioni:
+>
+> * [vendite.fn_preventivo_ha_residuo_ordine](/dbzero/vendite/funzioni/fn_preventivo_ha_residuo_ordine) — la gemella della merce
+> * [vendite.fn_preventivo_proietta_stato_smistamento](/dbzero/vendite/funzioni/fn_preventivo_proietta_stato_smistamento) — accettato o evaso, dai due residui
+> * [script.fn_available_actions_preventivo](/dbzero/script/funzioni/fn_available_actions_preventivo) — il pulsante dell'invio in commessa
+>
+> Guide:
+>
+> * [Gestione preventivi](/guide/gestione-preventivi) — lo smistamento
 
 ---
+
 ### 🎯 Scopo Principale
-`TRUE` se il **push commessa avrebbe effetto** sul preventivo: esistono righe
-eleggibili (vista predicato unico). E' la meta' "servizi" della coppia
-simmetrica di capability del modello split-per-natura.
+
+Dice se il preventivo ha ancora servizi da mandare in commessa, cioè se l'invio in commessa avrebbe effetto.
+
+È la metà «servizi» di una coppia: la merce la guarda `vendite.fn_preventivo_ha_residuo_ordine`. Una riga va da una parte sola, secondo la
+sua natura di vendita.
 
 ---
 
-### Firma della funzione
+### ⭐ Il predicato non sta qui
 
-```sql
-CREATE OR REPLACE FUNCTION vendite.fn_preventivo_ha_residuo_commessa(
-  p_preventivo_id vendite.preventivi.id%TYPE
-)
-RETURNS boolean
-LANGUAGE plpgsql
-STABLE
-```
+La funzione chiede soltanto se la vista delle righe smistabili ha almeno una riga per questo preventivo. È la stessa vista da cui legge
+l'elenco dell'invio in commessa: pulsante, invio e stato del preventivo non possono dire cose diverse.
+
+Dalla vista vengono anche i suoi limiti: contano solo le righe con quantità maggiore di zero e prezzo non negativo.
 
 ---
 
-### Logica di funzionamento
+### Che cosa se ne fa chi la chiama
 
-1. Guard standard su `p_preventivo_id` (NULL o <= 0 → `E_PARAMETRO_INVALIDO`).
-2. `EXISTS` sulla vista `vw_preventivi_righe_smistabili_commessa` (righe
-   attive, natura COMMESSA o NULL, non ancora instradate in commessa).
+* la capability del preventivo accende l'invio in commessa, e quando è spento per mancanza di righe lo dice;
+* la proiezione dello stato porta il preventivo a `EVASO` quando non resta residuo né qui né sulla merce, e lo riporta accettato quando
+  uno dei due ne ha di nuovo.
 
-**Nessun requisito di testata.** `billing_account_id` e `utility_id` del
-preventivo sono `NOT NULL`: una testata «incompleta» non esiste, e capability e
-push (`fn_list_preventivi_da_pushare`) leggono lo stesso predicato di riga
-senza altro filtro. Fino al 2026-10-10 la funzione li ricontrollava, residuo di
-quando il preventivo poteva nascere senza cliente; da allora e' simmetrica alla
-gemella ordine (brief `brief-db-istanza-nasce-col-ba-residui`, R-2).
+⚠️ **Lo stato del documento non si guarda qui.** Un preventivo in bozza con dei servizi ha un residuo: che si possa inviare solo da
+accettato lo decide chi chiama.
+
+Non c'è nessun requisito sulla testata: cliente e utility ci sono sempre.
 
 ---
 
-### Consumatori
+### Codici errore
 
-* `script.fn_available_actions_preventivo` — capability `can_push_commessa`
-  (`ACCETTATO AND fn_preventivo_ha_residuo_commessa`); se e' `FALSE` la reason
-  e' `PREVENTIVO_NESSUNA_RIGA_COMMESSA`.
-* Gate **EVASO** lato BE (`preventivi_service.py`): "tutte le righe smistate"
-  = nessun residuo su entrambi i rami (questa fn + la gemella ordine).
+* `E_PARAMETRO_INVALIDO` — identificativo del preventivo assente, zero o negativo.
 
 ---
 
-### Note operative
+### Test
 
-* Non considera la merce (`ORDINE`): quella e' di `fn_preventivo_ha_residuo_ordine`.
-* Lo stato documento (ACCETTATO) non e' verificato qui: lo applica il chiamante
-  (stessa divisione di responsabilita' della gemella).
-* Test: `db/pgtap/vendite/test-fn-preventivo-ha-residuo-commessa-v1.sql`.
+* `db/pgtap/vendite/test-fn-preventivo-ha-residuo-commessa-v1.sql` — preventivo misto, solo merce, righe già mandate (emesse, non emesse, a
+  componenti), riga di commessa annullata che torna da mandare.
+
+---
+
+### Note di migrazione
+
+* 2026-10-10 — cade il requisito di «testata completa»: cliente e utility sono diventati obbligatori sul preventivo.
+* 2026-10-12 — il passaggio a evaso, prima del backend, è della proiezione nel database (brief-db-annullo-a-valle-riapre-a-monte).
+
+---
+
+{% include-markdown "signature-core.md" %}

@@ -1,42 +1,38 @@
 ## 📘 Documentazione Concettuale – Trigger function `vendite.trgfn_fondi_source_guard_importo`
 
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-> **Tabella sorvegliata:**
+> Approfondimento tabelle:
 >
-> • [vendite.fatture_fondi_fattura_source](/dbzero/vendite/tabelle/fatture_fondi_fattura_source) — trigger `trg_fatture_fondi_fattura_source_a10_guard_importo_ins_upd`
+> * [vendite.fatture_fondi_fattura_source](/dbzero/vendite/tabelle/fatture_fondi_fattura_source) — la tabella sorvegliata
+> * [vendite.fatture](/dbzero/vendite/tabelle/fatture) — la sorgente, col suo totale a pagare
+> * [anagrafiche.emittenti_fiscali_utilities](/dbzero/anagrafiche/tabelle/emittenti_fiscali_utilities) — le due soglie della banda
 >
-> **Da dove nasce la regola:**
+> Approfondimento funzioni:
 >
-> • [anagrafiche.emittenti_fiscali_utilities](/dbzero/anagrafiche/tabelle/emittenti_fiscali_utilities) — le due soglie
-> • [vendite.fn_ricalcola_totali_fattura](/dbzero/vendite/funzioni/fn_ricalcola_totali_fattura) — è lei che **scrive** `minimo`
+> * [vendite.fn_fondo_fattura_proponibile](/dbzero/vendite/funzioni/fn_fondo_fattura_proponibile) — la stessa regola, come risposta e non come rifiuto
+> * [vendite.fn_ricalcola_totali_fattura](/dbzero/vendite/funzioni/fn_ricalcola_totali_fattura) — è lei che **scrive** `minimo`
+> * [vendite.trgfn_fondi_source_guard_transizione](/dbzero/vendite/funzioni/trgfn_fondi_source_guard_transizione) — il guard degli stati, sulla stessa tabella
 >
-> **Piano:** [brief-db-fondo-fattura-ricalcolo-e-governo](/dev/work-done/2026/brief-db-fondo-fattura-ricalcolo-e-governo) §8.2 D-3(a)
+> Guide:
+>
+> * [Fatturazione](/guide/fatturazione) — la fattura minima e le sue soglie
+> * [Gestione dei pagamenti](/guide/gestione-dei-pagamenti) — il riporto di un'eccedenza
 
 ---
 
 ### 🎯 Scopo Principale
-(latest review 15-08-2026)
 
-**Un fondo deve assomigliare alla fattura da cui nasce.**
-
-```text
-l'importo non è zero
-ha lo stesso segno del `totale_a_pagare` della fattura sorgente
-non lo supera in valore assoluto
-```
-
-Chi non rispetta la regola non entra in tabella: `E_FONDO_NON_CORRISPONDE_SORGENTE`.
+Rifiuta un fondo automatico che non assomiglia alla fattura da cui nasce: l'importo deve avere lo **stesso segno** del totale a pagare della sorgente
+e non superarlo in **valore assoluto**.
 
 ---
 
-### 🔴 Quello che il guard NON vieta: il fondo negativo
+### ⛔ Quello che il guard non vieta: il fondo negativo
 
-È il malinteso da togliere di mezzo per primo, perché il progetto lo ha
-commesso davvero (tampone del 2026-08-09, corretto il 15-08).
-
-Le due soglie di `emittenti_fiscali_utilities` non sono «un minimo e un
-massimo»: sono i due capi di una **banda che contiene lo zero**.
+Le due soglie della fattura minima non sono «un minimo e un massimo»: sono i due capi di una **banda che di solito contiene lo zero**.
 
 ```text
                 −500 €              0              +10 €
@@ -46,9 +42,8 @@ massimo»: sono i due capi di una **banda che contiene lo zero**.
       troppo grande)│  si riporta sulla fattura dopo     │  del cliente
 ```
 
-Metà della banda serve a riportare avanti dei **crediti**. Un limite «solo
-importi positivi» avrebbe spento quella metà — e in silenzio, perché il
-meccanismo avrebbe continuato a funzionare nell'altro verso.
+Metà della banda serve a riportare avanti dei **crediti**. Un limite «solo importi positivi» spegnerebbe quella metà, e in silenzio, perché il meccanismo
+continuerebbe a funzionare nell'altro verso.
 
 ---
 
@@ -56,91 +51,83 @@ meccanismo avrebbe continuato a funzionare nell'altro verso.
 
 ```text
 fattura sorgente:   +8,00
-riga contabile:    +40,00   ← nessun guard di quadratura sulle righe contabili:
-                              è la slice 2 del cantiere incassi, oggi non esiste
-importo_target = 8 − 40 = −32,00
+riga contabile:    +40,00   ← un incasso più grande del documento
+residuo:            8 − 40 = −32,00
 ```
 
-Un fondo **a credito di 32 euro** su un documento che vale **8 a debito**. Non
-è «negativo»: **non corrisponde**. Ed è la sola cosa che il guard ferma.
+Un fondo **a credito di 32 euro** su un documento che vale **8 a debito** non è «negativo»: **non corrisponde**. È la sola cosa che il guard ferma.
 
-⚠️ **La distinzione non è accademica**: due fondi negativi possono avere cause
-opposte — uno è il meccanismo che funziona, l'altro è il difetto. Un controllo
-(o un test) che guarda il **segno** non li separa; a separarli è la
-**corrispondenza con la sorgente**.
+⚠️ **La distinzione non è accademica**: due fondi negativi possono avere cause opposte, uno è il meccanismo che funziona e l'altro è il difetto. Un
+controllo, o un test, che guarda il **segno** non li separa; a separarli è la **corrispondenza con la sorgente**.
 
 ---
 
-### ⚠️ Perché un trigger e non un CHECK
-
-Il confronto deve leggere `vendite.fatture`, e un `CHECK` vede **solo la propria
-riga**. Non è una scelta di stile: è l'unica forma possibile.
-
-Il `CHECK` che c'è — `chk_fondi_source_importo_non_zero` — resta come rete di
-sicurezza sull'unica cosa che si vede dalla riga sola.
-
-> 🔴 **E i due presidi non sono in serie come sembra.** I trigger `BEFORE ROW`
-> girano **prima** dei CHECK: su una sorgente con totale diverso da zero, un
-> `importo = 0` viene intercettato **da questo guard** (`sign(0)` non è il segno
-> di nessun totale non nullo) e il CHECK non entra mai in gioco. Il CHECK
-> diventa raggiungibile solo su una sorgente a **totale zero**, dove il guard
-> passa perché 0 e 0 hanno lo stesso segno e lo stesso valore assoluto.
->
-> ⚠️ È una trappola per chi scrive i test: un'asserzione «il CHECK rifiuta»
-> collauda quasi sempre **il guard**. Il pgTAP
-> `test-fondi-fattura-governo.sql` lo dichiara, e ci è cascato alla prima
-> stesura.
-
----
-
-### ⚠️ Come si scrive la regola, e come NON si scrive
+### ⚠️ Come si scrive la regola, e come non si scrive
 
 ```text
 ✅  segno uguale  E  valore assoluto non superiore
 ❌  «compreso fra 0 e il totale»
 ```
 
-La seconda forma sembra la stessa cosa e non lo è: su una sorgente a credito gli
-estremi **si invertono** e l'intervallo diventa vuoto — un guard che rifiuta
-tutto presentandosi come un controllo che funziona. Il progetto ha già pagato
-questa trappola un livello più sotto (il filtro `totale_a_pagare > 0` nella
-quadratura rate/totale), e **qui il caso non è di bordo: è metà della banda**.
+La seconda forma sembra la stessa cosa e non lo è: su una sorgente a credito gli estremi **si invertono** e l'intervallo diventa vuoto, un guard che
+rifiuta tutto presentandosi come un controllo che funziona. **Qui il caso non è di bordo: è metà della banda.**
+
+**Un totale a pagare non calcolato vale un rifiuto**: senza una base il confronto non si può fare, e un fondo senza base non è un fondo.
+
+Il rifiuto porta **importo e totale**, così chi legge vede subito quale dei due è stato sforato.
 
 ---
 
-### Regole principali
+### ⭐ Solo gli atti automatici
 
-* Montato `BEFORE INSERT OR UPDATE OF importo, fattura_sorgente_id`, non su
-  `UPDATE` nudo: gli altri aggiornamenti della tabella (assegnazione, reset,
-  annullamento) non toccano né l'importo né la sorgente, e rileggere la fattura
-  a ogni giro sarebbe lavoro sprecato su un confronto che non può cambiare.
-* **`totale_a_pagare` non calcolato = rifiuto** (fail-closed): senza una base il
-  confronto non è decidibile, e un fondo senza base non è un fondo.
-* Il messaggio d'errore porta **importo e totale**, così chi legge vede subito
-  quale dei due estremi è stato sforato.
+Un atto `MANUALE` passa senza confronto, e non è un buco. La strada manuale ha per definizione il caso opposto: l'eccedenza di un incasso è un fondo **a credito
+su una fattura dal totale positivo**. Un guard applicato a tutti rifiuterebbe proprio l'atto per cui quella strada esiste.
 
----
-
-### ⚠️ Perimetro: solo `origine = 'AUTOMATICA'` (dal 2026-08-15)
-
-Il guard **si ritira dalla strada manuale**: se `origine = 'MANUALE'` esce in
-testa e non confronta niente. La ragione è precisa — la strada manuale ha per
-definizione il caso opposto: l'eccedenza di un sovra-incasso è un fondo **a
-credito su una fattura dal totale positivo**, cioè di segno opposto per
-costruzione. Un guard applicato a tutti rifiuterebbe proprio l'atto per cui
-quella strada esiste.
-
-Non è un buco: i due presidi sono **diversi, non uno più debole dell'altro**.
+I due presidi sono **diversi, non uno più debole dell'altro**:
 
 | `origine` | presidio |
 | --- | --- |
 | `AUTOMATICA` | **vincolato**: il guard legge la sorgente e rifiuta ciò che non le assomiglia |
-| `MANUALE` | **governato**: `motivo` obbligatorio (`chk_fondi_source_motivo_obbligatorio`), e l'atto arriva dal processo rimborsi di `pagamenti`, che l'eccedenza la conosce |
+| `MANUALE` | **governato**: il motivo è obbligatorio, e l'atto arriva dalla conferma di una sistemazione, che l'eccedenza l'ha appena misurata |
 
-⚠️ Il passo che restringe il guard è un changeSet **a parte** (`20260815-18`), e
-il piano non lo elencava: senza di lui la colonna `origine` esisterebbe senza
-governare nulla. Una colonna che distingue due regole vale quanto il codice che
-legge la distinzione.
+---
+
+### Quando scatta
+
+Alla nascita di un atto, e a una scrittura su importo o sorgente. Su un atto esistente il cambio di quelle due colonne lo ferma già il blocco delle colonne, che
+parla prima: nei fatti questo guard giudica la **nascita**. Gli altri aggiornamenti (assegnazione, annullamento) non lo fanno scattare.
+
+---
+
+### ⚠️ Perché un trigger, e che cosa resta al vincolo
+
+Il confronto legge la fattura, e un vincolo vede **solo la propria riga**. Il vincolo che c'è, `chk_fondi_source_importo_non_zero`, resta come rete sull'unica cosa che si
+vede dalla riga sola.
+
+I due non sono in serie come sembra. I trigger girano **prima** dei vincoli: su una sorgente con un totale diverso da zero un importo zero lo ferma **questo
+guard**, perché zero non ha il segno di nessun totale non nullo. Il vincolo si raggiunge solo su una sorgente a **totale zero**, o su un atto manuale.
+
+⚠️ È una trappola per chi scrive i test: un'asserzione «il vincolo rifiuta» collauda quasi sempre **il guard**.
+
+---
+
+### Codici errore
+
+* `E_FONDO_NON_CORRISPONDE_SORGENTE` — segno diverso, importo più grande del totale, o totale non calcolato.
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-fondi-fattura-governo.sql` — segno opposto e importo più grande rifiutati, il fondo negativo su una sorgente a credito ammesso, l'atto
+  manuale di segno opposto ammesso, lo zero fermato dal vincolo su una sorgente a totale zero.
+
+---
+
+### Note di migrazione
+
+* 2026-08-15 — nasce, e nello stesso giorno si restringe agli atti automatici (brief-db-fondo-fattura-ricalcolo-e-governo). Un tampone precedente vietava tutti i fondi
+  negativi.
 
 ---
 

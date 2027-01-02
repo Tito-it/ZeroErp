@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `vendite.commesse_attivita`
 
-> **Ultimo aggiornamento**: 30 dicembre 2026
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
 > 👀 **Vedi anche**
 >
@@ -62,8 +62,8 @@ segmentazione idempotente (`segment_key`) e stato approvazione/emissione.
 
 ### Il fattore verso la base
 
-`factor_to_base` dice quante unità base vale un'unità della riga. Non ha più un default: un
-«1 quando non so» faceva passare 3 cartoni come 3 pezzi.
+`factor_to_base` dice quante unità base vale un'unità della riga. Non ha un valore predefinito: un
+«1 quando non so» farebbe passare 3 cartoni come 3 pezzi.
 
 * **Il fattore scritto si rispetta**: è la fotografia copiata dal documento sorgente o dalla
   riga che si rettifica.
@@ -98,7 +98,9 @@ la decide il BB che scrive, `script.fn_sorgente_chiave`, dentro
 il documento (e la riga, se c'è) esista, e blocca la cancellazione del documento finché una
 riga di commessa lo cita.
 
-#### ⚠️ La `segment_key` porta sempre l'uid del documento
+---
+
+### ⚠️ La `segment_key` porta sempre l'uid del documento
 
 La chiave d'idempotenza del push (`<CODICE>:<uid>…`) nomina il documento con il suo **uid**,
 anche per i tipi a chiave `id`: è la chiave che compone il push, e da lì si legge la chiave
@@ -122,18 +124,15 @@ Chi cerca le righe di un documento usa le colonne della provenienza, non la `seg
 
 ### Snapshot pricing: le dimensioni del prezzo
 
-All'esecuzione del resolver prezzi, l'attivita' in commessa riceve uno snapshot strutturato delle dimensioni di calcolo. Colonne nullable, valorizzate insieme a `prezzo_snapshot`/`prezzo_bloccato` esistenti:
+Insieme al prezzo la riga conserva da dove viene, com'era quando è stato calcolato. Un prezzo senza provenienza lascia queste colonne vuote.
 
-| Colonna                          | Tipo          | Descrizione                                                                                       |
-| -------------------------------- | ------------- | ------------------------------------------------------------------------------------------------- |
-| `prezzo_base_snapshot`           | numeric(22,10)| Prezzo base risolto dal listino prima della variazione applicata                                  |
-| `origine_prezzo`                 | varchar(32)   | una delle origini dell'elenco unico `vendite.fn_origine_prezzo_ammessa` (quelle del resolver, più `MANUALE` e `COMPONENTI`) |
-| `tipo_variazione_applicata`      | varchar(16)   | `PERCENTUALE` \| `VALORE_FISSO` \| `PREZZO_FISSO` \| `NESSUNA`                                    |
-| `valore_variazione_applicata`    | numeric(10,4) | Valore della variazione effettivamente applicata                                                  |
-| `promo_id`                       | bigint        | FK a `vendite.promo_articoli`; valorizzato se `origine_prezzo = 'PROMO'`                          |
-| `contratto_id`                   | bigint        | FK a `vendite.contratti`; valorizzato se `origine_prezzo CONTRATTO_*`; il contratto è del conto di fatturazione della commessa (guard `trgfn_attivita_guard_contratto`) |
-| `categoria_cliente_id_snapshot`  | smallint      | FK a `anagrafiche.categorie_clienti`; congela la categoria al momento del calcolo                 |
-| `classe_utenza_id_snapshot`      | integer       | FK a `config.classi_utenze`; congela la classe utenza al momento del calcolo                      |
+* **Il prezzo di partenza** (`prezzo_base_snapshot`), prima della variazione, e **la variazione** applicata: in
+  percentuale, a valore, a prezzo fisso o nessuna.
+* **L'origine** (`origine_prezzo`): una di quelle dell'elenco unico `vendite.fn_origine_prezzo_ammessa`, cioè quelle
+  del resolver più `MANUALE` e `COMPONENTI`.
+* **La promozione** o **il contratto** che hanno dato il prezzo, quando viene da lì. Il contratto deve essere del
+  billing account della commessa (`vendite.trgfn_attivita_guard_contratto`).
+* **La categoria del cliente e la classe d'utenza** com'erano al momento del calcolo.
 
 Due CHECK presidiano il dominio di `origine_prezzo` e `tipo_variazione_applicata`. Il campo `meta` resta per dettagli non strutturati (es. deroghe, flag specifici): qui stanno solo le dimensioni che servono per query dirette e filtri dashboard.
 
@@ -215,6 +214,8 @@ la sorgente del documento: quella riga è derivata e passa. `NORMALE` e `RETTIFI
 controllano. Una riga già inserita si modifica: conta solo il cambio di articolo, e l'upsert che
 riscrive lo stesso articolo esce subito. Vedi la [guida dell'obsoleto](/guide/uso-di-obsoleto).
 
+---
+
 ### La base del segmento: `segment_base`
 
 `segment_key` è una chiave composta in una stringa: la riga di documento
@@ -231,7 +232,9 @@ arriva come parametro. La usano `fn_af_merce_per_riga` e
 `fn_get_stato_push_segment`. ⚠️ Nei trigger `BEFORE` vale ancora `NULL`, come
 ogni colonna generata: lo snapshot storico la porta a `null`.
 
-### Il nome del kit: `kit_descrizione` (rev 2026-12-10)
+---
+
+### Il nome del kit: `kit_descrizione`
 
 Solo sui pezzi di un kit (`#CMP:` nella `segment_key`). `descrizione` è il nome del pezzo,
 `kit_descrizione` quello del kit: lo scrive
@@ -240,12 +243,21 @@ l'emissione lo porta sull'attività fatturabile, da cui diventa il nome della te
 
 ---
 
+### ⚠️ Che cosa oggi non copre
+
+* **Il prezzo da riallineare.** `prezzo_da_riallineare` dovrebbe segnalare che il prezzo non è più quello del documento o
+  del listino, ma oggi nessuno lo accende: la colonna vale sempre falso, e il contatore di testata zero (CO-27).
+* **Lo stato di emissione non ha un guard.** I passaggi di `stato_emissione` li governano le funzioni, non la tabella. L'emissione
+  non ricontrolla lo stato quando marca la riga, e può sovrascrivere un annullo appena fatto (CO-3).
+
+---
+
 ### Note di migrazione
 
 * 2026-04-14 — arrivano le colonne dello snapshot pricing del resolver prezzi v5.
 * 2026-07-17 — `tipo_movimento` passa da chiave di `meta` a colonna con un CHECK.
 * 2026-08-20 — la `RETTIFICA` diventa il verbo di `vendite.fn_accredita_riga_reso`
-  (brief-design-note-credito-resi §40.1.2).
+  (brief-design-note-credito-resi).
 * 2026-10-10 — nasce la colonna generata `segment_base`
   (brief-db-segment-base-commesse-attivita).
 * 2026-10-13 — la chiave `tipo_consumo` di `meta` si ritira: nessuno la leggeva e il suo
@@ -260,9 +272,8 @@ l'emissione lo porta sull'attività fatturabile, da cui diventa il nome della te
   restava fuori dal guard; montati il guard unico `script.trgfn_guard_sorgente` e quello della
   `segment_key` (brief-db-sorgente-documento-e-riga).
 * 2026-11-10 — `factor_to_base` perde il `DEFAULT 1`: senza fattore lo legge il trigger alla
-  data dell'attività, e senza mappatura la riga è rifiutata (brief-db-revisione-catalogo,
-  giro 2-bis).
-* 2026-12-10 — arriva `kit_descrizione` (`20261210-21`).
+  data dell'attività, e senza mappatura la riga è rifiutata (brief-db-revisione-catalogo).
+* 2026-12-10 — arriva `kit_descrizione`.
 
 ---
 

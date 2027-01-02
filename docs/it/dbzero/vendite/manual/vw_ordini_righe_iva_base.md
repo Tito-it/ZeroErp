@@ -1,102 +1,77 @@
 ## 📘 Documentazione Concettuale – Vista `vendite.vw_ordini_righe_iva_base`
 
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-Approfondimento tabelle:
-> [vendite.ordini](/dbzero/vendite/tabelle/ordini)
-> [vendite.ordini_righe](/dbzero/vendite/tabelle/ordini_righe)
-> [vendite.ordini_righe_componenti](/dbzero/vendite/tabelle/ordini_righe_componenti)
-> [anagrafiche.emittenti_fiscali](/dbzero/anagrafiche/tabelle/emittenti_fiscali)
-> [config.iva](/dbzero/config/tabelle/iva)
+> Approfondimento tabelle:
 >
-Approfondimento funzioni e viste:
-> [config.fn_get_aliquota_iva](/dbzero/config/funzioni/fn_get_aliquota_iva)
-> [vendite.vw_ordini_riepilogo_iva_dettaglio](/dbzero/vendite/views/vw_ordini_riepilogo_iva_dettaglio)
-> [vendite.fn_ricalcola_totali_ordine](/dbzero/vendite/funzioni/fn_ricalcola_totali_ordine)
+> * [vendite.ordini_righe](/dbzero/vendite/tabelle/ordini_righe) — le righe, col prezzo e l'aliquota
+> * [vendite.ordini](/dbzero/vendite/tabelle/ordini) — l'ordine, e chi lo emette
+>
+> Approfondimento viste:
+>
+> * [vendite.vw_ordini_riepilogo_iva_dettaglio](/dbzero/vendite/views/vw_ordini_riepilogo_iva_dettaglio) — il riepilogo che la somma
+>
+> Approfondimento funzioni:
+>
+> * [vendite.fn_ricalcola_totali_ordine](/dbzero/vendite/funzioni/fn_ricalcola_totali_ordine) — ne prende il lordo, per lo sconto di testata
+> * [script.fn_imponibile_riga](/dbzero/script/funzioni/fn_imponibile_riga) — l'imponibile di una riga, in una sede sola
+> * [config.fn_get_aliquota_iva](/dbzero/config/funzioni/fn_get_aliquota_iva) — l'aliquota di un codice IVA, secondo lo stato di chi emette
 
 ---
 
 ### 🎯 Scopo Principale
 
-(latest review 05-06-2026)
+La base del riepilogo IVA di un ordine: una riga per ogni riga attiva, con l'aliquota già risolta e gli importi a precisione piena.
 
-`vendite.vw_ordini_righe_iva_base` e' la sorgente normalizzata per il calcolo
-IVA degli ordini vendita. Espone solo righe ordine **attive** con
-`quantita > 0`, calcolando gli imponibili a **precisione piena** e risolvendo
-l'aliquota effettiva tramite `config.fn_get_aliquota_iva`.
+Non è da mostrare. Serve perché il riepilogo sommi valori non arrotondati e arrotondi una volta sola, alla fine. Le colonne che finiscono in `_full` sono quelle non arrotondate.
 
-La vista non produce il riepilogo finale: prepara i dati per
-`vendite.vw_ordini_riepilogo_iva_dettaglio` e per
-`vendite.fn_ricalcola_totali_ordine`.
+⛔ Non si usa per calcolare l'IVA riga per riga: l'imposta si calcola sull'imponibile sommato per aliquota.
 
 ---
 
-### Regole
+### L'aliquota dipende da chi emette
 
-* Include solo `vendite.ordini_righe` con `attivo IS TRUE`.
-* Include solo righe con `quantita > 0`.
-* Non arrotonda gli imponibili di riga: gli importi `*_full` restano a
-  precisione piena.
-* Se `iva_id IS NULL`, non invoca `config.fn_get_aliquota_iva` e restituisce
-  `aliquota_effettiva = NULL`.
-* Se `iva_id` e' valorizzata, l'aliquota effettiva e' risolta con lo stato del
-  soggetto emittente:
+Lo stesso codice IVA può valere aliquote diverse secondo lo stato di chi emette. La vista risale dall'azienda dell'ordine al suo soggetto, e chiede l'aliquota per quello stato.
 
-  ```text
-  ordini.emittente_fiscale_id
-    -> anagrafiche.emittenti_fiscali.soggetto_ruolo_id
-    -> anagrafiche.soggetti_ruoli.soggetto_id
-    -> anagrafiche.soggetti.stato_id
-  ```
-
-* Non legge direttamente `vendite.ordini_righe_componenti`: i componenti BoM
-  confluiscono nel prezzo della riga padre tramite trigger dedicati. Questo
-  evita il doppio conteggio IVA.
-* E' definita con `WITH (security_invoker = on)`.
+⚠️ Una riga **senza codice IVA** ha l'aliquota vuota, e il riepilogo la conta con imposta zero, senza errori. Su un ordine confermato non succede: la conferma vuole l'aliquota su ogni riga. In bozza sì: davanti a un'imposta a zero, la prima cosa da
+guardare sono le righe senza codice IVA.
 
 ---
 
-### Campi calcolati
+### L'imponibile di riga
 
-| Campo | Formula | Note |
-| --- | --- | --- |
-| `imponibile_lordo_full` | `quantita * prezzo_unitario` | Lordo riga, senza sconto |
-| `sconto_riga_full` | `quantita * prezzo_unitario * COALESCE(sconto_percentuale, 0) / 100` | Sconto riga full precision |
-| `imponibile_riga_full` | `quantita * prezzo_unitario * (1 - COALESCE(sconto_percentuale, 0) / 100)` | Imponibile netto full precision |
-| `aliquota_effettiva` | `config.fn_get_aliquota_iva(iva_id, stato_emittente_id)` | Override aliquota da stato emittente |
+Quantità per prezzo, meno lo sconto percentuale. La formula sta in una funzione comune a tutti i documenti. Uno sconto assente è nessuno sconto.
+
+Accanto escono il lordo e lo sconto della riga, separati: servono allo sconto di testata.
 
 ---
 
-### Uso previsto
+### I kit si contano una volta
 
-La vista e' un building block tecnico:
+Conta la riga del kit, non i suoi componenti: il suo prezzo è già la loro somma. Aggiungerli conterebbe due volte la stessa merce.
 
-* alimenta il riepilogo IVA live dell'ordine;
-* consente a `fn_ricalcola_totali_ordine` di calcolare `sconto_tot` come
-  `lordo righe - imponibile aggregato`;
-* mantiene una sola sorgente per formule e rounding.
-
-Non deve essere usata per calcolare direttamente l'IVA per riga: l'imposta va
-calcolata sull'imponibile aggregato per aliquota.
+Le righe spente non ci sono.
 
 ---
 
-### Esempio
+### Chi vede che cosa
 
-```sql
-SELECT ordine_id, riga_id, iva_id, aliquota_effettiva,
-       imponibile_lordo_full, sconto_riga_full, imponibile_riga_full
-  FROM vendite.vw_ordini_righe_iva_base
- WHERE ordine_id = 42
- ORDER BY riga_nr;
-```
+Gira con i permessi di chi interroga: le righe di un ordine fuori dal perimetro non compaiono.
 
 ---
 
-<!-- rev-2026-09-28-liste-righe -->
-### 🔄 rev 2026-09-28 — brief-db-liste-righe-documento
+### Test
 
-L'imponibile di riga (`imponibile_riga_full`) non è più scritto qui: viene da [script.fn_imponibile_riga](/dbzero/script/funzioni/fn_imponibile_riga), la sede unica della formula (`20260928-20`). Stesso valore — provato su una griglia di 252 casi e sui dati di dev — ma una regola sola: prezzo o quantità assenti danno **nessun valore**, mai zero; sconto assente è nessuno sconto; l'arrotondamento resta a chi consuma.
+* `db/pgtap/vendite/test-ordini-riepilogo-iva-totali.sql` — le esclusioni, lo sconto, i kit.
+* `db/pgtap/script/test-fn-imponibile-riga-v1.sql` — la formula dell'imponibile.
+
+---
+
+### Note di migrazione
+
+* 2026-09-28 — l'imponibile viene dalla funzione comune a tutti i documenti (brief-db-liste-righe-documento).
 
 ---
 

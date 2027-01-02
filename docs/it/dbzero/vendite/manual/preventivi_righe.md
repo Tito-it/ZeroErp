@@ -1,140 +1,174 @@
 ## 📘 Documentazione Concettuale – Tabella `vendite.preventivi_righe`
 
-> **Ultimo aggiornamento**: 8 dicembre 2026
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
 > 👀 **Vedi anche**
 >
-**Approfondimento tabelle:**
+> Approfondimento tabelle:
 >
-• [vendite.preventivi](/dbzero/vendite/tabelle/preventivi)  
-> • [vendite.attivita_fatturabili](/dbzero/vendite/tabelle/attivita_fatturabili)  
-> • [catalogo.articoli](/dbzero/catalogo/tabelle/articoli)  
-> • [config.iva](/dbzero/config/tabelle/iva)  
+> * [vendite.preventivi](/dbzero/vendite/tabelle/preventivi) — la testata
+> * [vendite.preventivi_righe_componenti](/dbzero/vendite/tabelle/preventivi_righe_componenti) — i componenti, se la riga è un kit
+> * [catalogo.articoli](/dbzero/catalogo/tabelle/articoli) — l'articolo
+> * [config.nature_vendita](/dbzero/config/tabelle/nature_vendita) — merce o servizio, e dove va la riga
 >
-**Approfondimento funzioni/trigger:**
+> Approfondimento viste:
 >
-• [script.trgfn_qta_from_operativa](/dbzero/script/funzioni/trgfn_qta_from_operativa)  
-• [vendite.trgfn_preventivi_righe_guard_pending](/dbzero/script/funzioni/trgfn_righe_guard_pending) — guard workflow L3 approvazione prezzo (dal 22-04-2026)  
-• [script.fn_check_prezzi_autorizzati](/dbzero/script/funzioni/fn_check_prezzi_autorizzati) — controllo complementare sul preventivo (dal 2026-09-24): una riga attiva PENDING o REJECTED blocca EMESSO e ACCETTATO  
-
-**Tipi ENUM correlati:**
+> * [vendite.vw_preventivi_righe_dettaglio](/dbzero/vendite/views/vw_preventivi_righe_dettaglio) — le righe da mostrare
+> * [vendite.vw_preventivi_smistamento_righe](/dbzero/vendite/views/vw_preventivi_smistamento_righe) — dove è finita ogni riga
 >
-• `config.stato_approvazione_prezzo` — PENDING/APPROVED/REJECTED per il workflow L3 (valorizza `stato_approvazione_prezzo` sulla riga)  
+> Approfondimento funzioni:
+>
+> * [script.trgfn_qta_from_operativa](/dbzero/script/funzioni/trgfn_qta_from_operativa) — dalla quantità dell'operatore a quella di base
+> * [script.trgfn_righe_natura_vendita](/dbzero/script/funzioni/trgfn_righe_natura_vendita) — la natura, copiata e congelata
+> * [script.trgfn_righe_guard_pending](/dbzero/script/funzioni/trgfn_righe_guard_pending) — la riga ferma in attesa del prezzo
+> * [script.trgfn_righe_default_posizione_descrizione](/dbzero/script/funzioni/trgfn_righe_default_posizione_descrizione) — posizione e descrizione
+> * [script.fn_check_prezzi_autorizzati](/dbzero/script/funzioni/fn_check_prezzi_autorizzati) — il controllo sui prezzi prima di emettere e accettare
+>
+> Guide:
+>
+> * [Gestione preventivi](/guide/gestione-preventivi) — le righe del preventivo
+> * [Le righe del documento](/guide/righe-del-documento) — le regole comuni a tutti i documenti
+> * [Gestione listini](/guide/gestione-listini) — il prezzo e la sua approvazione
 
 ---
+
 ### 🎯 Scopo Principale
-`vendite.preventivi_righe` contiene il dettaglio economico-tecnico del preventivo:
-articolo, quantita`, prezzo, sconto, IVA e snapshot UoM operativa.
 
-Le righe sono la base informativa per la successiva generazione di
-`attivita_fatturabili` nel ramo `PREVENTIVI`.
+Sono le voci del preventivo: articolo, quantità, prezzo, sconto e IVA, con ciò che serve a sapere dove andrà la riga e da dove viene il suo
+prezzo.
 
 ---
 
-### Quantita` e UoM operativa
+### La natura decide la destinazione
 
-> **Refactor 2026-05-31**: direzione canonica unica `qta_operativa → quantita`,
-> allineata a `contratti_righe` / `offerte_commerciali_eccezioni`.
+La riga copia la **natura di vendita** dall'articolo quando nasce, o quando l'articolo cambia, e poi la tiene ferma: non si scrive a mano, e
+se domani l'articolo cambia natura la riga già scritta non si muove.
 
-La **sorgente** e' sempre la quantita operativa scelta dall'operatore; la quantita
-base e' **derivata** dal trigger:
+* Merce: va in un **ordine**.
+* Servizio una tantum: va in **commessa**.
+* ⛔ Servizio ricorrente: qui non entra, serve un'offerta commerciale. Non entrano nemmeno un articolo che si vende solo dentro un kit e un
+  kit senza componenti.
 
-* `qta_operativa` + `uom_operativa_id` — **SORGENTE** (input operatore nella UoM
-  operativa scelta). `qta_operativa` e' **NOT NULL**: il preventivo non ha
-  `fonte_quantita_attesa` (documento one-shot, nessuna sorgente esterna che
-  differisca la quantita), quindi l'operatore la fornisce sempre.
-* `quantita` — **DERIVATA** (UoM base), **nullable**: la calcola solo il trigger
-  `script.trgfn_qta_from_operativa` come `qta_operativa * factor_to_base`.
-* `factor_to_base` — snapshot del fattore di conversione, **nullable**: se NULL il
-  trigger lo deriva dal mapping `catalogo.articoli_uom_operativa` e lo salva (snapshot
-  DB-first: ne' FE ne' BE devono conoscere il fattore).
-
-> La derivazione avviene **una sola volta** (nel trigger). Prima del refactor il BE
-> calcolava anche `qta_operativa = quantita × factor`, componendosi col trigger e
-> producendo `quantita = quantita × factor²` (bug latente per `factor ≠ 1`): ora
-> rimossa, resta solo la direzione canonica.
+Una riga senza natura, di prima che la natura esistesse, si tratta come un servizio.
 
 ---
 
-### Regole principali
+### ⭐ La quantità si scrive in un verso solo
 
-1. Ogni riga appartiene a un preventivo (`preventivo_id` obbligatorio).
-2. `articolo_id` obbligatorio e referenziato a catalogo.
-3. Controllo sullo sconto (`chk_prevrighe_sconto`) e vincolo sulla **sorgente**
-   quantita: `chk_prevrighe_qta_operativa_nonzero` (`qta_operativa <> 0`). Le
-   quantita possono essere **negative** (resi/storni); vietato solo lo zero. Non
-   esiste piu' un vincolo di positivita' su `quantita` (rimosso
-   `chk_prevrighe_quantita_pos`).
-4. Flag `attivo` per escludere righe senza cancellazione fisica.
+L'operatore scrive la quantità **nell'unità che ha scelto** (due scatole). Il database ne ricava quella di base (dodici pezzi) col fattore di
+conversione, e fotografa il fattore sulla riga: se il catalogo cambia, la riga non si muove.
 
----
+⚠️ La quantità di base non si calcola da nessun'altra parte. Se anche il chiamante moltiplicasse per il fattore, la quantità risulterebbe
+moltiplicata due volte.
 
-### Ruolo nel flusso fatturazione
+La quantità dell'operatore è sempre obbligatoria: un preventivo non aspetta una quantità da una lettura o da un consumo.
 
-1. Le righe alimentano la valutazione di eleggibilita` del preventivo.
-2. In stato testata idoneo (es. `ACCETTATO`) diventano fonte per creare
-   attività in `vendite.attivita_fatturabili`.
-3. Le attività, non le righe preventivo direttamente, entrano nel flusso lotto/fatture.
+Può essere **negativa**, per uno storno; vietato è solo lo zero. ⚠️ Non tutti la contano: vedi in fondo.
 
 ---
 
-### Campi chiave funzionali
+### Posizione e descrizione
 
-* `preventivo_id`, `articolo_id`
-* `descrizione`: obbligatoria, fino a 200 caratteri; una riga che nasce senza prende
-  quella dell'articolo
-* `quantita`, `qta_operativa`, `uom_operativa_id`, `factor_to_base`
-* `prezzo_unitario`, `sconto_percentuale`, `iva_id`
-* `riga_nr`: la posizione della riga nel preventivo. La assegna il database, in coda,
-  anche se chi scrive ne passa una
-  ([script.trgfn_righe_default_posizione_descrizione](/dbzero/script/funzioni/trgfn_righe_default_posizione_descrizione));
-  fino al 2026-12-08 la posizione era `ordine`, libera e senza unicità
-* `attivo`
-* `meta`
+La posizione la assegna il database, in coda, anche se chi scrive ne passa una; è unica nel preventivo, e dopo una cancellazione le righe si
+rinumerano. Si cambia solo scambiando due righe vicine.
+
+La descrizione c'è sempre: una riga che nasce senza prende quella dell'articolo.
 
 ---
 
-### Audit e qualità dati
+### Il prezzo porta la sua storia
 
-* audit standard (`data_insert`, `user_insert`, `data_update`, `user_update`);
-* trigger di validazione referenziale su articoli/IVA/UoM attivi;
-* prevenzione disattivazione riga se esistono note collegate (`note_preventivo`).
+Accanto al prezzo ci sono l'origine, la versione e la riga di listino e il contesto con cui è stato trovato. Se il prezzo cambia e nessuno
+dichiara una provenienza nuova, quella vecchia decade e il prezzo diventa `MANUALE`: non si può far passare per prezzo di listino un prezzo
+ritoccato.
+
+Sulla riga di un kit il prezzo è la somma dei componenti attivi, e lo riscrive il trigger: l'origine è `COMPONENTI`.
 
 ---
 
-### Ruolo nel sistema
+### Il prezzo fuori dai limiti
 
-`vendite.preventivi_righe` rappresenta il livello di granularita` commerciale
-necessario per trasformare il preventivo in elementi fatturabili in modo tracciabile,
-coerente e idempotente lungo la pipeline.
+Un prezzo oltre i limiti dell'operatore può chiedere l'approvazione: la riga porta lo stato e la pratica.
 
-### 🔄 rev 2026-09-13 — la data di consegna richiesta dal cliente
+* **In attesa**, la riga è ferma: si possono toccare solo la posizione, i dati liberi e l'approvazione stessa. Il responsabile decide sulla
+  riga esatta che gli è stata proposta.
+* **In attesa o rifiutato**, su una riga attiva, ferma tutto il preventivo: non si emette e non si accetta.
 
-Colonna nuova, facoltativa: **`data_consegna_richiesta_cliente`**
-(`20260913-07`). Solo la richiesta, non la conferma: su un preventivo non c'è
-ancora niente da confermare. Al push verso l'ordine la data passa sulla riga
-d'ordine (`fn_push_preventivo_a_ordine`, dal `20260913-20`), attraverso la
-vista [vw_preventivi_righe_smistabili_ordine](/dbzero/vendite/views/vw_preventivi_righe_smistabili_ordine).
-⭐ **E sopravvive anche alla revisione** (dal `20260914-13`): la rev N+1 nasce
-con le righe ricopiate da
-[fn_crea_revisione_preventivo](/dbzero/vendite/funzioni/fn_crea_revisione_preventivo),
-che le copia con un elenco esplicito di colonne — fino a quel giorno la data
-non era nominata e la revisione nasceva con la data a `NULL`, in silenzio
-(segnalazione del BE, 2026-09-14). Sono **due** passaggi in cui la riga si
-ricopia, e vanno tenuti allineati entrambi: il presidio è
-`db/pgtap/vendite/test-date-consegna-ordine-v1.sql` (test 4 per il push, 11
-per la revisione).
-Brief: `brief-db-modifiche-certe-ciclo-vendita-e-articolo`, sezioni 2 e 6-quinquies.
+---
 
-### 🔄 rev 2026-09-14 — le marche di approvazione prezzo sopravvivono alla revisione
+### La data chiesta dal cliente
 
-`stato_approvazione_prezzo` e `pratica_approvazione_prezzo_id` passano 1:1
-sulla riga della rev N+1 (`20260914-14`, decisione di Tid): un prezzo fuori
-policy approvato o in attesa resta **marcato** anche dopo una revisione, e la
-riga `PENDING` copiata resta congelata dal guard. Dal 2026-04-22 a quel giorno
-le due colonne non erano nominate nella copia e la rev N+1 nasceva senza marca.
-⭐ Da quel giorno l'elenco delle colonne copiate è **presidiato**
-(`test-fn-crea-revisione-preventivo-riga-completa-v1`, test 1): una colonna
-nuova su questa tabella fa rosso finché non viene o copiata o dichiarata
-esclusa con la ragione. Dettaglio in
-[fn_crea_revisione_preventivo](/dbzero/vendite/funzioni/fn_crea_revisione_preventivo).
+È solo la richiesta: su un preventivo non c'è ancora niente da confermare. Non può venire prima della data del preventivo. Viaggia con la
+riga nella revisione e nell'ordine, tranne quando è già passata: lì arriva vuota.
+
+---
+
+### ⚠️ La riga si ricopia in due posti
+
+La revisione e lo smistamento verso l'ordine copiano la riga con un elenco esplicito di colonne. Una colonna nuova su questa tabella non
+passa finché non la si nomina, e si perde senza un errore. Per la revisione lo presidia un test, che vuole ogni colonna copiata o
+dichiarata esclusa.
+
+---
+
+### Da dove viene la riga
+
+Una riga nata da una revisione dichiara la revisione e la riga da cui è stata copiata. Una riga scritta a mano non dichiara niente. Un
+preventivo le cui righe sono l'origine di altre non si cancella.
+
+---
+
+### Spegnere non è cancellare
+
+Una riga spenta resta nel preventivo ma non conta: né nei totali, né all'emissione, né nello smistamento. ⛔ Non si spegne una riga che ha
+ancora note, componenti attivi o una riga d'ordine nata da lei. Un componente obbligatorio non si spegne da solo: la riga di un kit che ne ha si
+cancella, non si spegne.
+
+Le righe si toccano solo finché il preventivo è in bozza.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+* **La riga con quantità negativa è viva per alcuni e inesistente per altri.** Si salva, si vede col suo importo e conta come riga attiva
+  all'emissione. Ma non entra nel riepilogo IVA e nei totali (PR-1), non passa nella revisione e non arriva in commessa (PR-2). Se è merce,
+  ferma la generazione dell'ordine, che vuole quantità positive.
+* **Lo sconto non arriva in commessa.** L'invio porta il prezzo unitario della riga senza lo sconto; l'ordine invece lo riceve (TR-1).
+
+---
+
+### Codici errore
+
+I più frequenti fra quelli che la tabella solleva.
+
+| Codice | Quando |
+| --- | --- |
+| `E_VENDITA_RIGA_RICORRENTE_USA_OFFERTA` | l'articolo è un servizio ricorrente |
+| `E_RIGA_NATURA_VENDITA_IMMUTABILE` | si scrive a mano la natura di vendita |
+| `E_RIGA_PREZZO_PENDENTE` | si modifica una riga col prezzo in attesa |
+
+Gli altri (lucchetto fuori bozza, data di consegna, conversione mancante) sono nelle pagine dei rispettivi guard.
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-refactor-qta-operativa-preventivi-v1.sql` — la quantità derivata in un verso solo.
+* `db/pgtap/vendite/test-righe-natura-vendita-congelata-v1.sql`, `db/pgtap/vendite/test-preventivi-righe-guard-natura-ricorrente-v1.sql` —
+  la natura.
+* `db/pgtap/vendite/test-fn-crea-revisione-preventivo-riga-completa-v1.sql` — l'elenco delle colonne copiate.
+* `db/pgtap/vendite/test-provenienza-prezzo-riga-documento-v1.sql` — la provenienza del prezzo.
+* `db/pgtap/vendite/test-preventivi-approvazione-prezzo.sql` — il prezzo in attesa.
+* `db/pgtap/vendite/test-righe-posizione-in-coda-v1.sql` — la posizione.
+
+---
+
+### Note di migrazione
+
+* 2026-05-31 — la quantità si deriva solo nel trigger: prima anche il backend moltiplicava per il fattore.
+* 2026-09-14 — la data chiesta dal cliente e le marche di approvazione sopravvivono alla revisione.
+* 2026-12-08 — la posizione la assegna il database; prima era un numero libero, senza unicità.
+
+---
+
+{% include-markdown "signature-core.md" %}

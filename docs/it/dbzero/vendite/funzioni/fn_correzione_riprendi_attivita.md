@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/vendite/manual/fn_correzione_riprendi_attivita.md" %}
 # ⚙️ Funzione `fn_correzione_riprendi_attivita`
 
 ```sql

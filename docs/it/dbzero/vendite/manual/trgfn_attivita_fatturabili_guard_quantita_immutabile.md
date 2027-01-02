@@ -1,6 +1,6 @@
-## 📘 Documentazione Concettuale – Funzione `vendite.trgfn_attivita_fatturabili_guard_quantita_immutabile()`
+## 📘 Documentazione Concettuale – Trigger function `vendite.trgfn_attivita_fatturabili_guard_quantita_immutabile`
 
-> **Ultimo aggiornamento**: 25 novembre 2026
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
 > 👀 **Vedi anche**
 >
@@ -13,12 +13,12 @@
 >
 > * [vendite.trgfn_commesse_attivita_guard_quantita_immutabile](/dbzero/vendite/funzioni/trgfn_commesse_attivita_guard_quantita_immutabile) — il gemello sulla commessa
 > * [vendite.fn_porta_reset_lotto_aperta](/dbzero/vendite/funzioni/fn_porta_reset_lotto_aperta) — la porta del reset del lotto: la GUC e il proprietario
-> * [script.fn_log_and_raise_error](/dbzero/script/funzioni/fn_log_and_raise_error)
 
 ---
+
 ### 🎯 Scopo Principale
 
-**La quantità di un'attività fatturabile deve specchiare quella della commessa madre.**
+La quantità di un'attività fatturabile deve specchiare quella della commessa madre.
 Il guard blocca l'`UPDATE` che la porterebbe a un valore *diverso* da quello della riga
 `commesse_attivita` collegata.
 
@@ -30,33 +30,14 @@ valore continui a coincidere con la commessa. L'emit — un upsert che copia
 
 ---
 
-### Aggancio
+### Quando lascia passare
 
-Trigger `trg_attivita_fatturabili_a10_guard_quantita_immutabile_upd` — fase `_a10_`,
-`BEFORE UPDATE OF quantita` su `vendite.attivita_fatturabili`, `FOR EACH ROW`.
+* La porta del reset del lotto è aperta.
+* La quantità non cambia.
+* La quantità nuova è quella della riga di commessa.
 
----
-
-### Regole applicate
-
-1. **La porta del reset del lotto**: se è aperta, esce subito (sezione qui sotto).
-2. Se `commessa_attivita_id IS NULL` → **passa**: senza madre non c'è specchio da imporre.
-3. Se la quantità non cambia (`IS NOT DISTINCT FROM OLD`) → passa.
-4. Altrimenti legge `quantita` dalla commessa madre e blocca se
-   `NEW.quantita IS DISTINCT FROM` quel valore.
-
----
-
-### ⚠️ L'attività senza commessa madre non è presidiata
-
-Il ramo `commessa_attivita_id IS NULL` è una scelta esplicita, non una dimenticanza: le
-attività fatturabili che non nascono da una commessa (import diretti, alimentazioni di altra
-origine) non hanno un valore con cui confrontarsi.
-
-Va però saputo, perché disegna il perimetro reale del presidio: **su quelle righe la
-quantità resta liberamente modificabile.** Se un giorno una sorgente cominciasse a creare
-attività senza `commessa_attivita_id`, quel flusso nascerebbe fuori dal guard — e nessun
-errore lo segnalerebbe.
+Ogni attività fatturabile nasce da una riga di commessa, e il legame è obbligatorio: lo specchio c'è sempre, e nessuna
+attività resta fuori dal controllo.
 
 ---
 
@@ -79,10 +60,9 @@ Il guard lascia passare la scrittura quando la **porta del reset del lotto** è 
 risponde sì solo se la GUC `zeroerp.maintenance_reset_lotto_draft` è accesa **e** chi scrive è il
 proprietario della tabella.
 
-La GUC la accende solo la pulizia del lotto,
-[`vendite.fn_cleanup_fatture_by_ids`](/dbzero/vendite/funzioni/fn_cleanup_fatture_by_ids), riservata
-al proprietario, e la spegne prima di uscire: la porta è aperta solo mentre la pulizia lavora. ⛔ Per
-l'applicazione la porta è sempre chiusa: accendere la GUC da sé e scrivere diretta non apre niente.
+La aprono solo funzioni che girano coi diritti del proprietario: la pulizia di un lotto, la correzione o
+l'eliminazione di una fattura. ⛔ Per l'applicazione la porta è sempre chiusa: accendere la GUC da sé e
+scrivere diretta non apre niente.
 
 La stessa porta la legge il gemello sulle commesse. Serve al reset di un lotto, che riporta
 indietro le attività.
@@ -95,13 +75,13 @@ indietro le attività.
 |--------|--------|
 | `E_ATTIVITA_FATTURABILE_QUANTITA_IMMUTABILE` | `UPDATE` che porta `quantita` a un valore diverso da quello della commessa madre |
 
-Sollevato via `script.fn_log_and_raise_error`; context con `id`, `commessa_attivita_id`,
-`quantita_new`, `quantita_commessa`.
+Il contesto dell'errore porta la quantità chiesta e quella della commessa.
 
 ---
 
 ### Test
 
+* `db/pgtap/vendite/test-guard-quantita-immutabile-v1.sql` — la quantità diversa rifiutata, l'emissione che passa.
 * `db/pgtap/vendite/test-porta-reset-lotto-e-fondo-v1.sql` — con la GUC accesa dall'applicazione
   la porta resta chiusa.
 
@@ -109,7 +89,7 @@ Sollevato via `script.fn_log_and_raise_error`; context con `id`, `commessa_attiv
 
 ### Note di migrazione
 
-* 2026-07-21 — nasce, col mirror-enforcement (brief immutabilità quantità §4a).
+* 2026-07-21 — nasce (brief-db-immutabilita-quantita-e-porta-oneri).
 * 2026-11-25 — la porta del reset si legge da `vendite.fn_porta_reset_lotto_aperta` e chiede anche
   il proprietario; prima bastava la GUC, che l'applicazione poteva accendere da sé
   (brief-db-porte-aperte-dalla-sola-guc, giro 1-7).

@@ -1,95 +1,110 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_applica_fondi_lotto`
 
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-> **Su cosa si appoggia:**
+> Approfondimento tabelle:
 >
-> • [vendite.fn_get_scope_fatture_lotto](/dbzero/vendite/funzioni/fn_get_scope_fatture_lotto) — lo scope del lotto
-> • [vendite.fn_applica_fondi_fattura](/dbzero/vendite/funzioni/fn_applica_fondi_fattura) — l'applicazione per fattura, **intatta**
+> * [vendite.tipi_fondi_fattura](/dbzero/vendite/tabelle/tipi_fondi_fattura) — il tipo di fondo, cercato per codice interno
 >
-> **La sorella:**
+> Approfondimento viste:
 >
-> • [vendite.fn_genera_fondi_fattura_lotto](/dbzero/vendite/funzioni/fn_genera_fondi_fattura_lotto)
+> * [vendite.vw_fondi_fattura_da_decidere](/dbzero/vendite/views/vw_fondi_fattura_da_decidere) — dove si vede il fondo che non passa
 >
-> **Piano:** [brief-db-fondo-fattura-ricalcolo-e-governo](/dev/work-done/2026/brief-db-fondo-fattura-ricalcolo-e-governo) §8.3 R-3
+> Approfondimento funzioni:
+>
+> * [vendite.fn_get_scope_fatture_lotto](/dbzero/vendite/funzioni/fn_get_scope_fatture_lotto) — lo scope del lotto
+> * [vendite.fn_applica_fondi_fattura](/dbzero/vendite/funzioni/fn_applica_fondi_fattura) — l'applicazione a una fattura, con i suoi controlli
+> * [vendite.fn_genera_fondi_fattura_lotto](/dbzero/vendite/funzioni/fn_genera_fondi_fattura_lotto) — la sorella, che genera i fondi
+>
+> Guide:
+>
+> * [Fatturazione](/guide/fatturazione) — lo step EMESSA e i suoi task
 
 ---
 
 ### 🎯 Scopo Principale
-(latest review 15-08-2026)
 
-**Applica i fondi disponibili alle fatture di un lotto, in una chiamata sola.**
-
-Ritorna `fatture_count` e `fondi_applicati`. Prende il **codice interno** del
-tipo fondo — non l'id — per la stessa ragione della sorella: è ciò che arriva
-dalla configurazione del task, e un id costringerebbe il chiamante a una query
-di lookup in più.
+Applica i fondi disponibili alle fatture di un lotto, in una chiamata sola. Restituisce quante fatture ha guardato e quanti
+fondi ha applicato.
 
 ---
 
-### ⚠️ Perché questa itera sulle FATTURE e la sorella no
+### ⚠️ Perché questa itera sulle fatture e la sorella no
 
-Non è un'asimmetria da correggere. Le due madri chiamano funzioni che lavorano su
-oggetti diversi:
+Non è un'asimmetria da correggere. Le due funzioni lavorano su oggetti diversi:
 
 | | Itera su | Perché |
 | --- | --- | --- |
 | **generazione** | le **chiavi** | le sorgenti si trovano per chiave, e **non appartengono al lotto**: sono fatture precedenti |
 | **applicazione** | le **fatture** | ogni figlia riceve i **suoi** fondi, e cambia il proprio totale |
 
-Deduplicare per chiave qui vorrebbe dire assegnare i fondi a una figlia sola e
-lasciare le altre a secco: il contrario di quello che serve.
+Deduplicare per chiave qui vorrebbe dire assegnare i fondi a una figlia sola e lasciare le altre a secco.
 
 ---
 
-### ⭐ Qui il parziale costa più che altrove
+### ⭐ Tutto o niente: qui il parziale costa più che altrove
 
-Ogni chiamata riuscita ha già portato una source ad `ASSEGNATO`, creato la riga
-in `fatture_fondi_fattura` e **cambiato il totale di una fattura**.
+Ogni applicazione porta un atto ad `ASSEGNATO` e mette un importo su una fattura. Un giro interrotto a metà lascerebbe un
+lotto in cui alcune figlie hanno il fondo e altre no. Nessuna delle due metà è sbagliata *di per sé*, quindi niente lo
+segnalerebbe: non un invariante che fallisce, non un log. Lo si scoprirebbe dal cliente.
 
-Un giro interrotto a metà lascia un lotto in cui alcune figlie hanno il fondo e
-altre no — e nessuna delle due metà è sbagliata *di per sé*, quindi niente lo
-segnala: non c'è un invariante che fallisca, non c'è un log che si accenda. Lo si
-scopre dal cliente.
-
-Una funzione = uno statement = una transazione chiude il caso **per
-costruzione**, comunque il chiamante scriva la query.
+Una funzione è una sola istruzione, quindi una sola transazione: il caso è chiuso **per costruzione**, comunque il chiamante
+scriva la query.
 
 ---
 
-### Cosa NON cambia
+### Il tipo di fondo arriva come codice interno
 
-La **chiave a nove elementi**, il **guard di capienza** e il
-`FOR UPDATE … SKIP LOCKED` restano dentro
-[fn_applica_fondi_fattura](/dbzero/vendite/funzioni/fn_applica_fondi_fattura),
-che è l'unico posto in cui il fondo muove denaro. Questa funzione è
-orchestrazione: non aggiunge né toglie un controllo.
+È ciò che arriva dalla configurazione del task; con un id il chiamante dovrebbe fare prima una ricerca sua. Il codice si cerca
+fra i tipi attivi, e uno sconosciuto è un errore. Il parametro non ha un valore predefinito: il ripiego lo decide chi chiama.
 
-ℹ️ I cinque parametri di scope restano nella firma della funzione figlia perché
-lì fanno da *sanity check* sulla figlia — e qui arrivano dalle colonne della
-figlia stessa, quindi il controllo è tautologico e costa niente. Toglierli è
-un'altra modifica, con un'altra misura.
+---
+
+### Non aggiunge né toglie un controllo
+
+La chiave, la capienza, l'ordine nel tempo e la convivenza di due giri restano dentro
+[vendite.fn_applica_fondi_fattura](/dbzero/vendite/funzioni/fn_applica_fondi_fattura). Questa funzione è orchestrazione.
+
+I parametri di scope le arrivano dalle colonne della figlia stessa, quindi la verifica che fa la funzione chiamata è sempre
+soddisfatta.
+
+Lo scope del lotto si controlla prima di applicare: una fattura con i dati incompleti ferma il giro intero.
 
 ---
 
 ### ⚠️ Un fondo che non passa non è un errore
 
-Se la sorgente non è più capiente, `fn_applica_fondi_fattura` **non applica** e
-il fondo resta `DISPONIBILE`: il conteggio di ritorno sarà più basso, e non
-verrà sollevato niente. È voluto — quel fondo non è sbagliato, è solo non più
-dovuto **adesso**, e chi deve deciderlo lo trova in
-[vw_fondi_fattura_da_decidere](/dbzero/vendite/views/vw_fondi_fattura_da_decidere)
-col motivo `NON_PIU_CAPIENTE`.
+Se la sorgente non è più capiente il fondo non si applica e resta `DISPONIBILE`: il conteggio sarà più basso, e non si solleva
+niente. È voluto: quel fondo non è sbagliato, è solo non più dovuto **adesso**. Chi deve deciderlo lo trova nell'elenco dei
+fondi da decidere, col motivo `NON_PIU_CAPIENTE`.
 
 ---
 
-### Esempio d'uso
+### ⚠️ Che cosa oggi non copre
 
-```sql
-SELECT * FROM vendite.fn_applica_fondi_lotto(1234, 'F_F_ADD_ACC');
--- fatture_count | fondi_applicati
---            42 |               5
-```
+Eredita i limiti dell'applicazione a una fattura, che li racconta per intero:
+
+* su un lotto di fatture **già oltre la soglia fiscale** i fondi si applicano lo stesso: va chiamata prima, nello step
+  EMESSA (FO-1);
+* **natura e serie** non entrano nel confronto fra sorgente e figlia (FO-2);
+* un **tipo di fondo** diverso da `F_F_ADD_ACC` si applica, ma il resto della catena non lo segue (FO-3).
+
+---
+
+### Codici errore
+
+* `E_PARAMETRO_INVALIDO` — lotto mancante o non positivo, codice del tipo vuoto.
+* `E_TIPO_FONDO_NOT_FOUND` — nessun tipo attivo con quel codice interno.
+* `E_LOTTO_NON_TROVATO`, `E_PIPELINE_SCOPE_INCOMPLETE` — dallo scope del lotto.
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-fondi-fattura-lotto.sql` — lo scope, i rifiuti, il lotto vuoto che non è un errore, i fondi
+  assegnati alle figlie del lotto.
 
 ---
 

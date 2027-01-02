@@ -1,57 +1,74 @@
 ## 📘 Documentazione Concettuale – Trigger function `vendite.trgfn_resi_gen_numero`
 
-> **Ultimo aggiornamento**: 25 dicembre 2026
-
-> 👀 [vendite.resi](/dbzero/vendite/tabelle/resi) ·
-> [vendite.registri_fatturazione](/dbzero/vendite/manual/registri_fatturazione) ·
-> [vendite.fn_assegna_numero_documento](/dbzero/vendite/manual/fn_assegna_numero_documento) (i sei passi) ·
-> [script.trgfn_lock_columns](/dbzero/script/funzioni/trgfn_lock_columns) (immutabilità) ·
-> [vendite.trgfn_ddt_gen_numero_emesso](/dbzero/vendite/manual/trgfn_ddt_gen_numero_emesso) (stesso schema)
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
+> 👀 **Vedi anche**
+>
+> Approfondimento tabelle:
+>
+> * [vendite.resi](/dbzero/vendite/tabelle/resi) — il reso che numera
+> * [vendite.registri_fatturazione](/dbzero/vendite/tabelle/registri_fatturazione) — il registro, che dà la forma del numero
+> * [vendite.registri_fatturazione_progressivi](/dbzero/vendite/tabelle/registri_fatturazione_progressivi) — il contatore
+> * [vendite.famiglie_documento](/dbzero/vendite/tabelle/famiglie_documento) — i valori con cui un registro nasce
+> * [config.stati_doc_reso](/dbzero/config/tabelle/stati_doc_reso) — quale stato è di emissione
+>
+> Approfondimento funzioni:
+>
+> * [vendite.fn_assegna_numero_documento](/dbzero/vendite/funzioni/fn_assegna_numero_documento) — la numerazione, comune ai documenti
+> * [script.trgfn_lock_columns](/dbzero/script/funzioni/trgfn_lock_columns) — il numero non si cambia
+> * [vendite.trgfn_ddt_gen_numero_emesso](/dbzero/vendite/funzioni/trgfn_ddt_gen_numero_emesso) — la gemella della bolla
 
 ---
 
 ### 🎯 Scopo Principale
 
-(rev 2026-08-31, sera)
+Dà il numero al reso quando viene confermato.
 
-`BEFORE INSERT/UPDATE` su `vendite.resi`. Assegna il `numero` **quando il reso entra nello stato di
-emissione** del suo vocabolario (`config.stati_doc_reso.emissione`, oggi `CONFERMATO`): in bozza resta
-vuoto, così una bozza scartata non consuma un numero.
+In bozza il numero resta vuoto, così una bozza scartata non ne consuma uno e non lascia buchi. Il momento lo dice il vocabolario: è l'ingresso nello stato di **emissione**.
 
 ---
 
-### Qui resta il momento, il resto è altrove
+### ⭐ Qui c'è solo il momento
 
-⭐ I sei passi della numerazione — registro, anno, progressivo, formato,
-composizione — stanno in
-[`vendite.fn_assegna_numero_documento`](/dbzero/vendite/manual/fn_assegna_numero_documento),
-condivisi con documenti di trasporto, ordini e commesse.
-
-Quello che resta scritto qui è **quando**: la conferma. È l'unica cosa che
-distingue questo documento dagli altri tre, ed è per questo che non è stata
-centralizzata insieme al resto.
+Scegliere il registro, ricavare l'anno dalla **data del reso**, prendere il progressivo e comporre il numero sono passi uguali per tutti i documenti, e stanno in `vendite.fn_assegna_numero_documento`. Qui resta l'unica cosa che distingue il reso dagli altri: **quando**.
 
 ---
 
-### ⚠️ Da dove viene la forma del numero
+### Da dove viene la forma del numero
 
-Dal **registro** — prefisso, suffisso e numero di cifre — in una lettura sola.
+Dal **registro** dei resi dell'azienda: prefisso, suffisso e numero di cifre. Un'azienda senza quel registro non conferma resi.
 
-⛔ **Non da `config.sistema_codici`**: la riga `reso` è uscita da quel catalogo il
-31 agosto 2026, insieme a quelle di documenti di trasporto, ordini e commesse. I
-valori con cui un registro nasce stanno in
-[`vendite.famiglie_documento`](/dbzero/vendite/manual/famiglie_documento).
+Registro, anno, numero e progressivo si scrivono insieme: sono la chiave del documento, e una senza le altre racconterebbe un registro che non è il suo.
 
-⚠️ E la sequenza `vendite.resi_numero_seq` **non c'entra più niente**: il contatore
-è `vendite.registri_fatturazione_progressivi`, per registro e per anno.
+⚠️ La sequenza `vendite.resi_numero_seq` esiste ancora, ma non la usa niente: il contatore è quello dei registri, per registro e per anno.
 
 ---
 
-Insieme al numero scrive `progressivo`, il numero nudo del contatore: vuoto in bozza, e vuoto se il numero
-arriva da chi crea il reso.
+### Il progressivo, e un numero che arriva da fuori
 
-Numero e progressivo non si cambiano con un `UPDATE`, nemmeno in bozza: li ferma il lucchetto di colonna
-([script.trgfn_lock_columns](/dbzero/script/funzioni/trgfn_lock_columns)), che gira prima di questo trigger.
+Il progressivo è il numero nudo del contatore, e lo scrive solo questa funzione. Alla nascita del reso parte vuoto, qualunque cosa si passi.
+
+Un reso che ha già un numero resta com'è, col progressivo vuoto: quel numero non viene dal contatore.
+
+---
+
+### Il numero non si cambia
+
+Numero e progressivo non si modificano, nemmeno in bozza (`E_CODICE_NON_MODIFICABILE`). Li ferma il lucchetto di colonna, che parla prima di questo trigger.
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-resi-motore-v1.sql` — vuoto in bozza, assegnato alla conferma, poi immutabile.
+* `db/pgtap/vendite/test-documenti-numerazione-trasloco-v1.sql` — il registro dell'azienda, l'anno dalla data, la forma.
+
+---
+
+### Note di migrazione
+
+* 2026-08-31 — il contatore diventa quello dei registri; prima era una sequenza propria, e la forma stava in `config.sistema_codici`.
+* 2026-10-20 — la famiglia di numerazione si chiama `RESO_VENDITA`, come il tipo del documento (brief-db-grammatica-unica-documenti).
 
 ---
 

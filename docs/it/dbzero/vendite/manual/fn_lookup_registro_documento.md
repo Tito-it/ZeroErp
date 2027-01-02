@@ -1,65 +1,77 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_lookup_registro_documento`
 
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-Approfondimenti funzioni:
+> Approfondimento tabelle:
 >
-[vendite.fn_get_registro_documento](/dbzero/vendite/manual/fn_get_registro_documento)
-> • [vendite.fn_lookup_registro_id](/dbzero/vendite/funzioni/fn_lookup_registro_id)
+> * [vendite.registri_fatturazione](/dbzero/vendite/tabelle/registri_fatturazione) — i registri fra cui cerca
+> * [vendite.famiglie_documento](/dbzero/vendite/tabelle/famiglie_documento) — le famiglie di documento
 >
-Approfondimenti tabelle:
+> Approfondimento funzioni:
 >
-[vendite.registri_fatturazione](/dbzero/vendite/tabelle/registri_fatturazione)
-> • [vendite.famiglie_documento](/dbzero/vendite/manual/famiglie_documento)
+> * [vendite.fn_get_registro_documento](/dbzero/vendite/funzioni/fn_get_registro_documento) — l'involucro che solleva, per chi scrive
+> * [vendite.fn_lookup_registro_id](/dbzero/vendite/funzioni/fn_lookup_registro_id) — la stessa ricerca per la fattura
+>
+> Guide:
+>
+> * [Numerazione dei documenti e codici automatici](/guide/numerazione-documenti-e-codici) — registri e famiglie di documento
 
 ---
+
 ### 🎯 Scopo Principale
-(latest review 31-08-2026)
 
-**Cerca** il registro su cui un certo tipo di documento si numera per un certo
-emittente, e se non lo trova risponde **una riga vuota**. Non è un errore: è la
-risposta.
+Cerca il registro su cui un tipo di documento si numera per un'azienda, e se non lo trova risponde una riga vuota.
 
-⭐ Risponde *sempre* una riga, anche quando è tutta vuota, ed è voluto: così chi
-la chiama distingue «ho cercato e non c'è» da «non ho cercato».
+Non trovare non è un errore: è la risposta. La riga c'è **sempre**, anche tutta vuota.
 
 ---
 
 ### Il lettore e chi pretende
 
-Questa è la metà che **legge**. Serve a chi ha bisogno di *sapere*: una lista che
-mostra la configurazione, un controllo che verifica se un emittente è pronto, una
-maschera che anticipa cosa succederà.
-
-Chi invece sta **scrivendo un documento** non usa questa: usa la funzione che
-pretende, che di fronte a un registro mancante ferma. La differenza è il motivo
-per cui sono due e non una — una funzione sola che ora tace e ora blocca
-costringe chi la chiama a ricordarsi ogni volta quale delle due cose farà.
+Questa è la metà che **legge**: serve a una lista, a un controllo, a una maschera che anticipa che cosa succederà. Chi sta
+scrivendo un documento usa l'involucro, che davanti a un registro mancante ferma. La regola di ricerca è scritta qui una
+volta sola, e l'involucro la eredita.
 
 ---
 
-### Come sceglie, quando ce n'è più d'uno
+### Come sceglie
 
-Un emittente può avere più registri per lo stesso tipo di documento, tipicamente
-perché uno è **specifico di una utility** e l'altro vale per tutto il resto. In
-quel caso vince il più **specifico**: se si chiede il registro passando una
-utility e ne esiste uno dedicato, si prende quello; altrimenti si ricade su
-quello generale.
+Fra i registri **accesi** di quella famiglia e di quell'azienda:
 
-⛔ **Sull'emittente non c'è nessuna ricaduta**, e questa è la riga che conta. Il
-registro «di nessuno» — quello senza emittente — non esiste più dal 30 agosto
-2026, e riaprirlo qui rimetterebbe due partite IVA a pescare dalla stessa serie
-di numeri: nessuna delle due avrebbe più una propria progressione, e nessun
-errore lo direbbe.
+1. quello dedicato all'**utility** chiesta;
+2. in mancanza, quello che vale per tutte le utility.
 
-⚠️ Solo i registri **attivi** entrano nella scelta: spegnere un registro è il modo
-di ritirarlo, e un registro spento non deve tornare a numerare per una ricaduta.
+* ⛔ **Sull'azienda non c'è nessun ripiego.** Un registro di un'altra farebbe pescare due partite IVA dalla stessa serie:
+  nessuna delle due avrebbe più una progressione propria, e nessun errore lo direbbe.
+* ⚠️ **Un registro spento non entra nella scelta**: è una configurazione ritirata, e non deve tornare a numerare.
+
+La serie è quella predefinita del registro; vuota vuol dire «nessuna serie».
 
 ---
 
-### Impatto e Vantaggi
+### Perché la fattura ha un'altra strada
 
-* si può chiedere «questo emittente è configurato per i documenti di trasporto?»
-  senza rischiare di far esplodere qualcosa;
-* la regola di priorità fra registro di utility e registro generale è **scritta
-  una volta sola**, e chi pretende il registro la eredita invece di ricopiarla.
+Una fattura sceglie il registro dal tipo documento e dalla natura, che bolle, ordini, resi e commesse non hanno. Per loro
+bastano famiglia e azienda. Le due ricerche partono da chiavi diverse e restano due.
+
+⚠️ Chiesta con la famiglia `FATTURA` questa funzione non si rifiuta: risponde il primo registro di fatture, che può non
+essere quello giusto. Il rifiuto sta nell'involucro.
+
+---
+
+### Codici errore
+
+Nessuno.
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-registri-motore-trasloco-v1.sql` — risponde vuoto senza registro, e preferisce quello della
+  utility.
+
+---
+
+{% include-markdown "signature-core.md" %}

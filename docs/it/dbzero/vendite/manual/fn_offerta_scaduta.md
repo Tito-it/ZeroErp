@@ -1,52 +1,68 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_offerta_scaduta`
 
-> **Ultimo aggiornamento**: 14 novembre 2026
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
 > 👀 **Vedi anche**
 >
-> Chi la usa:
+> Approfondimento tabelle:
 >
-> [vendite.vw_offerte_commerciali_lista](/dbzero/vendite/manual/vw_offerte_commerciali_lista) (colonna `is_scaduta`)
+> * [config.stati_doc_offerte](/dbzero/config/tabelle/stati_doc_offerte) — l'esito di ogni stato
 >
-> Da dove viene il significato dello stato:
+> Approfondimento viste:
 >
-> [config.stati_doc_offerte](/dbzero/config/manual/stati_doc_offerte) (colonna `esito`)
+> * [vendite.vw_offerte_commerciali_lista](/dbzero/vendite/views/vw_offerte_commerciali_lista) — la colonna `is_scaduta`
+>
+> Approfondimento funzioni:
+>
+> * [script.fn_data_operativa](/dbzero/script/funzioni/fn_data_operativa) — il giorno operativo dell'azienda
 
 ---
 
-### 🎯 Scopo
+### 🎯 Scopo Principale
 
-**Dice se un'offerta è scaduta.** Un'offerta è scaduta quando valgono insieme due cose:
+Dice se un'offerta è scaduta: il cliente non ha ancora risposto, e la validità proposta è passata.
 
-* il cliente **non ha ancora risposto**: lo stato corrente non ha un esito nel vocabolario
-  (`config.stati_doc_offerte.esito` vuoto, oggi bozza ed emessa);
-* la **validità è passata**: `validita_al` è prima della data di riferimento.
+---
 
-Un'offerta senza `validita_al` non scade. Un'offerta accettata, rifiutata, superata o annullata ha
-un esito, e quindi non è scaduta anche se la validità è passata.
+### La regola
 
-### ⚙️ Come si chiama
+* **Il cliente non ha ancora risposto**: lo stato dell'offerta non ha un esito nel vocabolario. Oggi sono la bozza e l'emessa.
+* **La validità è passata**: l'ultimo giorno è prima della data di riferimento. L'ultimo giorno è compreso.
 
-```sql
-vendite.fn_offerta_scaduta(p_esito, p_validita_al, p_data_riferimento) → boolean
-```
+Senza una fine l'offerta non scade. Un'offerta accettata, rifiutata, superata o annullata ha un esito, e non è scaduta nemmeno se la validità è passata.
 
-La funzione riceve i **valori**, non l'id dell'offerta: l'esito dello stato, la validità e la data
-di riferimento. Chi la chiama passa la data operativa dell'azienda, `script.fn_data_operativa()`.
+Lo stato si legge per significato e non per codice: uno stato nuovo di attesa, senza esito, entra nella regola da sé.
 
-* **La vista della lista** la compone per la colonna `is_scaduta`, e passa la data operativa come
-  sottoquery: viene calcolata una volta sola per tutta la lista.
-* **Il dettaglio dell'offerta** la chiama sulla riga che sta già leggendo. Non serve leggere la
-  vista intera, con la pratica e le altre colonne, per un solo valore.
+---
 
-### ⚠️ Due scelte che reggono la regola
+### Riceve i valori, non l'offerta
 
-* **È pura** (`IMMUTABLE`, `LANGUAGE sql`). Il pianificatore la incorpora nella query che la usa,
-  quindi non costa una chiamata per riga.
-* **Non è `STRICT`.** L'esito vuoto è il caso normale, cioè il cliente non ha ancora risposto. Con
-  `STRICT` la funzione darebbe NULL proprio quando la risposta giusta è «sì, scaduta».
+Chi la chiama passa l'esito, la validità e la data di riferimento, che è il giorno operativo dell'azienda.
 
-### 🧪 Verifica
+* **La lista** la usa per la sua colonna, e calcola il giorno una volta sola per tutte le righe.
+* **Il dettaglio** la chiama sulla riga che sta già leggendo, senza interrogare l'intera vista della lista per un solo valore.
 
-`db/pgtap/vendite/test-offerta-guard-dal-vocabolario-v1.sql`: i casi sui valori, la forma della
-funzione, e la scadenza letta dalla lista mentre l'esito si sposta da uno stato all'altro.
+Così lista e dettaglio dicono la stessa cosa.
+
+---
+
+### ⭐ Due scelte che reggono la regola
+
+* **È pura**: dipende solo dai valori che riceve, e il database la scioglie dentro la query che la usa. Non costa una chiamata per riga.
+* **Accetta l'esito vuoto**: è il caso normale, il cliente che non ha risposto. Se davanti a un vuoto rinunciasse a rispondere, tacerebbe proprio quando la risposta giusta è «sì, scaduta».
+
+---
+
+### La scadenza non ferma niente
+
+È un'informazione per chi guarda: un'offerta scaduta si può ancora accettare, e nessun automatismo ne cambia lo stato.
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-offerta-guard-dal-vocabolario-v1.sql` — i casi sui valori, la forma della funzione, e la scadenza letta dalla lista mentre l'esito si sposta da uno stato all'altro.
+
+---
+
+{% include-markdown "signature-core.md" %}

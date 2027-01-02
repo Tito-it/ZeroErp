@@ -1,107 +1,114 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_build_fattura_key`
 
-> **Ultimo aggiornamento**: 19 dicembre 2026
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
 > 👀 **Vedi anche**
 >
-**Approfondimento tabelle:**
+> Approfondimento tabelle:
 >
-• [vendite.attivita_fatturabili](/dbzero/vendite/tabelle/attivita_fatturabili)  
-> • [vendite.fatture](/dbzero/vendite/tabelle/fatture)  
-> • [anagrafiche.billing_account](/dbzero/anagrafiche/tabelle/billing_account)  
-> • [anagrafiche.resellers](/dbzero/anagrafiche/tabelle/resellers)  
-> • [config.tipi_doc_fiscale](/dbzero/config/tabelle/tipi_doc_fiscale)  
+> * [vendite.attivita_fatturabili](/dbzero/vendite/tabelle/attivita_fatturabili) — l'attività da cui si parte
+> * [vendite.fatture](/dbzero/vendite/tabelle/fatture) — la testata che porta gli stessi elementi
+> * [anagrafiche.billing_account](/dbzero/anagrafiche/tabelle/billing_account) — il conto, e il suo padre
+> * [vendite.registri_fatturazione](/dbzero/vendite/tabelle/registri_fatturazione) — il registro
 >
-**Approfondimento funzioni:**
+> Approfondimento funzioni:
 >
-• [vendite.fn_get_or_create_fattura_header](/dbzero/vendite/funzioni/fn_get_or_create_fattura_header)  
+> * [vendite.fn_get_or_create_fattura_header](/dbzero/vendite/funzioni/fn_get_or_create_fattura_header) — usa la chiave per trovare o creare la testata
+> * [vendite.fn_resolve_registro_documento](/dbzero/vendite/funzioni/fn_resolve_registro_documento) — registro, serie, emittente e utility
+> * [vendite.fn_resolve_termini_pagamento](/dbzero/vendite/funzioni/fn_resolve_termini_pagamento) — le condizioni di pagamento
 >
+> Guide:
+>
+> * [Fatturazione](/guide/fatturazione) — come le attività diventano fatture
+
+---
+
 ### 🎯 Scopo Principale
-(latest review 29-01-2026)  
-La funzione **`vendite.fn_build_fattura_key()`** costruisce la **chiave logica**
-di aggregazione documento a partire da una riga di `attivita_fatturabili`.
+
+Costruisce la **chiave del documento** di un'attività fatturabile: due attività con la stessa chiave finiscono sulla stessa fattura, due
+con chiavi diverse su due fatture.
 
 ---
 
-### Regole principali
+### Gli undici elementi
 
-* La fattura viene emessa sul **BA padre** se presente, altrimenti sul BA stesso.
-* L’utility e` risolta dal **billing_account**.
-* L’emittente fiscale e` risolto dal mapping BA → emittente.
-* Il reseller è quello del billing account di fatturazione (`reseller_id`, la riga del reseller, sotto la chiave `reseller_id`), se c'è: due billing
-  account con reseller diversi hanno fatture diverse. Padre e figli hanno lo stesso reseller, quindi il reseller
-  del padre è quello di ogni riga.
-* Il registro e` risolto dal tipo documento fiscale.
-* La chiave include: BA fattura, tipo documento, valuta, emittente, reseller, utility, registro.
+| Elemento | Da dove viene |
+| --- | --- |
+| billing account | il **padre**, se il conto dell'attività ne ha uno; altrimenti il conto stesso |
+| tipo di documento, natura, valuta | dall'attività |
+| utility | dal billing account **dell'attività** |
+| emittente | dal billing account di fatturazione |
+| registro e serie | dalla ricerca del registro, per tipo, natura, utility ed emittente |
+| reseller | dal billing account di fatturazione |
+| termine e modalità di pagamento | dalla catena unica delle condizioni di pagamento |
 
----
+⛔ **Da qui in giù si usano tutti e undici.** Chi separa nella chiave e non separa nella ricerca della testata **annulla le due metà** e fa
+tornare le attività nella stessa fattura.
 
-### Output
-
-Ritorna un **jsonb** con i campi chiave per l’aggregazione documento.
-
----
-
-### Esempio
-
-```sql
-SELECT vendite.fn_build_fattura_key(12345);
-```
+⚠️ **Il conto di fatturazione e la utility vengono da due conti diversi**: il primo è il padre, la seconda è della riga. Scambiarli non
+dà errore, dà un registro sbagliato in silenzio.
 
 ---
 
+### ⭐ La nota di credito si separa da sé
+
+Natura e serie sono nella chiave: due attività di natura diversa hanno chiavi diverse, quindi **testate diverse**, quindi registro e
+numerazione diversi, senza codice scritto per la nota di credito.
+
+⚠️ Per questo **un lotto può contenere documenti di natura diversa**: chi lo legge non deve assumere «sono tutte fatture», e la
+numerazione li numera ciascuno sul suo registro.
 
 ---
 
-### 🔄 rev 2026-08-18 — undici elementi, e i registri per emittente tornano raggiungibili
+### ⭐ Il registro si risolve in un posto solo
 
-Brief: `brief-design-note-credito-resi` (slice **N2b** e **N3**).
+Registro, serie, emittente e utility arrivano da `vendite.fn_resolve_registro_documento`, la stessa funzione che usano le viste della
+competenza per la «data prevista». La lista e il documento coincidono perché leggono la stessa risposta, non perché due copie si
+comportano uguale.
 
-#### 🔴 N2b — il difetto che rendeva irraggiungibili i sezionali intestati
+Il registro dipende anche da utility ed emittente: un registro intestato a un'azienda si raggiunge solo passandoli.
 
-`fn_get_registro_id` ha un fallback a quattro livelli su utility ed emittente. Il
-suo **unico chiamante** — questa funzione — la invocava con **un argomento solo**:
+---
 
-```sql
-v_registro_id := vendite.fn_get_registro_id(v_tipo_doc_fiscale_id);
-```
+### La ricerca non ferma, la chiave sì
 
-Con `p_utility_id` e `p_emittente_soggetto_ruolo_id` a `NULL`, i due predicati
-del `WHERE` valutano `NULL` — mai veri:
+La ricerca del registro risponde «vuoto» quando non trova, perché la usano anche delle viste. Qui si sta **costruendo un documento**, e un
+buco di configurazione deve fermare. Quando manca l'emittente o il registro, la funzione richiama quelle che sollevano, così il messaggio
+è il loro e non una copia.
 
-```sql
-AND (r.utility_id IS NULL OR r.utility_id = NULL)                    -- mai vero
-AND (r.emittente_soggetto_ruolo_id IS NULL OR r.emittente_… = NULL)  -- idem
-```
+⚠️ L'ordine conta: prima l'emittente, poi il registro. Al contrario, un conto senza emittente leggerebbe «registro non risolto».
 
-⛔ Dalla pipeline erano raggiungibili **solo** i registri con utility ed emittente
-entrambi `NULL`. Un registro intestato a un emittente non veniva scelto: veniva
-**escluso dalla selezione**, e se fosse stato l'unico per quel tipo documento la
-risposta sarebbe stata `E_CONFIG_MANCANTE` **su una configurazione corretta**.
+---
 
-⚠️ E il modello promette il contrario — la doc di `registri_fatturazione`:
-*«la separazione dei registri evita collisioni di numerazione»* fra più aziende.
+### Il reseller
 
-✅ Ora utility ed emittente si passano: erano già in mano tre righe più su.
-**Parità misurata** il 2026-08-18: zero registri intestati oggi, quindi nessun
-documento esistente cambia registro. Il difetto era latente — zero occorrenze, e
-nulla lo impediva.
+È quello del billing account di fatturazione, se c'è. Padre e figli hanno lo stesso reseller, quindi vale per ogni riga. Due conti con
+reseller diversi hanno fatture diverse perché sono due conti.
 
-#### N3 — la chiave porta la NATURA e la SERIE
+---
 
-Da nove a **undici** elementi. È qui che la separazione fisica della nota di
-credito finisce: due attività di natura diversa hanno chiavi diverse, quindi
-**testate diverse**, quindi registro e numerazione diversi — senza una riga di
-codice scritta per la NC.
+### Codici errore
 
-⚠️ **Da qui in giù vanno usati tutti e undici.** Chi separa nella chiave e non
-separa nel lookup **annulla le due metà** e fa tornare le attività nella stessa
-fattura. Il presidio è
-`db/pgtap/vendite/test-chiave-fattura-tre-specchi-v1.sql`.
+* `E_PARAMETRO_INVALIDO` — id dell'attività mancante o non positivo.
+* `E_VALORE_MANCANTE` — l'attività o il suo billing account non ci sono, o non si vedono.
+* Quelli dell'emittente, del registro e delle condizioni di pagamento, che passano di qui.
 
-⚠️ **Da questo momento un LOTTO può contenere documenti di natura diversa**: chi
-lo legge non deve più assumere «sono tutte fatture», e il verbo «numera» li
-numera entrambi sui rispettivi registri.
+---
+
+### Test
+
+* `db/pgtap/vendite/test-chiave-fattura-tre-specchi-v1.sql` — gli undici elementi, nella ricerca e nella testata.
+* `db/pgtap/vendite/test-registri-per-emittente-v1.sql` — i registri intestati a un emittente.
+* `db/pgtap/anagrafiche/test-reseller-billing-account-v1.sql` — il reseller nella chiave.
+
+---
+
+### Note di migrazione
+
+* 2026-08-18 — la chiave passa da nove a undici elementi, con natura e serie; il registro si cerca passando anche utility ed
+  emittente. Prima si cercava per il solo tipo di documento, e un registro intestato a un'azienda non veniva mai scelto
+  (brief-design-note-credito-resi).
+* 2026-08-26 — la ricerca del registro passa alla funzione comune con le viste (brief-db-registro-e-data-prevista-in-competenza).
 
 ---
 

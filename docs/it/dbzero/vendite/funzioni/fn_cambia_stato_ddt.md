@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/vendite/manual/fn_cambia_stato_ddt.md" %}
 # ⚙️ Funzione `fn_cambia_stato_ddt`
 
 ```sql

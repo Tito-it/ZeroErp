@@ -1,54 +1,62 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_resolve_fatturazione_pipeline_step`
 
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-**Approfondimento tabelle:**
+> Approfondimento tabelle:
 >
-• [vendite.fatturazione_pipeline](/dbzero/vendite/tabelle/fatturazione_pipeline)  
-> • [config.stati_doc_fiscale](/dbzero/config/tabelle/stati_doc_fiscale)  
+> * [vendite.fatturazione_pipeline](/dbzero/vendite/tabelle/fatturazione_pipeline) — le configurazioni fra cui si sceglie
+> * [config.stati_doc_fiscale](/dbzero/config/tabelle/stati_doc_fiscale) — lo stato che identifica lo step
 >
-**Approfondimento funzioni:**
+> Approfondimento funzioni:
 >
-• [vendite.fn_list_fatturazione_pipeline_steps](/dbzero/vendite/funzioni/fn_list_fatturazione_pipeline_steps)  
+> * [vendite.fn_list_fatturazione_pipeline_steps](/dbzero/vendite/funzioni/fn_list_fatturazione_pipeline_steps) — tutti gli step di un lotto
+> * [vendite.fn_check_rollback_step_automatico](/dbzero/vendite/funzioni/fn_check_rollback_step_automatico) — se il rollback di uno step può partire da solo
 >
+> Guide:
+>
+> * [Fatturazione](/guide/fatturazione) — la pipeline a lotti, e il rollback di step
+
+---
+
 ### 🎯 Scopo Principale
-(latest review 08-02-2026)  
-La funzione risolve la configurazione pipeline per un singolo step
-(`stato_doc_fiscale_id`) applicando fallback su `utility_id` e
-`tipo_doc_fiscale_id`.
+
+Trova la configurazione che vale per uno step della pipeline, dato il tipo di lotto, l'utility e il tipo di documento, e ne
+restituisce i task.
 
 ---
 
-### Precedenza fallback
+### La precedenza, dalla più specifica
 
-1. `utility_id` + `tipo_doc_fiscale_id`
-2. `utility_id` + `tipo_doc_fiscale_id = NULL`
-3. `utility_id = NULL` + `tipo_doc_fiscale_id`
-4. fallback globale: entrambi `NULL`
+1. utility **e** tipo di documento;
+2. la sola utility;
+3. il solo tipo di documento;
+4. nessuno dei due: la configurazione di tutti.
 
----
+Il risultato dice anche a quale livello ha trovato (`UTILITY_TIPO_DOC`, `UTILITY`, `TIPO_DOC`, `FALLBACK`). La risposta non è mai
+ambigua: per ogni livello la tabella ammette una configurazione sola.
 
-### Output
-
-Ritorna la riga pipeline risolta con:
-* `processi` (o `rollback` se `p_rollback = true`)
-* `livello_match` (`UTILITY_TIPO_DOC`, `UTILITY`, `TIPO_DOC`, `FALLBACK`)
-* metadati di supporto (`pipeline_id`, `ordine`, ecc.)
+Contano solo gli step attivi. Se nessuna configurazione vale non torna nessuna riga, e non è un errore: lo decide chi chiama.
 
 ---
 
-### Esempio
+### I task in avanti, o quelli di ritorno
 
-```sql
-SELECT *
-FROM vendite.fn_resolve_fatturazione_pipeline_step(
-  p_tipo_lotto => 'MASSIVO',
-  p_stato_doc_fiscale_id => 2,
-  p_utility_id => 1,
-  p_tipo_doc_fiscale_id => 3,
-  p_rollback => false
-);
-```
+Se si chiede il rollback, al posto dei task in avanti tornano quelli di pulizia dello stesso step. La scelta della configurazione non
+cambia.
+
+---
+
+### Codici errore
+
+* `E_PARAMETRO_INVALIDO` — manca il tipo di lotto o lo stato, oppure utility o tipo di documento non sono positivi.
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-fatturazione-pipeline-fallback.sql` — i quattro livelli, uno per uno.
 
 ---
 

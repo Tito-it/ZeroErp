@@ -1,140 +1,99 @@
 ## 📘 Documentazione Concettuale – Vista `vendite.vw_situazione_merce_ordine`
 
-> **Ultimo aggiornamento**: 3 novembre 2026
-
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-Approfondimento tabelle:
+> Approfondimento tabelle:
 >
-[vendite.ordini_righe](/dbzero/vendite/tabelle/ordini_righe)
-> [vendite.ordini_righe_fulfillment](/dbzero/vendite/tabelle/ordini_righe_fulfillment)
+> * [vendite.ordini_righe](/dbzero/vendite/tabelle/ordini_righe) — le righe d'ordine, e le loro date di consegna
+> * [vendite.ordini_righe_fulfillment](/dbzero/vendite/tabelle/ordini_righe_fulfillment) — i legami da cui viene il residuo
 >
-Viste collegate:
+> Approfondimento viste:
 >
-[vw_partite_merce](vw_partite_merce.md)
-> [vw_af_merce_per_riga](vw_af_merce_per_riga.md)
-> Brief autorevole: `docs/it/dev/work-done/2026/brief-design-partita-merce-generalizzata.md` §20.4
+> * [vendite.vw_partite_merce](/dbzero/vendite/views/vw_partite_merce) — il conto per singola riga di bolla, che questa raccoglie
+>
+> Approfondimento funzioni:
+>
+> * [vendite.fn_situazione_merce_ordine](/dbzero/vendite/funzioni/fn_situazione_merce_ordine) — dove sta il calcolo, e come chiederlo per un documento solo
+> * [vendite.fn_ordine_riga_qta_riconsegna](/dbzero/vendite/funzioni/fn_ordine_riga_qta_riconsegna) — ciò che un reso riapre
+>
+> Guide:
+>
+> * [Gestione ordini](/guide/gestione-ordini) — le date di consegna e il ritardo
 
 ---
+
 ### 🎯 Scopo Principale
-(rev 2026-11-03 — solo righe merce, gli oneri no · rev 2026-09-21 — la vista è la proiezione di `fn_situazione_merce_ordine` · rev 2026-09-13 — le date e il ritardo · rev 2026-08-18 — soglia dell'impegno · rev 2026-08-17 — nuova)
 
-Risponde a **«come sta questa riga d'ordine?»** in una riga sola: quanto è
-uscito, quanto è tornato, quanto è stato fatturato, quanto resta da spedire, e
-che cosa c'è da fare. Una riga per riga d'ordine attiva **di merce**: le
-righe-onere non hanno situazione merce e la funzione le esclude
-(`20261103-24`, brief-db-addebito-trasporto-ordine §8.1).
+Risponde a «come sta questa riga d'ordine?» in una riga sola: quanto è uscito, quanto è tornato, quanto è stato fatturato, quanto resta da spedire, se è in ritardo, e che cosa c'è da fare.
 
-È la vista che serve a **una persona che guarda un ordine**. Il conto per
-singola spedizione sta in [vw_partite_merce](vw_partite_merce.md); questa lo
-raccoglie.
+Una riga per ogni riga d'ordine attiva **di merce**, comprese quelle mai spedite. Le righe-onere non ci sono: non si spediscono e non hanno una situazione merce.
 
 ---
 
-### Perché non bastava il contatore — e perché ora è questa l'unica lettura
+### La vista è la funzione senza filtro
 
-Fino al 22 settembre 2026 esisteva un secondo aggregato per riga d'ordine,
-`vw_contatore_merce`: il **contatore grezzo** — `tenuti − fatturati`, mai vuoto —
-che dosava il push dei DDT alla fatturazione. **È stato ritirato** (decisione D6
-del brief D14): dal giro 1 della partita per documento il lister dosa dalla
-partita stessa ([`fn_partite_merce`](/dbzero/vendite/funzioni/fn_partite_merce),
-col DDT come seme), nessuna macchina lo leggeva più, e ogni colonna nuova della
-partita gli costava un `DROP` a cascata. Questa vista è quindi **l'unica
-lettura per riga d'ordine**, per una persona come per una macchina. I tre
-motivi per cui il contatore non serviva a *questo* scopo restano scritti,
-perché dicono cosa questa vista deve continuare a fare:
+Il calcolo sta in [vendite.fn_situazione_merce_ordine](/dbzero/vendite/funzioni/fn_situazione_merce_ordine). Questa vista la chiama per **tutte** le righe d'ordine.
 
-| | |
-|---|---|
-| **Non contiene le righe mai spedite** | è costruito partendo dalle spedizioni. Su **89 righe d'ordine su 107** il pannello sarebbe vuoto |
-| **Appiattisce i «non si applica»** | il suo saldo non è mai vuoto — apposta, perché alimenta la fatturazione — quindi su un conto visione direbbe «N da fatturare» |
-| **Non traduce il saldo** | non ha la colonna che dice *cosa fare*: sarebbe il consumatore a doverla rifare, e due traduzioni divergono |
+⭐ Chi vuole un ordine, o una bolla, chiama la funzione: la vista somma le partite di tutti gli ordini, e filtrarla dopo dà lo stesso risultato pagando tutto. Il pannello «Situazione merce» fa così.
 
-⭐ Le quantità che finiscono in fattura le dosa la **partita**
-([`vw_partite_merce`](vw_partite_merce.md), grana = riga di DDT), letta dal
-lister per documento: questa vista **non** è sul percorso della fatturazione,
-e può restare parlante senza rischiare di cambiare un numero in fattura.
+⚠️ Le colonne sono elencate per nome, e `ordinato` riprende la sua scala: una funzione che restituisce una tabella la perde, e una proiezione generica cambierebbe il tipo in silenzio.
 
 ---
 
-### ⭐ Il saldo qui è diverso — ed è più onesto
+### È l'unica lettura per riga d'ordine
 
-Il saldo di questa vista è la **somma dei saldi delle spedizioni**: guarda la
-merce che è **uscita davvero**. Ciò che è stato fatturato in anticipo — merce
-non ancora partita — resta fuori dal saldo, in una colonna sua.
+Serve a una persona che guarda un ordine, e a una macchina che vuole la stessa risposta. Tre cose la distinguono da un semplice contatore «tenuti meno fatturati», e vanno conservate:
 
-Sembra un dettaglio contabile e cambia quello che l'operatore legge:
+* **contiene le righe mai spedite**: parte dall'ordine, non dalle spedizioni;
+* **non appiattisce i «non si applica»**: una merce che non si fattura non diventa «da fatturare»;
+* **traduce il saldo**: dice che cosa fare. Se lo rifacesse chi legge, due traduzioni divergerebbero.
+
+⭐ Non è sul percorso della fatturazione. Le quantità che finiscono in fattura le dosa la partita, riga di bolla per riga di bolla: questa vista può restare parlante senza rischiare di cambiare un numero in fattura.
+
+---
+
+### ⭐ Il saldo guarda solo la merce uscita davvero
+
+`differenza` è la somma dei saldi delle spedizioni. Ciò che è stato fatturato prima di partire resta fuori, in `fatturato_anticipato`.
 
 ```text
 ordine 10 · spediti 4 · fatturati 10 alla conferma
 
-il contatore (ritirato)  saldo −6  →  si leggeva «6 da accreditare»  ✗
-questa vista .....  saldo  0      →  «tutto in pari»
-                    fatturato in anticipo 6 · da spedire 6
+tenuti − fatturati ......  −6  →  «6 da accreditare»   ✗
+questa vista ............   0  →  «tutto in pari»
+                         fatturato in anticipo 6 · da spedire 6
 ```
 
-**«Di quello che è uscito non c'è nulla in sospeso; ne restano 6 da spedire, già
-fatturati.»** È la lettura giusta, e il contatore non poteva darla senza
-cambiare i numeri su cui si fattura.
+Di quello che è uscito non c'è nulla in sospeso; ne restano 6 da spedire, già fatturati.
 
 ---
 
-### ⚠️ «Da spedire» non si ricalcola: viene da dove è sempre venuto
+### ⚠️ «Da spedire» è il residuo dell'ordine, non «ordinato meno consegnato»
 
-Il residuo di spedizione ha già una sua formula nel sistema, quella che decide
-se un ordine è evaso. Questa vista **usa quella**, e non ne inventa una seconda.
-
-La differenza non è teorica:
+`da_spedire` usa la formula che decide se un ordine è evaso: ordinato, meno evaso, più ciò che un reso ha riaperto. Non ne esiste una seconda.
 
 ```text
 ordine da 21 · spediti tutti e 21 · 3 tornati indietro da rispedire
 
-«ordinato − consegnato» ......  0   →  «niente da spedire»   ✗
-il residuo di sistema ........  3   →  l'ordine deve ancora 3
+ordinato − consegnato ...  0   →  «niente da spedire»   ✗
+il residuo dell'ordine ..  3   →  l'ordine deve ancora 3
 ```
 
-⭐ La causa è che il *consegnato* di una spedizione **comprende le
-ri-consegne** — la stessa merce che esce due volte — e quindi non è confrontabile
-con la quantità ordinata. Su una riga reale vale 17 contro 9 ordinati.
+⭐ Il `consegnato` di una partita comprende le riconsegne, cioè la stessa merce che esce due volte: non si confronta con la quantità ordinata.
 
 ---
 
 ### ⭐ Un ordine in bozza non impegna nessuno
 
-Una bozza d'ordine è una proposta: si può ancora cambiare, e nessuno in
-magazzino sta preparando niente. Un ordine annullato è una proposta che è
-morta. In tutti e due i casi la domanda **«quanto resta da spedire?»** non ha
-risposta — non perché la risposta sia zero, ma perché nessuno aspetta quella
-merce.
+Una bozza è una proposta, un ordine annullato è una proposta morta. «Quanto resta da spedire?» lì non ha risposta: non zero, **nessuna**, perché nessuno aspetta quella merce.
 
-Fino al 18 agosto 2026 la vista rispondeva lo stesso, con la quantità ordinata:
+**La regola**: la riga è impegnata da quando l'ordine arriva allo stato di emissione, e finché non è annullato. Sotto quella soglia `da_spedire` è vuoto e lo stato dice `NON_IMPEGNATA`.
 
-```text
-ordine ancora in BOZZA da 10 pezzi
-
-prima ....  «10 da spedire»   →  un'intenzione presentata come un arretrato   ✗
-adesso ...  «—»               →  non si applica: l'ordine non è stato confermato
-```
-
-Non era un caso di coda: su 107 righe, **60 erano su ordini in bozza**. E su un
-ordine annullato e mai spedito il numero sarebbe rimasto lì **per sempre**,
-perché nessuna azione avrebbe potuto azzerarlo.
-
-**La regola**: l'impegno esiste da quando l'ordine esce dalla bozza e finché non
-viene annullato. Sotto quella soglia «da spedire» resta vuoto e lo stato dice
-`NON_IMPEGNATA`.
-
-> ⭐ **La riga però resta**, con la sua quantità ordinata. È voluto: il pannello
-> si apre **dentro un ordine**, e far sparire le righe renderebbe vuoto il
-> pannello di ogni bozza — cioè si tornerebbe a non poter distinguere «qui non
-> c'è niente da fare» da «qui non sto vedendo niente».
-
-> ⚠️ **La merce uscita davvero vince sempre.** Se su una riga c'è anche una sola
-> spedizione, lo stato torna a essere quello del saldo — anche se l'ordine è
-> stato annullato dopo. Merce uscita è merce uscita: il conto è reale, e un
-> eventuale accredito pure. Oggi la combinazione non si può verificare (un
-> ordine con una spedizione viva non è annullabile), ma se un domani cambiasse,
-> il pannello **lo mostra** invece di nasconderlo.
+* **La riga resta**, con la sua quantità ordinata. Il pannello si apre dentro un ordine: senza le righe non si distinguerebbe «qui non c'è niente da fare» da «qui non sto vedendo niente».
+* **La merce uscita vince sempre.** Se la riga ha anche una sola spedizione, lo stato è quello del saldo, anche su un ordine annullato: il conto è reale.
+* **La soglia si legge dal vocabolario degli stati**: la colonna che marca l'emissione, e l'ordine degli stati. ⚠️ Quell'ordine nasce per mostrare gli stati, non per il ciclo di vita: che sotto la soglia ci sia solo la bozza lo verifica un test.
 
 ---
 
@@ -142,7 +101,7 @@ viene annullato. Sotto quella soglia «da spedire» resta vuoto e lo stato dice
 
 | `stato` | Significa |
 |---|---|
-| `NON_IMPEGNATA` | l'ordine è ancora in bozza, o è stato annullato: non c'è un impegno a spedire |
+| `NON_IMPEGNATA` | l'ordine è in bozza, o annullato, e non è uscito niente |
 | `NON_SPEDITA` | l'ordine è confermato, ma non è ancora uscito niente |
 | `PAREGGIATA` | di ciò che è uscito, non c'è nulla in sospeso |
 | `DA_FATTURARE` | c'è merce consegnata e non ancora fatturata |
@@ -150,154 +109,69 @@ viene annullato. Sotto quella soglia «da spedire» resta vuoto e lo stato dice
 | `NON_FATTURABILE` | quella merce non si fattura, e non per dimenticanza |
 | `NON_MISURABILE` | il conto non si riesce a fare |
 
-> ⭐ **`NON_SPEDITA` e non `DA_SPEDIRE`, e la differenza conta.** `stato` dice
-> cosa c'è da fare **sul saldo**: fatturare, accreditare, niente. «Da spedire» è
-> un'altra cosa — un arretrato di spedizione — e sta nella sua colonna, che vale
-> anche per le righe spedite a metà. Mescolarle rimetterebbe insieme due domande
-> che il sistema ha appena finito di separare.
+⭐ **`NON_SPEDITA`, e non «da spedire».** `stato` dice che cosa c'è da fare **sul saldo**. L'arretrato di spedizione è un'altra domanda, e sta in `da_spedire`, che vale anche per le righe spedite a metà.
 
 ---
 
-### ⚠️ Vuoto non è zero — e vale per due colonne
+### ⚠️ Vuoto non è zero
 
-**Zero** è un'affermazione: «ho guardato, e non c'è niente da fare».
-**Vuoto** è un'astensione: «la domanda non si applica». Sono due cose diverse, e
-qui succedono in due punti.
+**Zero** è un'affermazione: ho guardato, e non c'è niente da fare. **Vuoto** è un'astensione: la domanda non si applica.
 
-**Il saldo (`differenza`) è vuoto** quando:
+* `differenza` è vuota quando la riga non è ancora uscita, quando tutta la merce uscita è su documenti che non si fatturano (conto visione, campionatura, trasferimento), o quando il conto non si sa fare.
+* `da_spedire` è vuoto quando l'ordine non impegna.
+* `giorni_ritardo` è vuoto quando non c'è niente da spedire, o nessuna data è dichiarata.
 
-* la riga non è ancora stata spedita — non c'è niente da saldare;
-* tutta la merce uscita è su documenti che non si fatturano (conto visione,
-  campionatura, trasferimento);
-* il conto non si sa fare (un kit di cui manca il coefficiente, o dati che chi
-  guarda non ha il permesso di vedere).
-
-**«Da spedire» (`da_spedire`) è vuoto** quando l'ordine non impegna: è ancora in
-bozza, oppure è stato annullato. Nessuno aspetta quella merce.
-
-> ⚠️ **Chi consuma questa vista non deve trasformare il vuoto in zero.** È la
-> differenza fra un pannello che dice «non si applica» e uno che manda un
-> operatore a fatturare un conto visione — o che gli mette in coda una
-> spedizione che nessuno ha chiesto.
+⛔ Chi legge questa vista non trasforma il vuoto in zero: manderebbe un operatore a fatturare un conto visione, o gli metterebbe in coda una spedizione che nessuno ha chiesto.
 
 ---
 
-### 📑 Campi chiave esposti
+### Il ritardo
 
-* **Chiave**: `ordine_riga_id` · **contesto**: `ordine_id`, `riga_nr`, `articolo_id`
-* **La merce**: `ordinato`, `consegnato`, `reso`, `in_riconsegna`, `tenuti`
-* **La fatturazione**: `fatturato_merce`, `fatturato_da_ordine`, `fatturato`,
-  `fatturato_anticipato`
-* **Cosa resta**: `da_spedire`, `differenza`, `stato`
-* **Attendibilità**: `misurabile`, `partite_merce`
+Il ritardo non è «oggi è dopo la data richiesta»: è «oggi è dopo la data di riferimento, **e resta merce da spedire**». Sta qui perché qui stanno il residuo e la soglia dell'impegno: calcolarlo altrove vorrebbe dire ricalcolarli.
 
----
-
-### Esempio d'uso
-
-```sql
--- La situazione di un ordine, riga per riga.
-SELECT riga_nr, ordinato, consegnato, tenuti, fatturato, da_spedire, stato
-FROM vendite.vw_situazione_merce_ordine
-WHERE ordine_id = 18586
-ORDER BY riga_nr;
-
--- Cosa è aperto, senza confondere il vuoto con lo zero.
--- ⭐ `da_spedire > 0` esclude da sé le righe non impegnate: un confronto con un
---    valore vuoto non è mai vero. Le bozze non entrano, senza filtri in più.
-SELECT ordine_id, riga_nr, stato, differenza, da_spedire
-FROM vendite.vw_situazione_merce_ordine
-WHERE stato IN ('DA_FATTURARE', 'DA_ACCREDITARE') OR da_spedire > 0;
-
--- Le righe di un ordine che non impegna ancora (o non impegna più).
-SELECT ordine_id, riga_nr, ordinato, stato
-FROM vendite.vw_situazione_merce_ordine
-WHERE stato = 'NON_IMPEGNATA';
-```
+* **La data di riferimento è la promessa** (`data_consegna_confermata`); se non c'è, la richiesta del cliente. Se a una richiesta per il giorno 1 abbiamo risposto «il 15», il 10 non siamo in ritardo.
+* **`0`** vuol dire che c'è da spedire e non è tardi; un numero sono i giorni di ritardo.
+* «Oggi» è la **data operativa** del sistema, non l'orologio della sessione.
 
 ---
 
-### Note operative
+### Quando il conto non si fa
 
-* **L'universo sono le righe d'ordine attive**, tutte — anche quelle mai
-  spedite, anche quelle di un ordine in bozza o annullato. È la ragione per cui
-  questa vista esiste, e la soglia dell'impegno non l'ha ristretto: cambia i
-  numeri di alcune righe, non quante righe tornano.
-* **La soglia si legge dal catalogo degli stati**, non da un elenco scritto a
-  mano: «da confermato in poi, e non annullato». Uno stato nuovo dichiara da sé
-  da che parte sta. ⚠️ L'ordinamento degli stati è pensato per la
-  visualizzazione e non per il ciclo di vita: che la bozza sia l'unico stato
-  sotto la soglia è verificato da un test, non dato per scontato.
-* **Le ri-consegne non si contano due volte**: i pezzi rispediti rientrano nel
-  conto della spedizione d'origine, e la riga di ri-consegna non ne apre uno
-  proprio.
-* **Una spedizione che serve due righe d'ordine** non viene ripartita
-  d'ufficio: la riga si dichiara **non misurabile**. Meglio «non lo so» di un
-  numero inventato. Oggi non succede mai.
-* 🔴 **Il legame con `vendite.ordini` non è decorativo**: è l'unica cosa che fa
-  applicare il controllo di visibilità. Le righe d'ordine da sole non ne hanno
-  uno, e senza quel legame un utente fuori perimetro vedrebbe **tutte** le righe
-  con i conti a zero — cioè «non ho il permesso di saperlo» presentato come «non
-  c'è nulla da fare». L'ha trovato il test 11 del pgTAP.
-* `security_invoker=on`: la vista è letta con i permessi di chi interroga. ⚠️ Chi
-  la modifica con `CREATE OR REPLACE` **deve ri-specificare la reloption**: non è
-  visibile in `pg_get_viewdef` e verrebbe azzerata in silenzio.
-* Test: `db/pgtap/vendite/test-vw-situazione-merce-ordine-v1.sql`;
-  `test-fn-situazione-merce-ordine-chiusura-v1.sql` (rev 2026-09-21).
-
-### 🔄 rev 2026-09-13 — le due date della riga e il ritardo
-
-Tre colonne in coda (`20260913-18`): `data_consegna_richiesta_cliente`,
-`data_consegna_confermata` e **`giorni_ritardo`**.
-
-* **Il ritardo sta qui e non altrove**, perché non è «oggi > data richiesta»:
-  è «oggi > data di riferimento **e resta merce da spedire**». Il residuo e la
-  soglia dell'impegno vivono in questa vista; calcolarlo altrove avrebbe
-  significato ricalcolarli, cioè una seconda verità sul residuo. La formula di
-  `da_spedire` è la stessa per le due colonne, scritta una volta sola.
-* **La data di riferimento è la promessa** (`data_consegna_confermata`) se c'è,
-  altrimenti la richiesta del cliente. Si è in ritardo rispetto a ciò a cui ci
-  si è impegnati: se a una richiesta per il 1° abbiamo risposto «il 15», il 10
-  non siamo in ritardo. Finché non ci si è impegnati, l'unica attesa è quella
-  del cliente.
-* **Tre valori, e il vuoto non è zero** — la regola di questa vista:
-  `NULL` = non si applica (niente da spedire, riga non ancora impegnata, o
-  nessuna data dichiarata); **`0`** = c'è da spedire e non è tardi; `N` =
-  giorni di ritardo.
-* `giorni_ritardo` conta con la data della **sessione** (`CURRENT_DATE`), come
-  gli altri contatori di giorni delle viste: è un indicatore, non una data
-  documento.
-
-Brief: `brief-db-modifiche-certe-ciclo-vendita-e-articolo`, sezione 5.2.
+* **Una spedizione che serve due righe d'ordine** non si ripartisce d'ufficio: la riga si dichiara non misurabile. Meglio «non lo so» di un numero inventato.
+* **Un kit di cui manca il coefficiente** rende non misurabile la sua riga.
+* **Le riconsegne non si contano due volte**: i pezzi rispediti rientrano nel conto della spedizione d'origine.
 
 ---
 
-### 🔄 rev 2026-09-21 — l'aggregato sta nella funzione, la vista ne è la proiezione (D14, giro 2 — D3)
+### Chi vede che cosa
 
-ChangeSet `20260921-26` (la funzione) e `20260921-27` (la vista). Brief:
-`work-done/2026/brief-db-partita-merce-per-documento.md`, decisione D3 di
-Tid. **Niente cambia nel risultato**: stesse 21 colonne, stessi tipi, stesse
-righe, stessi numeri. Cambia **dove sta l'aggregato** e **chi lo paga**.
+La vista gira con i permessi di chi interroga: di un ordine fuori dal perimetro non mostra niente.
 
-**L'aggregato sta in [`fn_situazione_merce_ordine(p_ddt_ids, p_ordine_ids)`](fn_situazione_merce_ordine.md)**,
-e questa vista è `fn_situazione_merce_ordine(NULL, NULL)`: un corpo solo. Il
-backend legge questa vista **sempre per documento** — un ordine, o un DDT — e
-la vista, che non ha un parametro, sommava le partite di **tutti** gli ordini
-per poi scartare. Con la funzione paga le righe d'ordine chieste: quelle
-dell'ordine, o quelle che il DDT ha toccato — con la loro situazione **intera**,
-non la sola partita di quella spedizione. ⏳ La riga di SQL nel repository è la
-richiesta BE del brief; finché resta sulla vista risponde giusto e paga tutto.
+⛔ Il legame con la testata dell'ordine non è decorativo e non si toglie: porta lo stato, e fa sparire la riga di un ordine che chi legge non vede. Senza, una riga potrebbe uscire coi conti a zero, cioè «non ho il permesso di saperlo» presentato
+come «non c'è niente da fare».
 
-⚠️ **La vista proietta le colonne per nome, con `ordinato::numeric(18,6)`**:
-un `RETURNS TABLE` perde la scala, e un `SELECT * FROM fn()` sarebbe passato
-cambiando il contratto in silenzio. Il pgTAP della chiusura pinna i tipi.
+⚠️ Chi ridefinisce la vista deve riscrivere l'opzione `security_invoker`: non si vede nella definizione, e una riscrittura la perde in silenzio.
 
-Presidi: `test-fn-situazione-merce-ordine-chiusura-v1` (nuovo, 12 test a casi
-costruiti: l'ordine su tre DDT chiesto dal DDT di mezzo, la riga mai spedita e
-l'ordine in bozza, la riga `MULTIPLA`, la ri-consegna) +
-`rls/test-rls-viste-security-invoker`, il cui criterio attraversa le funzioni
-`BEGIN ATOMIC` anche a due anelli (vista → questa funzione →
-`fn_partite_merce` → tabelle). I due di sempre non cambiano.
+---
+
+### Test
+
+* `db/pgtap/vendite/test-vw-situazione-merce-ordine-v1.sql` — il residuo, gli stati, la soglia dell'impegno, il perimetro.
+* `db/pgtap/vendite/test-situazione-merce-ritardo-v1.sql` — le due date e il ritardo.
+* `db/pgtap/vendite/test-fn-situazione-merce-ordine-chiusura-v1.sql` — la vista e la funzione dicono la stessa cosa.
+* `db/pgtap/vendite/test-ordine-onere-evasione-v1.sql` — gli oneri restano fuori.
+
+---
+
+### Note di migrazione
+
+* 2026-08-17 — nasce accanto a un contatore grezzo, `vw_contatore_merce`.
+* 2026-08-18 — la soglia dell'impegno: prima una bozza mostrava la quantità ordinata come arretrato.
+* 2026-09-13 — le due date e il ritardo (brief-db-modifiche-certe-ciclo-vendita-e-articolo).
+* 2026-09-21 — il calcolo passa alla funzione, la vista ne è la proiezione (brief-db-partita-merce-per-documento).
+* 2026-09-22 — `vw_contatore_merce` è ritirata: non la leggeva più nessuno.
+* 2026-11-03 — le righe-onere restano fuori (brief-db-addebito-trasporto-ordine).
+* 2026-11-14 — la soglia si legge dalla colonna che marca l'emissione, non dal codice `CONFERMATO`.
 
 ---
 

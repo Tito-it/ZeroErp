@@ -1,81 +1,75 @@
 ## 📘 Documentazione Concettuale – Vista `vendite.vw_ddt_riepilogo_iva_dettaglio`
 
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-Approfondimento viste:
-> • [vendite.vw_ddt_righe_iva_base](/dbzero/vendite/views/vw_ddt_righe_iva_base)
-> • [vendite.vw_preventivi_riepilogo_iva_dettaglio](/dbzero/vendite/views/vw_preventivi_riepilogo_iva_dettaglio)
+> Approfondimento tabelle:
 >
-Approfondimento tabelle:
-> • [vendite.ddt](/dbzero/vendite/tabelle/ddt)
-> • [config.iva](/dbzero/config/tabelle/iva)
+> * [vendite.ddt](/dbzero/vendite/tabelle/ddt) — la bolla
+> * [config.iva](/dbzero/config/tabelle/iva) — i codici IVA
+>
+> Approfondimento viste:
+>
+> * [vendite.vw_ddt_righe_iva_base](/dbzero/vendite/views/vw_ddt_righe_iva_base) — le righe che somma, e quali restano fuori
+> * [vendite.vw_preventivi_riepilogo_iva_dettaglio](/dbzero/vendite/views/vw_preventivi_riepilogo_iva_dettaglio) — il riepilogo del preventivo, che è congelato
+>
+> Approfondimento funzioni:
+>
+> * [script.fn_esigibilita_iva_documento](/dbzero/script/funzioni/fn_esigibilita_iva_documento) — esigibilità e scissione dei pagamenti
 
 ---
+
 ### 🎯 Scopo Principale
 
-(rev 2026-08-21)
+Il riepilogo IVA di una bolla: una riga per codice IVA e aliquota, con imponibile, imposta, arrotondamento e totale.
 
-Riepilogo IVA del DDT di vendita: una riga per combinazione `(ddt_id, iva_id, aliquota)` con
-imponibile, imposta, arrotondamento e totale. È lo specchietto fiscale del documento di
-trasporto.
+Una bolla senza prezzi non ha riepilogo: nessuna riga, non righe a zero.
 
 ---
 
-### ⚠️ È **live**, non snapshot — ed è la differenza con il gemello dei preventivi
+### ⚠️ Si calcola ogni volta, e non si unisce a quello del preventivo
 
-Questa vista **calcola** il riepilogo ogni volta, partendo da `vw_ddt_righe_iva_base`. Non
-legge nessuna tabella di riepilogo: se cambia una riga del DDT, il riepilogo cambia con lei.
+Se cambia una riga della bolla, il riepilogo cambia con lei. Quello del preventivo ha quasi le stesse colonne ma legge una copia congelata.
 
-Il gemello `vw_preventivi_riepilogo_iva_dettaglio` fa **l'opposto**: legge la tabella
-`vendite.preventivi_riepiloghi_iva`, cioè uno **snapshot** congelato.
-
-⛔ **Le due viste non vanno unificate**, per quanto abbiano colonne quasi identiche. È una
-decisione di dominio: il preventivo congela il suo riepilogo perché è un'offerta che deve
-restare confrontabile nel tempo; il DDT lo ricalcola perché è un documento logistico che fino
-alla fatturazione può ancora muoversi. Il congelamento definitivo è della **fattura**.
+⛔ Le due viste non vanno unificate. Il preventivo congela perché è un'offerta, e deve restare confrontabile nel tempo. La bolla ricalcola perché è un documento logistico che fino alla fattura può ancora muoversi. Il congelamento definitivo è della fattura.
 
 ---
 
-### Come si arrotonda — una volta sola, alla fine
+### Si arrotonda una volta sola, alla fine
 
-Tre CTE in cascata, e l'ordine è la sostanza:
+1. Si sommano gli imponibili pieni delle righe con lo stesso codice IVA e la stessa aliquota.
+2. Si arrotonda la **somma** a due decimali. Lo scarto non si butta: sta in `arrotondamento`, e il totale pieno resta ricostruibile.
+3. L'imposta si calcola sull'imponibile già arrotondato.
 
-1. **`imponibili`** — somma `imponibile_riga_full` (non arrotondato) per
-   `(ddt_id, iva_id, aliquota_effettiva)`;
-2. **`aggregati`** — arrotonda a 2 decimali **la somma**, e conserva lo scarto in
-   `arrotondamento` (`somma_piena − somma_arrotondata`);
-3. **`riepilogo`** — calcola l'imposta sull'imponibile **già arrotondato**.
+Arrotondare riga per riga accumulerebbe l'errore.
 
-Sommare prima e arrotondare dopo evita l'errore di accumulo che si otterrebbe arrotondando
-riga per riga. Lo scarto non viene buttato: è esposto, così il totale piano resta
-ricostruibile.
-
-⚠️ `COALESCE(aliquota_effettiva, 0)` nel calcolo dell'imposta: un'aliquota non risolta
-produce **imposta zero**, non un errore. La causa a monte è nella vista base — tipicamente un
-emittente che non risolve.
+⚠️ Un'aliquota che non si conosce dà **imposta zero**, non un errore. Il perché va cercato nella vista di base.
 
 ---
 
-### Natura sempre nulla, esigibilità e scissione dalla regola
+### Natura, esigibilità e scissione
 
-`natura_id` e `natura_codice` sono costanti `NULL`, tipizzate esplicitamente: servono ad
-**allineare la forma** a quella del riepilogo preventivi, e sul DDT la natura nasce con il
-documento fiscale.
-
-⭐ `esigibilita` e `split_payment` **non sono più nulle** dal 2026-10-01 (D-6 di
-`brief-db-esigibilita-iva-per-cassa-emittente`): escono per codice IVA da
-[script.fn_esigibilita_iva_documento](/dbzero/script/funzioni/fn_esigibilita_iva_documento),
-con l'emittente e il billing account del DDT — la stessa regola delle righe di fattura,
-degli ordini e dei preventivi, calcolata al momento (il DDT non ha snapshot). Il cast
-`::character(1)` tiene il tipo della colonna. Un DDT senza `billing_account_id` dà
-`NULL`/`NULL`: il cliente non è noto.
+* La **natura** è sempre vuota: nasce col documento fiscale. Le colonne ci sono perché la forma sia la stessa degli altri riepiloghi.
+* **Esigibilità** e **scissione dei pagamenti** escono per codice IVA, con l'azienda e il cliente della bolla, dalla stessa regola delle righe di fattura. Sono calcolate al momento. Senza cliente sono vuote.
 
 ---
 
-### Scope
+### Chi vede che cosa
 
-`WITH (security_invoker = on)`, ereditato anche attraverso `vw_ddt_righe_iva_base`, che a sua
-volta è `security_invoker` e aggancia `vendite.ddt` (con RLS) in `JOIN` interno.
+Gira con i permessi di chi interroga: di una bolla fuori dal perimetro non mostra niente.
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-ddt-riepilogo-iva.sql` — la somma e l'arrotondamento, lo sconto, le righe escluse, la bolla senza prezzi.
+
+---
+
+### Note di migrazione
+
+* 2026-10-01 — esigibilità e scissione non sono più sempre vuote (brief-db-esigibilita-iva-per-cassa-emittente).
 
 ---
 

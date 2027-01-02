@@ -1,197 +1,170 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_assign_numero_fattura`
 
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-**Approfondimento tabelle:**
+> Approfondimento tabelle:
 >
-• [vendite.fatture](/dbzero/vendite/tabelle/fatture)  
-> • [vendite.registri_fatturazione](/dbzero/vendite/tabelle/registri_fatturazione)  
-> • [vendite.registri_fatturazione_progressivi](/dbzero/vendite/tabelle/registri_fatturazione_progressivi)  
+> * [vendite.fatture](/dbzero/vendite/tabelle/fatture) — la testata che riceve anno, serie e numero
+> * [vendite.registri_fatturazione](/dbzero/vendite/tabelle/registri_fatturazione) — il registro, che dà la serie predefinita
 >
-**Approfondimento funzioni:**
+> Approfondimento funzioni:
 >
-• [vendite.fn_get_next_progressivo](/dbzero/vendite/funzioni/fn_get_next_progressivo)  
-> • [vendite.fn_get_anno_registro](/dbzero/vendite/funzioni/fn_get_anno_registro)  
+> * [vendite.fn_numera_fattura_opz_emessa](/dbzero/vendite/funzioni/fn_numera_fattura_opz_emessa) — la porta da cui si numera una fattura
+> * [vendite.fn_fattura_incoerenze](/dbzero/vendite/funzioni/fn_fattura_incoerenze) — le otto condizioni sul documento
+> * [vendite.fn_fatture_cliente_da_risolvere](/dbzero/vendite/funzioni/fn_fatture_cliente_da_risolvere) — le altre fatture del cliente che fermano il numero
+> * [vendite.fn_get_next_progressivo](/dbzero/vendite/funzioni/fn_get_next_progressivo) — il motore che consegna il numero, col cancello delle date
+> * [vendite.fn_blocca_sequenza_progressivo](/dbzero/vendite/funzioni/fn_blocca_sequenza_progressivo) — la fila della sequenza
 >
+> Guide:
+>
+> * [Fatturazione](/guide/fatturazione) — «Non si numera un documento incoerente»
+> * [Numerazione dei documenti e codici automatici](/guide/numerazione-documenti-e-codici) — registri, serie e contatori
+
+---
+
 ### 🎯 Scopo Principale
-(latest review 26-12-2026)
-La funzione **`vendite.fn_assign_numero_fattura()`** assegna il progressivo
-in base al registro e aggiorna `anno`, `serie` e `numero` sulla testata fattura.
+
+Assegna anno, serie e numero a una fattura, dopo aver verificato che il documento meriti un numero.
+
+Restituisce il registro, l'anno, la serie e il numero scritti sulla testata.
 
 ---
 
-### Regole principali
+### ⭐ Prima si verifica, poi si consuma il numero
 
-* `p_fattura_id` obbligatorio e `> 0`.
-* Lock sulla riga fattura per coerenza.
-* Se il cliente ha un'altra fattura scartata dallo SDI o in correzione, il numero non si dà
-  (`E_FATTURA_CLIENTE_DA_RISOLVERE`, da `vendite.fn_fatture_cliente_da_risolvere`). Se non c'è più niente da risolvere,
-  l'avviso `W_FATTURA_CLIENTE_DA_RISOLVERE` scritto sulla bozza si ritira.
-* `anno` ricavato da `vendite.fn_get_anno_registro`.
-* Numero ottenuto da `vendite.fn_get_next_progressivo`, a cui si passa anche
-  `p_fattura_id` — serve al **bersaglio** del cancello di monotonia.
-* La **serie** si risolve qui, con `COALESCE(f.serie, r.serie_default, '')`: è il
-  punto in cui il sezionale di un documento viene deciso, ed è il motivo per cui
-  il `JOIN` su `registri_fatturazione` resta.
+Un numero fiscale valido su un documento invalido si ripara solo con una nota di variazione. Per questo ogni controllo
+viene prima del motore, in quest'ordine:
 
----
+| Domanda | Dove si risponde |
+| --- | --- |
+| La fattura ha delle righe? | qui |
+| Il documento torna? | `vendite.fn_fattura_incoerenze`, otto condizioni |
+| Il cliente ha un'altra fattura da risolvere? | `vendite.fn_fatture_cliente_da_risolvere`, dentro la fila della sequenza |
+| La data può stare in fondo alla sequenza, ed è ancora emettibile? | il motore, sotto lo stesso lucchetto |
 
-### Output
+Le prime due guardano **la fattura**, la terza **le altre fatture del cliente**, la quarta **la sequenza**.
 
-Ritorna una riga con:
-
-* `registro_id`
-* `anno`
-* `serie`
-* `numero`
-
-⚠️ **`mese` è uscito dal ritorno il 2026-08-25** — vedi la revisione in fondo.
+La riga della fattura si blocca in testa, così due numerazioni dello stesso documento non si sovrappongono.
 
 ---
 
-### Esempio d’uso
+### Le otto condizioni sul documento
 
-```sql
-SELECT *
-FROM vendite.fn_assign_numero_fattura(
-  p_fattura_id => 123
-);
-```
+Si leggono tutte prima di rispondere, e l'errore è uno solo con tutti i motivi: chi lo riceve vede in una volta che cosa
+manca, invece di scoprirlo un giro alla volta.
 
----
+1. I totali sono calcolati.
+2. C'è il riepilogo IVA.
+3. Con un totale a pagare diverso da zero c'è il piano rate, e la somma delle rate è quel totale, col segno. Vale anche
+   per la nota di credito, che ha una rata negativa.
+4. Con un totale a pagare zero non ci sono rate.
+5. I riepiloghi IVA quadrano coi totali di testata.
+6. Il totale a pagare è la somma di totale documento, fondi e arrotondamenti.
+7. La natura e il segno del documento vanno d'accordo.
+8. Il riepilogo IVA torna con le righe, codice per codice.
 
+Le condizioni stanno in una sede sola perché le rilegge anche la chiusura di una correzione
+([vendite.fn_chiudi_correzione_fattura](/dbzero/vendite/funzioni/fn_chiudi_correzione_fattura)).
 
----
-
-### 🔄 rev 2026-08-18 — la SETTIMA condizione del guard D-K
-
-Brief: `brief-design-note-credito-resi` (slice **N11**, §12.4-bis.6).
-
-```text
-natura = NOTA_CREDITO   ⟺   totale_a_pagare ≤ 0
-```
-
-#### Da convenzione a invariante verificato
-
-Con la decisione D-NC-2 il segno della nota di credito **vive nel numero**:
-quantità negativa in catena, totale del documento negativo, e nessun consumatore
-deve sapere che una riga «RETTIFICA» va sottratta. È una scelta forte, e fin qui
-era una **convenzione**: nulla verificava che un documento dichiarato
-`NOTA_CREDITO` avesse davvero un saldo non positivo.
-
-⭐ Il guard D-K gira **prima che il progressivo venga consumato** — cioè prima
-del punto in cui la guida dice che l'errore diventa irreparabile: *«un numero
-fiscale valido su un documento invalido si ripara solo con una nota di
-variazione»*. È esattamente il posto dove metterla, e chiude il cerchio con la
-FatturaPA, dove lo stesso invariante si legge `TipoDocumento = TD04 ⟺
-totale_doc < 0`.
-
-#### ⚠️ Due scelte dentro la condizione
-
-1. **Lo zero è ammesso da entrambe le parti.** L'equivalenza scritta con `≤`
-   renderebbe incoerente una fattura a saldo nullo, che è strana ma non
-   sbagliata — e vietarla qui sarebbe una regola **inventata da questo guard**
-   invece che decisa. Si presidia il **segno**, non l'importo;
-2. **La seconda metà dice «diverso da NOTA_CREDITO», non «uguale a FATTURA»**:
-   così copre anche `NOTA_DEBITO` senza doverla nominare, ed è letteralmente il
-   verso ⟸ dell'equivalenza — un totale negativo può appartenere solo a una nota
-   di credito.
-
-#### Cosa questa condizione NON fa
-
-Non verifica che la nota di credito abbia le rate a zero: lo fa già la
-**condizione 4** (*«un documento non positivo non si rateizza»*), ed è scritta
-`<= 0`, non «assumo positivo». ⭐ Il documento a saldo negativo non è un caso che
-qualcuno deve insegnare alla catena — è un caso che la catena **contempla già**.
+Si guarda il **risultato**, non chi avrebbe dovuto scriverlo: il controllo copre così anche il passo di lavorazione che
+non è girato affatto.
 
 ---
 
-### 🔄 rev 2026-08-25 — il bersaglio del cancello, e via il `mese`
+### ⭐ La settima: la natura dice il segno del documento
 
-Brief: `brief-db-numerazione-data-documento-e-sequenza` (**DB-8** e **DB-12**).
-Due modifiche in un solo `DROP` + `CREATE`, perché la seconda lo richiedeva
-comunque.
+Il segno della nota di credito vive nel numero: quantità negative, totale negativo, e nessun consumatore deve sapere che
+una riga va sottratta. Questa condizione lo verifica: una nota di credito non ha un totale documento positivo, e ogni
+altra natura non lo ha negativo.
 
-#### 1. Si passa `p_fattura_id` a `fn_get_next_progressivo`
-
-Dal 2026-08-25 quella funzione ospita il **cancello di monotonia**: rifiuta un
-numero a un documento la cui data è anteriore all'ultima già numerata sul
-sezionale. L'errore porta un **bersaglio**, e senza questo parametro il primo
-elemento — *quale* documento ha rifiutato — non ci sarebbe.
-
-⭐ Non è un dettaglio di comodità. Questa funzione gira **dentro il giro di
-lotto**, su molte fatture: la frase del rifiuto dice da quale data ripartire, e
-senza il bersaglio nessuno direbbe **su quale documento** è successo.
-
-#### 2. `mese` esce dal `RETURNS TABLE`
-
-Da cinque colonne a quattro. Era calcolato da `reset_policy`, che prometteva tre
-comportamenti e ne implementava uno, e non lo leggeva nessuno — il backend drena
-il result set, i pgTAP leggono per nome. Con lui è caduta l'ultima lettura di
-`reset_policy` in questa funzione.
-
-⛔ **Ma il `JOIN` su `registri_fatturazione` RESTA**, al contrario di quanto fatto
-in `fn_numera_fattura_opz_emessa`. Lì portava solo `reset_policy`; qui porta
-anche `serie_default`, cioè **il punto in cui la serie di un documento si risolve
-davvero**.
-
-⚠️ E quella risoluzione — `COALESCE(f.serie, r.serie_default, '')` — dev'essere
-**identica** in tutti e tre i posti che la usano: qui, in
-`fn_get_pavimento_sequenza` e nel backfill di `ultima_data`. Se una delle tre
-diverge, cerca una riga di contatore che non esiste e risponde «nessun vincolo».
-📌 Misurato il 2026-08-25: **tutte** le fatture non ancora numerate hanno
-`f.serie IS NULL` e prendono la serie dal registro — quindi è proprio il caso
-normale, non un bordo.
-
-#### Adesso prima del numero ci sono DUE cose
-
-| | domanda | dov'è |
-| --- | --- | --- |
-| guard **D-K** | il documento *merita* un numero? | qui, fuori dal lock |
-| **cancello** | la data può stare in fondo alla sequenza? | in `fn_get_next_progressivo`, **sotto l'advisory lock** |
-
-E va bene così: il D-K guarda **la fattura**, il cancello guarda **la sequenza**.
-Solo il secondo ha bisogno del lock.
-
-
-### ⭐ rev 2026-08-26 — passa la COMPETENZA al cancello
-
-Brief: `brief-db-limite-emissione-e-data-verificata` (**DB-14**).
-
-Il cancello ha bisogno della competenza del documento per applicare il **limite
-di emissione**. Gliela passa questa funzione, e **costa una colonna in una
-`SELECT` che c'è già** — quella con `FOR UPDATE OF f`.
-
-⭐ **Ed è la ragione per cui la competenza sta sulla FATTURA e non si va a
-prendere dal lotto**: qui la riga è già stata letta per numerarla, quindi la RLS
-lavora nel verso giusto — *se non vedi la riga non la numeri nemmeno*. Leggere
-`vendite.fatturazione_lotti` da dentro una `SECURITY INVOKER` renderebbe invece
-**fail-open** l'unico presidio non aggirabile.
-
-ℹ️ `NULL` è ammesso (fatture nate prima del 2026-08-26) e significa «non la so»:
-il cancello ripiega sul mese della data.
-
-ℹ️ **Firma e tipo di ritorno non cambiano**: i `%TYPE` entrati nella firma e nel
-`RETURNS TABLE` risolvono agli stessi tipi di prima. A cambiare firma è la
-funzione **chiamata**.
-
-⭐ Il guard di parametro passa da `E_PARAMETRO_INVALIDO` — che portava
-`p_fattura_id obbligatorio e > 0` nella frase letta da una persona — a
-`E_VENDITE_CHIAMATA_NON_VALIDA`. ℹ️ Il guard D3 e il D-K restano parola per parola.
+* Si guarda il **totale del documento**, non il totale a pagare. Il secondo somma i fondi: un credito riportato più
+  grande della fattura lo porta sotto zero, e il documento resta una fattura.
+* Lo **zero** è ammesso da tutte e due le parti. Una fattura a saldo nullo è strana, non sbagliata: si presidia il
+  segno, non l'importo.
+* La seconda metà dice «diversa da nota di credito», non «fattura»: copre così anche la nota di debito.
 
 ---
 
-### L'ottava condizione: il riepilogo IVA torna con le righe
+### L'ottava: il riepilogo IVA torna con le righe
 
-Le altre condizioni confrontano riepilogo, testata e rate **fra loro**. Una riga che cambia codice IVA o importo dopo
-il ricalcolo le lascia tutte d'accordo, su un documento che non c'è più: per esempio quando il plafond di una
-dichiarazione d'intento finisce e la riga passa all'aliquota ordinaria.
+Le altre condizioni confrontano riepilogo, testata e rate **fra loro**. Una riga che cambia codice IVA o importo dopo il
+ricalcolo le lascia tutte d'accordo, su un documento che non c'è più: per esempio quando il plafond di una dichiarazione
+d'intento finisce e la riga passa all'aliquota ordinaria.
 
 Per ogni codice IVA la somma degli imponibili delle righe deve essere quella del riepilogo, contando il suo
 arrotondamento. Il confronto è per codice e non sul totale, perché uno spostamento da un codice all'altro lascia il
 totale com'era. Il motivo dice quale codice non torna, coi due importi. Il rimedio è rifare il ricalcolo della fattura.
 
-Il caso è in `vendite/test-numerazione-guard-coerenza-v1.sql` (test 10 e 11).
+---
+
+### Il cliente con un'altra fattura da risolvere
+
+Se il cliente ha un'altra fattura scartata dallo SDI, o in correzione sullo stesso registro, il numero non si dà.
+
+⭐ La fila della sequenza si prende **prima** di leggere. È la stessa che prende l'apertura di una correzione: senza, una
+numerazione e un'apertura contemporanee si leggerebbero a vicenda com'erano.
+
+Quando non c'è più niente da risolvere, l'avviso `W_FATTURA_CLIENTE_DA_RISOLVERE` nato con la bozza si ritira qui: il
+passo che lo scrive non rigira, e resterebbe acceso su una fattura numerata.
+
+---
+
+### ⚠️ La serie si risolve qui
+
+La serie di una fattura è quella che la fattura dichiara, altrimenti quella predefinita del registro, altrimenti vuota.
+Il motore la riceve già risolta. Una fattura ancora da numerare di solito non ne dichiara una, quindi la serie del
+registro è il caso normale.
+
+⛔ La stessa risoluzione la fanno anche il pavimento di sequenza e i verbi della correzione, e dev'essere identica
+ovunque. Chi ne usasse un'altra cercherebbe un contatore che non esiste, e risponderebbe «nessun vincolo».
+
+Sulla testata una serie vuota si scrive come assente.
+
+---
+
+### La competenza e il bersaglio passano al motore
+
+* La **competenza** del documento serve al limite di emissione. Si legge dalla fattura, che è già bloccata, e non dal
+  lotto: il lotto ha le regole di visibilità per riga, e un lotto invisibile darebbe una competenza vuota proprio dove
+  serve un rifiuto. Se la fattura non la dichiara, il motore ripiega sul mese della data.
+* L'**id della fattura** serve solo al bersaglio dell'errore. Questa funzione gira dentro la numerazione di un lotto, su
+  molte fatture: la frase dice da quale data ripartire, il bersaglio dice su quale documento è successo.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+* Una fattura che non esiste, o che chi chiama non vede, riceve `E_VALORE_MANCANTE`, cioè «indicare un valore»: la frase
+  parla di un dato mancante e non di una fattura non trovata. Ci si arriva solo chiamando questa funzione direttamente;
+  da `vendite.fn_numera_fattura_opz_emessa` la risposta è quella giusta, `E_FATTURA_NON_TROVATA` (NU-4).
+
+---
+
+### Codici errore
+
+* `E_VENDITE_CHIAMATA_NON_VALIDA` — fattura assente o non positiva nella chiamata.
+* `E_VALORE_MANCANTE` — la fattura non si trova o non si vede.
+* `E_FATTURA_SENZA_RIGHE` — il documento non ha righe.
+* `E_FATTURA_NON_NUMERABILE_INCOERENTE` — almeno una delle otto condizioni non torna.
+* `E_FATTURA_CLIENTE_DA_RISOLVERE` — il cliente ha un'altra fattura scartata o in correzione.
+* Dal motore: `E_FATTURA_DATA_ANTERIORE_ULTIMO_NUMERO` e `E_FATTURA_DATA_OLTRE_LIMITE_EMISSIONE`.
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-numerazione-guard-coerenza-v1.sql` — un documento per ogni condizione rotta, dalla prima alla
+  sesta e l'ottava, e la controprova del documento coerente che si numera. Non può provare che il controllo venga prima
+  del consumo del numero: il contatore è transazionale, e un rifiuto lo riporta comunque indietro.
+* `db/pgtap/vendite/test-correzione-blocchi-v1.sql` — il cliente con una fattura scartata o in correzione.
+
+---
+
+### Note di migrazione
+
+* 2026-08-25 — il mese esce dal risultato: veniva dalla politica di azzeramento, e nessuno lo leggeva.
 
 ---
 

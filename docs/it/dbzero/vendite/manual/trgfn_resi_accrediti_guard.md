@@ -1,120 +1,82 @@
-## 📘 Documentazione Concettuale – Trigger function `vendite.trgfn_resi_accrediti_guard()`
+## 📘 Documentazione Concettuale – Trigger function `vendite.trgfn_resi_accrediti_guard`
 
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-> [vendite.resi_righe_accrediti](/dbzero/vendite/tabelle/resi_righe_accrediti) ·
-> [fn_resi_riga_tetti_accredito](fn_resi_riga_tetti_accredito.md) ·
-> [fn_accredita_riga_reso](fn_accredita_riga_reso.md) ·
-> [trgfn_resi_riconsegne_guard](trgfn_resi_riconsegne_guard.md) — il gemello ·
-> [trgfn_resi_rinunce_guard](trgfn_resi_rinunce_guard.md) — l'altro gemello
+> Approfondimento tabelle:
 >
-> Brief autorevole: `docs/it/dev/work-done/2026/brief-design-note-credito-resi.md` (§12.6-ter)
+> * [vendite.resi_righe_accrediti](/dbzero/vendite/tabelle/resi_righe_accrediti) — la tabella che protegge
+> * [vendite.fatture_righe](/dbzero/vendite/tabelle/fatture_righe) — la riga che si rettifica
+>
+> Approfondimento funzioni:
+>
+> * [vendite.fn_resi_riga_tetti_accredito](/dbzero/vendite/funzioni/fn_resi_riga_tetti_accredito) — il tetto, letto sopra la policy
+> * [vendite.fn_accredita_riga_reso](/dbzero/vendite/funzioni/fn_accredita_riga_reso) — il verbo, che tiene il tetto della merce
+> * [vendite.trgfn_resi_riconsegne_guard](/dbzero/vendite/funzioni/trgfn_resi_riconsegne_guard) — il gemello delle riconsegne
+> * [vendite.trgfn_resi_rinunce_guard](/dbzero/vendite/funzioni/trgfn_resi_rinunce_guard) — il gemello delle rinunce
 
 ---
 
 ### 🎯 Scopo Principale
 
-(rev 2026-08-18)
+Impedisce di accreditare di una riga di fattura più pezzi di quanti ne abbia fatturati.
 
-Il **tetto del documento** sul ponte degli accrediti:
-
-```text
-Σ qta per riga di FATTURA  ≤  qta della riga
-```
-
-Cioè: *«questa riga di fattura ha fatturato 10 pezzi, non se ne possono
-accreditare 11»*. Una riga che il plafond ha coperto in parte sta su due righe di
-fattura, e conta come una sola: i pezzi sono la somma, e così gli accrediti.
-
-⭐ **È un limite che prima non esisteva.** Fino al 2026-08-18 l'unico tetto
-all'accredito era il conto della **merce** (`fatturati − tenuti`). Questo parla
-la lingua del **documento**, ed è una misura indipendente: due conti che devono
-concordare, e quando divergono non c'è un numero di cui fidarsi — c'è un difetto
-da guardare.
-
-Trigger: `trg_resi_righe_accrediti_a10_guard_ins_upd`, fase `_a10_` (guard),
-`BEFORE INSERT OR UPDATE OF qta, qta_partita, resi_riga_id, fattura_riga_rettificata_id`.
+Se una riga ha fatturato 10 pezzi non se ne possono accreditare 11, nemmeno con resi diversi e in momenti diversi: la somma è per riga di fattura, non per riga di reso. È una misura indipendente dal conto della merce. Le due devono concordare, e quando divergono c'è un difetto da guardare.
 
 ---
 
-### ⚠️ Perché tiene UN tetto solo, e non due
+### La riga che il plafond ha coperto in parte
 
-Il piano ne prevedeva due qui. **Non regge sull'articolo composito**, ed è il
-caso più comune della coda accrediti di oggi:
-
-```text
-la MERCE si misura in UNITÀ PADRE          →  accredito dovuto = 1
-il DOCUMENTO in unità di riga di fattura   →  tre righe di ponte, qta 1 + 1 + 1
-```
-
-Un tetto «Σ qta per riga di reso ≤ accredito dovuto» valutato **riga per riga**
-direbbe «3» dove la merce dice «1», e **rifiuterebbe il secondo componente** di
-un accredito perfettamente legittimo. È lo stesso motivo per cui
-`vw_af_merce_per_riga` calcola `quantita_padre = max(quantita / coeff_qta)`
-invece di sommare i componenti.
-
-✅ Ciascun tetto vive dove è esattamente definibile:
-
-| Tetto | Chi | Forma | Perché lì |
-|---|---|---|---|
-| **DOCUMENTO** | questo guard | `≤`, riga per riga | è esatto a livello di riga, e vale anche contro una scrittura diretta sul ponte |
-| **MERCE** | `fn_accredita_riga_reso` | **uguaglianza** | è l'unica a conoscere l'unità padre e a sapere quando l'operazione è finita |
-| doppione esatto | `uq_resi_accrediti_pair` | unicità | il doppio click |
-
-⚠️ **Non è un tetto in meno**: è lo stesso tetto messo dove può essere vero.
-Metterlo qui l'avrebbe reso una cintura che si strappa sul caso più comune.
+Sta in fattura su due righe e qui conta come una sola: i pezzi fatturati sono la somma, e così gli accrediti.
 
 ---
 
-### 🔴 Perché il tetto si legge da una `SECURITY DEFINER`
+### ⭐ Un tetto solo, e non due
 
-Un guard che legge sotto RLS **non distingue «non lo vedo» da «non c'è»**.
-`vendite.fatture_righe` ha policy attive, e la riga di fattura da accreditare
-potrebbe stare fuori dal perimetro di chi scrive: la lettura tornerebbe zero
-righe, e un tetto letto come zero **smette di dire la verità** — blocca a
-sproposito, o (con un confronto indeterminato) lascia passare.
+Il tetto della **merce** («non più del dovuto») non sta qui, e non è una dimenticanza. Su un kit la merce si misura in kit e il documento in righe: tre accrediti da un pezzo valgono un kit. Un controllo riga per riga leggerebbe «3» dove la merce dice «1», e rifiuterebbe il secondo componente di un accredito giusto.
 
-È il difetto già visto in `trgfn_resi_righe_guard_origine_coerente`, e la cura è
-la stessa: la riga correlata si legge da
-[`fn_resi_riga_tetti_accredito`](fn_resi_riga_tetti_accredito.md), che è
-`SECURITY DEFINER` con `search_path` fissato.
+Ogni tetto sta dove si può misurare:
 
----
-
-### Lock: nessun advisory lock
-
-`FOR UPDATE` sulla **riga di reso padre** e sul **gruppo di accrediti della
-stessa riga di fattura**. Serializza il caso che questo tetto esiste per fermare:
-**resi diversi** che accreditano la stessa riga di fattura in momenti diversi.
-
-È il pattern dei due gemelli (`trgfn_resi_riconsegne_guard`,
-`trgfn_resi_rinunce_guard`), e protegge anche le scritture dirette sul ponte, non
-solo quelle che passano dalla madre.
+| Tetto | Chi | Perché lì |
+| --- | --- | --- |
+| il documento | questo controllo | è esatto riga per riga, e vale anche contro una scrittura diretta |
+| la merce | `vendite.fn_accredita_riga_reso`, come uguaglianza | solo lei conosce l'unità del kit, e sa quando l'operazione è finita |
+| lo stesso accredito scritto due volte | un vincolo di unicità | è il doppio clic |
 
 ---
 
-### Le verifiche, in ordine
+### ⚠️ Il tetto si legge sopra la policy
 
-| # | Cosa | Errore |
-|---|---|---|
-| 0 | `qta > 0` e `qta_partita > 0` (difesa oltre ai `CHECK`) | `E_QTA_NON_POSITIVA` |
-| 1 | lock sulla riga di reso | — |
-| 2 | lettura del tetto **sopra la RLS**, con le righe di fattura che lo compongono, e lock sui loro accrediti | — |
-| 3 | `Σ qta` (esclusa la riga corrente in UPDATE) `+ NEW.qta ≤ qta della riga di fattura` | `E_RESO_ACCREDITO_SUPERA_RIGA_FATTURA` |
+Sotto la policy «non lo vedo» e «non c'è» sono la stessa risposta. Una riga di fattura fuori perimetro darebbe un tetto falso. Per questo la quantità fatturata viene da `vendite.fn_resi_riga_tetti_accredito`, che gira coi permessi del proprietario, e se la riga non c'è risponde zero: il valore che rifiuta.
 
-⚠️ **Ogni `fn_log_and_raise_error` porta almeno un valore VARIADIC**: senza, la
-risoluzione dell'overload fallisce e l'errore che esce è *«la funzione non
-esiste»* (`42883`) invece del codice di dominio (`P0001`). Un `throws_ok` senza
-SQLSTATE lo accetterebbe, e il guard **sembrerebbe funzionare**.
+Il **già accreditato**, invece, si somma con i permessi di chi scrive.
+
+---
+
+### 🔒 I lucchetti
+
+Blocca la riga di reso e gli accrediti già scritti sulle stesse righe di fattura: due resi diversi che accreditano la stessa riga si mettono in fila. Come nei due gemelli, questo protegge anche chi scrive senza passare dal verbo.
 
 ---
 
 ### Codici errore
 
-| Codice | Quando |
-|---|---|
-| `E_QTA_NON_POSITIVA` | `qta` o `qta_partita` nulle o non positive |
-| `E_RESO_ACCREDITO_SUPERA_RIGA_FATTURA` | la somma degli accrediti supererebbe la quantità che la riga di fattura ha fatturato |
+* `E_QTA_NON_POSITIVA` — una delle due quantità è vuota, zero o negativa.
+* `E_RESO_ACCREDITO_SUPERA_RIGA_FATTURA` — la somma supererebbe i pezzi fatturati dalla riga.
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-fn-accredita-riga-reso-v1.sql` — non si accredita più di quanto la riga ha fatturato.
+* `db/pgtap/vendite/test-accredita-riga-spezzata-plafond-v1.sql` — il tetto sulle due parti insieme.
+
+---
+
+### Note di migrazione
+
+* 2026-08-18 — nasce con la nota di credito dei resi: prima l'unico limite era il conto della merce.
 
 ---
 

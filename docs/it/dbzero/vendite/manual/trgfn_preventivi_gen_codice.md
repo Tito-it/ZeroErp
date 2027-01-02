@@ -1,28 +1,46 @@
-## 📘 Documentazione Concettuale – Funzione `vendite.trgfn_preventivi_gen_codice()`
+## 📘 Documentazione Concettuale – Trigger function `vendite.trgfn_preventivi_gen_codice`
 
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-• [vendite.preventivi](/dbzero/vendite/tabelle/preventivi)  
-> • [script.fn_generate_codice](/dbzero/script/funzioni/fn_generate_codice)  
+> Approfondimento tabelle:
+>
+> * [vendite.preventivi](/dbzero/vendite/tabelle/preventivi) — la tabella su cui è montato
+> * [config.sistema_codici](/dbzero/config/tabelle/sistema_codici) — la riga che decide forma e progressivo del numero
+>
+> Approfondimento funzioni:
+>
+> * [script.fn_generate_codice](/dbzero/script/funzioni/fn_generate_codice) — il generatore
+> * [script.trgfn_config_sistema_codici_sync_gen_codice](/dbzero/script/funzioni/trgfn_config_sistema_codici_sync_gen_codice) — chi scrive questa funzione
 
 ---
+
 ### 🎯 Scopo Principale
-La trigger function `vendite.trgfn_preventivi_gen_codice()` genera
-automaticamente `numero` preventivo quando il campo non viene valorizzato.
+
+Dà il numero a un preventivo che nasce senza.
+
+Un numero indicato da chi scrive resta il suo: la revisione conta su questo, perché nasce col numero del preventivo di partenza.
 
 ---
 
-### Regole principali
+### ⛔ Non si modifica a mano
 
-* se `NEW.numero` e` nullo/vuoto, valorizza con `script.fn_generate_codice('preventivo')`;
-* se `NEW.numero` e` gia` presente, non interviene.
+La funzione è **generata**: la crea, la riscrive e la toglie la riga `preventivo` di `config.sistema_codici`. Per cambiare la forma del numero
+si cambia quella riga; una correzione fatta qui sparirebbe alla prima riscrittura.
 
 ---
 
-### Utilizzo
+### Quando scatta
 
-Usata come trigger `BEFORE INSERT` su `vendite.preventivi` per garantire una
-numerazione coerente anche in inserimenti batch/automatici.
+Alla nascita, e quando qualcuno scrive il numero. Su un preventivo che esiste il numero è però fermo: lo difende il lucchetto di colonna, che
+parla prima.
+
+---
+
+### Test
+
+* `db/pgtap/dbops/test-fn-pgtap-crea-preventivo-v1.sql` — il preventivo nato senza numero ne riceve uno.
 
 ---
 

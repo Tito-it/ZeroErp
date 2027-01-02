@@ -1,6 +1,6 @@
 # Guida Tecnica – API Commesse (DB layer)
 
-> **Ultimo aggiornamento**: 30 dicembre 2026
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
 > Destinatari: sviluppatori backend e database di Zero ERP
 >
@@ -381,13 +381,18 @@ SELECT vendite.fn_get_or_create_commessa(
 | `p_istanza_utility_id` |      si      |                                                     |
 | `p_uom_id`             |      si      |                                                     |
 | `p_quantita`           |      si      | Diversa da 0, negativi ammessi                      |
-| `p_prezzo_snapshot`    |      si      | Negativi ammessi                                    |
-| `p_competenza_mese`    |      no      | Normalizzato al primo del mese                      |
+| `p_prezzo_snapshot`    |      si      | Zero o positivo: il segno di una rettifica sta nella quantità |
+| `p_data_attivita`      |      si      | La data del lavoro                                  |
+| `p_competenza_mese`    |      si      | Normalizzato al primo del mese                      |
+| `p_competenza_dal` / `_al` |  si      | Il periodo del lavoro                               |
+| le otto colonne della provenienza del prezzo | si, anche vuote | Prezzo di partenza, origine, variazione (tipo e valore), promozione, contratto, categoria del cliente, classe d'utenza. Non hanno un default: chi non le conosce passa `NULL` ([La provenienza del prezzo](#la-provenienza-del-prezzo)) |
+| `p_sorgente_tipo_id` / `p_sorgente_chiave` / `p_sorgente_riga` | no | Il documento d'origine: il suo tipo in `config.sorgenti`, la sua chiave in testo (id o uid), la sua riga. Vuoti per un onere a mano e per una rettifica |
 | `p_stato_approvazione` |      no      | Default `BOZZA`                                     |
 | `p_stato_emissione`    |      no      | Default `NON_EMESSA`                                |
 | `p_tipo_movimento`     |      no      | `NORMALE`, `RETTIFICA` o `ONERE` (colonna)          |
 
-**Ritorna**: `commessa_attivita_id`.
+**Ritorna**: `attivita_id`, la riga di commessa, e `is_new`, vero se è nata ora e falso se c'era già ed è stata
+aggiornata.
 
 **Guard**: la commessa deve avere `stati_commessa.modificabile = true`.
 
@@ -412,24 +417,8 @@ passa così com'è: una chiave composta a mano non si riconosce come provenienza
 riga che dichiara il suo documento il database la rifiuta se non comincia col tipo e l'uid
 di quel documento.
 
-```sql
-SELECT vendite.fn_upsert_commessa_attivita(
-  p_commessa_id => 12345,
-  p_segment_key => script.fn_segment_key('ORDINE_VENDITA', '0190c0de-...', 4711),
-  p_sorgente_tipo_id => 3,             -- l'id di ORDINE_VENDITA in config.sorgenti
-  p_sorgente_chiave  => '0190c0de-...',
-  p_sorgente_riga    => 4711,
-  p_articolo_id => '8c5ce3a9-...',
-  p_istanza_utility_id => 10,
-  p_data_attivita => DATE '2026-02-01',
-  p_uom_id => 1,
-  p_quantita => 1,
-  p_competenza_mese => DATE '2026-02-01',
-  p_competenza_dal => DATE '2026-02-01',
-  p_competenza_al => DATE '2026-02-28',
-  p_prezzo_snapshot => 100
-);
-```
+La funzione si chiama con gli argomenti **per nome**. L'id del tipo di documento si cerca in `config.sorgenti` dal suo
+`codice_interno`, e non si scrive a mano.
 
 ---
 
@@ -450,8 +439,10 @@ SELECT vendite.fn_upsert_commessa_attivita(
 
 | Campo                                                                   | Descrizione                       |
 | ----------------------------------------------------------------------- | --------------------------------- |
+| `commessa_id` / `commessa_codice`                                       | La commessa e il suo codice       |
+| `cliente_display`                                                       | Il nome del cliente, vuoto se non si risolve |
 | `stato_commessa_id`                                                     | FK stati_commessa                 |
-| `stato_commessa`                                                        | Codice testuale (backward compat) |
+| `stato_commessa`                                                        | Il codice dello **stato**, non della commessa |
 | `chiude_commessa` / `emittibile` / `modificabile`                       | Flag operativi                    |
 | `policy_fatturazione` / `fatturazione_immediata` / `priorita_operativa` | Config testata                    |
 | `billing_account_id` / `utility_id` / `emittente_soggetto_ruolo_id`     | Perimetro                         |
@@ -490,7 +481,8 @@ una seconda chiamata per tre colonne della stessa riga.
 | `p_limit`              |      no      | Default 1000, max 10000        |
 | `p_offset`             |      no      | Default 0                      |
 
-**Ritorna**: elenco righe con JOIN `sorgente_codice` da `config.sorgenti`.
+**Ritorna**: l'elenco delle righe, con il documento d'origine già risolto: `sorgente_codice_interno` dice il tipo e serve ad
+aprire il documento, `sorgente_etichetta` è il nome da mostrare, `sorgente_documento_numero` il numero che l'operatore legge.
 
 **Indice utilizzato**: `ix_commesse_attivita_commessa_stati (commessa_id, stato_approvazione, stato_emissione)`.
 
@@ -560,6 +552,8 @@ FROM vendite.fn_list_commesse_emittibili(
 | `p_commessa_id`   |      si      |                                         |
 | `p_only_approved` |      no      | Default `true` — solo righe APPROVATA   |
 | `p_dry_run`       |      no      | Default `false` — simula senza scrivere |
+| `p_gruppi`        |      no      | Emissione mirata: solo le righe dei gruppi richiesti. `NULL` = tutte |
+| `p_emit_batch_id` | no (⛔ **sì** per il pull) | L'identità del giro, la stessa di `fn_list_commesse_emittibili`. Si scrive su ogni attività emessa, e il lotto poi fattura solo quelle col suo marchio |
 
 **Ritorna**: contatori (`total_candidate`, `inserted_rows`, `updated_rows`, `skipped_rows`).
 
@@ -578,15 +572,6 @@ FROM vendite.fn_list_commesse_emittibili(
   porta `kit_descrizione` e le note della riga del kit, con l'ancora `KIT`: non sono note del
   pezzo. Dall'AF, le note passano alla riga di fattura quando l'AF ci si lega, e quelle `KIT`
   alla testa del kit, una volta sola ([Fatturazione](/guide/fatturazione))
-
-```sql
-SELECT *
-FROM vendite.fn_emit_attivita_fatturabili_da_commessa(
-  p_commessa_id => 12345,
-  p_only_approved => true,
-  p_dry_run => false
-);
-```
 
 ---
 
@@ -623,6 +608,7 @@ rows = db.call_fn("vendite.fn_list_commesse_emittibili",
     p_competenza_mese=competenza_mese,
     p_emittente_soggetto_ruolo_id=emittente_id,
     p_fatturazione_immediata=fatturazione_immediata,  # True (immediata) / False (differita) / None
+    p_emit_batch_id=lock_batch_id,                    # l'identita' del giro
 )
 
 # 2. Per ogni commessa, pull verso AF (idempotente, solo righe APPROVATE)
@@ -631,15 +617,16 @@ for row in rows:
         p_commessa_id=row.commessa_id,
         p_only_approved=True,
         p_dry_run=False,
+        p_emit_batch_id=lock_batch_id,                # la stessa
     )
     log.info(f"Commessa {row.commessa_id}: {result.inserted_rows} ins, "
              f"{result.updated_rows} upd")
 ```
 
-> **Nota**: la firma di `fn_emit_attivita_fatturabili_da_commessa` è
-> `(p_commessa_id, p_only_approved, p_dry_run)`; la funzione propaga anche la
-> provenienza del prezzo (le colonne della sezione «La provenienza del prezzo» qui
-> sotto) da `commesse_attivita` ad `attivita_fatturabili`.
+> **Nota**: le due chiamate portano la **stessa** identità del giro. Senza, l'attività non ha il marchio del lotto e il passo
+> successivo non la prende; e al rilancio di un pull fallito la scoperta scarterebbe i propri documenti. Un'emissione mirata
+> passa a tutte e due anche i gruppi richiesti. La funzione propaga la provenienza del prezzo (le colonne della sezione
+> «La provenienza del prezzo» qui sotto) da `commesse_attivita` ad `attivita_fatturabili`.
 
 **Catena pipeline** (ordine dato dal seed `fn_list_fatturazione_pipeline_steps`,
 orchestrata in Python da `LottoPipelineRunner`):
@@ -887,11 +874,14 @@ Garantisce che lo snapshot resti sempre ancorato alla struttura del momento.
 
 ## Error handling
 
-Tutte le funzioni usano `script.fn_log_and_raise_error` con:
+Tutte le funzioni sollevano con `script.fn_log_and_raise_error`, che riceve:
 
-* Ambito `COMMESSE`
-* Severity `C` (critico) per guard violations
-* Context JSONB strutturato per diagnostica
+* l'area: di norma `vendite` per le funzioni e `database` per i trigger;
+* il **codice** dell'errore. La sua classe (`DATO_ERRATO`, `NON_TROVATO`, `CONFLITTO_STATO`, `TECNICO`…) sta in
+  `config.codici_errore` e non la dichiara chi solleva;
+* il contesto in JSONB, per la diagnosi.
+
+Come funziona il resto è nella [guida dei messaggi di errore](/guide/Messaggi-di-Errore-e-Generazione-Log).
 
 Errori comuni:
 
@@ -902,7 +892,6 @@ Errori comuni:
 | commessa non modificabile    | upsert_attivita                | Stato CHIUSA/ANNULLATA                                                                                                                           |
 | riga AF già fatturata        | emit_da_commessa               | Tentativo update su riga fatturato=true                                                                                                          |
 | ROOT source mancante         | emit_da_commessa               | Nessun link ROOT in commesse_sorgenti                                                                                                            |
-| sorgente COMMESSA non attiva | emit_da_commessa               | config.sorgenti COMMESSA disabilitata                                                                                                            |
 | responsabile non attivo      | `PATCH /commesse/<id>/`        | il require DB rifiuta con `E_ATTIVO_PADRE_NON_ATTIVO` (409, colonna nel campo); il backend lo traduce senza ricontrollare |
 
 ---

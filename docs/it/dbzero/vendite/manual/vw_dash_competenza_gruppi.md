@@ -202,7 +202,7 @@ una funzione DEFINER sul cammino della vista spegnerebbe la catena della RLS, e 
 
 **Il perimetro non toglie niente.** Il nucleo legge i billing account con la RLS di chi guarda, ma
 chi vede una riga vede anche il suo billing account di fatturazione. L'azienda della commessa, su cui
-la vista filtra, è quella del suo billing account (`vendite.trgfn_commesse_guard_emittente_ba`), e
+la vista filtra, è quella del suo billing account (`script.trgfn_doc_guard_emittente_ba`), e
 padre e figlio stanno nella stessa azienda (`anagrafiche.fn_guard_albero_ba_emittente`). Sulle righe
 del cruscotto il nucleo dice quello che direbbe il cancello.
 

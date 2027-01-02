@@ -1,67 +1,68 @@
-## 📘 Documentazione Concettuale – Tabella `vendite.note_offerte_commerciali` (partizione)
+## 📘 Documentazione Concettuale – Tabella `vendite.note_offerte_commerciali`
 
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-**Approfondimento tabelle:**
+> Approfondimento tabelle:
 >
-• [vendite.note](/dbzero/vendite/tabelle/note)
-> • [vendite.offerte_commerciali](/dbzero/vendite/tabelle/offerte_commerciali)
-> • [vendite.offerte_commerciali_eccezioni](/dbzero/vendite/tabelle/offerte_commerciali_eccezioni)
+> * [vendite.note](/dbzero/vendite/tabelle/note) — la tabella madre, con le regole comuni a tutte le note
+> * [vendite.offerte_commerciali](/dbzero/vendite/tabelle/offerte_commerciali) — l'offerta
+> * [vendite.offerte_commerciali_eccezioni](/dbzero/vendite/tabelle/offerte_commerciali_eccezioni) — l'eccezione a cui una nota può stare
+>
+> Approfondimento funzioni:
+>
+> * [script.fn_note_righe_copia](/dbzero/script/funzioni/fn_note_righe_copia) — la copia delle note di riga
 
 ---
 
 ### 🎯 Scopo Principale
 
-(rev 2026-05-24)
-
-`vendite.note_offerte_commerciali` e' la **partizione `'OFFERTA_COMMERCIALE'`** della tabella
-partizionata `vendite.note`. Gestisce le note testuali associate all'offerta commerciale
-(testata) e alle singole eccezioni (righe).
-
-Per la struttura completa delle colonne e dei trigger comuni a tutte le partizioni,
-vedi la documentazione principale [vendite.note](/dbzero/vendite/tabelle/note).
+Le note di un'offerta commerciale, sulla testata o su una singola eccezione. È la partizione `OFFERTA_COMMERCIALE` di `vendite.note`: la struttura e la stampa sono descritte nella pagina della tabella madre.
 
 ---
 
-### Partizione e `target_tipo`
+### Dove può stare una nota
 
-> Ultima revisione: 2026-10-25 (brief-db-grammatica-unica-documenti, lotto 3).
+Lo dice `anchor_tipo`:
 
-Il valore di partizione e' `'OFFERTA_COMMERCIALE'`, il codice di `config.tipi_entita` (e della sorgente).
-Fino al 2026-10-25 era `'OFFERTA'`: `target_tipo` era `varchar(16)` e il codice lungo (19 caratteri) non ci
-stava. G-3 ha allargato il vincolo invece di accorciare il nome: ora `target_tipo` e' `varchar(50)`, con la
-FK verso `config.tipi_entita`.
+| `anchor_tipo` | Riga indicata | Posizioni |
+| --- | --- | --- |
+| `DOCUMENTO` | no | `HEADER`, `SEZIONE`, `FOOTER` |
+| `RIGA` | sì, un'eccezione dell'offerta | `BEFORE`, `AFTER` |
 
----
-
-### Anchor note (CHECK `chk_offnote_anchor`)
-
-Lo stesso pattern di `note_contratto` e `note_preventivo`:
-
-| `target_tipo_nota` | `target_riga_id` | `posizione` ammessa             |
-| ------------------ | ---------------- | ------------------------------- |
-| `DOCUMENTO`        | NULL             | `HEADER`, `FOOTER`, `SEZIONE`   |
-| `RIGA`             | NOT NULL         | `BEFORE`, `AFTER`               |
-
-- **DOCUMENTO**: nota di testata sull'offerta (`target_id → offerte_commerciali.id`).
-  `target_riga_id` deve essere NULL.
-- **RIGA**: nota su una singola eccezione (`target_riga_id → offerte_commerciali_eccezioni.id`).
-  `target_riga_id` NOT NULL.
+Una nota non si scrive su un'eccezione spenta. Un'eccezione con note non si spegne.
 
 ---
 
-### FK e ciclo di vita
+### Il ciclo di vita
 
-- `target_id → offerte_commerciali(id)` — ON DELETE CASCADE: le note scompaiono con l'offerta.
-- `target_riga_id → offerte_commerciali_eccezioni(id)` — ON DELETE CASCADE: le note di riga
-  scompaiono con l'eccezione.
+Le note se ne vanno con l'offerta, e quelle di riga con la loro eccezione.
 
-Il trigger `trg_note_offerte_commerciali_a10_eccezioni_require_attivo_ins_upd`
-(→ `dbops.trgfn_child_requires_active_parent`) blocca l'inserimento di note su eccezioni
-disattivate (`attivo = false`).
+Fuori bozza le note che escono **in stampa** sono ferme (`E_NOTA_DOC_NON_BOZZA`), perché il cliente ha già ricevuto il documento; quelle interne si scrivono ancora.
+
+---
+
+### Dove vanno
+
+* **Nella revisione**: le note di riga. Quelle di testata restano alla revisione di partenza.
+* **Nell'ordine** generato dall'offerta: le note di riga.
+* **Nel contratto** generato dall'offerta: nessuna.
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-righe-catena-descrizione-note-v1.sql` — le note di riga nell'ordine.
+* `db/pgtap/vendite/test-note-lock-in-stampa-v1.sql` — il lucchetto sulle note in stampa.
+* `db/pgtap/rls/test-rls-offerte-satelliti.sql` — il perimetro.
+
+---
+
+### Note di migrazione
+
+* 2026-10-25 — la partizione prende il codice del documento, `OFFERTA_COMMERCIALE`; prima era `OFFERTA`, perché il nome lungo non ci stava (brief-db-grammatica-unica-documenti).
 
 ---
 
 {% include-markdown "signature-core.md" %}
-
----

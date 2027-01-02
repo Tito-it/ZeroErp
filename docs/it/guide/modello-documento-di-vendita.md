@@ -329,9 +329,13 @@ passaggi solo del lotto e solo della fattura). I passaggi manuali del lotto li s
 [`vendite.fn_cambia_stato_lotto`](/dbzero/vendite/funzioni/fn_cambia_stato_lotto), chiamato
 dall'annullo dopo la sua pulizia; l'avanzamento negli step lo scrive il giro della
 pipeline, [`vendite.fn_lotto_proietta_stato_step`](/dbzero/vendite/funzioni/fn_lotto_proietta_stato_step);
-la fattura cambia stato dal suo verbo,
+negli step la fattura cambia stato dal suo verbo di processo,
 [`vendite.fn_fattura_proietta_stato`](/dbzero/vendite/funzioni/fn_fattura_proietta_stato), che chiama
-solo la pipeline. Il permesso di «numera» si chiede quando
+solo la pipeline. Fuori dagli step lo stato lo scrivono altre tre procedure: il ritorno in bozza delle fatture
+([`vendite.fn_riporta_fatture_in_bozza`](/dbzero/vendite/funzioni/fn_riporta_fatture_in_bozza)) e la
+correzione di una fattura numerata, quando si apre
+([`vendite.fn_apri_correzione_fattura`](/dbzero/vendite/funzioni/fn_apri_correzione_fattura)) e quando si chiude
+([`vendite.fn_chiudi_correzione_fattura`](/dbzero/vendite/funzioni/fn_chiudi_correzione_fattura)). Il permesso di «numera» si chiede quando
 l'operatore preme il pulsante; il lavoro accodato scrive come passaggio di processo.
 
 Il **ritorno in bozza** del lotto ha una sede sola,

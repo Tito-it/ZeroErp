@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/vendite/manual/fn_ddt_merce_da_movimentare.md" %}
 # ⚙️ Funzione `fn_ddt_merce_da_movimentare`
 
 ```sql

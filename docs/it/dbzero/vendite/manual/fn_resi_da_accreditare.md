@@ -1,146 +1,98 @@
-## 📘 Documentazione Concettuale – Funzione `vendite.fn_resi_da_accreditare(p_ddt_ids, p_ordine_ids)`
+## 📘 Documentazione Concettuale – Funzione `vendite.fn_resi_da_accreditare`
 
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-> [vendite.vw_resi_da_accreditare](/dbzero/vendite/views/vw_resi_da_accreditare) — la stessa cosa, senza filtro
-> [vendite.fn_partite_merce](/dbzero/vendite/funzioni/fn_partite_merce) — la partita da cui parte
-> [vendite.fn_accredita_riga_reso](/dbzero/vendite/funzioni/fn_accredita_riga_reso) · [vendite.fn_resi_riga_tetti_accredito](/dbzero/vendite/funzioni/fn_resi_riga_tetti_accredito) — i due verbi che la leggono per riga
-> Brief: `docs/it/dev/work-done/2026/brief-db-partita-merce-per-documento.md` (giro 2, D3)
+> Approfondimento tabelle:
+>
+> * [vendite.ordini_righe_fulfillment](/dbzero/vendite/tabelle/ordini_righe_fulfillment) — il legame fra la riga di bolla e l'ordine
+>
+> Approfondimento viste:
+>
+> * [vendite.vw_resi_da_accreditare](/dbzero/vendite/views/vw_resi_da_accreditare) — la stessa coda, intera: lì stanno il significato di chi entra, delle etichette e dei blocchi
+> * [vendite.vw_resi_righe_effettive](/dbzero/vendite/views/vw_resi_righe_effettive) — la merce davvero tornata
+>
+> Approfondimento funzioni:
+>
+> * [vendite.fn_partite_merce](/dbzero/vendite/funzioni/fn_partite_merce) — il conto della merce da cui parte
+> * [vendite.fn_resi_riga_accreditato_partita](/dbzero/vendite/funzioni/fn_resi_riga_accreditato_partita) — quanto è già accreditato
+> * [vendite.fn_resi_riga_residuo_riconsegna](/dbzero/vendite/funzioni/fn_resi_riga_residuo_riconsegna) — decide l'etichetta
+> * [vendite.fn_accredita_riga_reso](/dbzero/vendite/funzioni/fn_accredita_riga_reso) — il verbo, che la legge per la sua bolla
+> * [vendite.fn_resi_riga_tetti_accredito](/dbzero/vendite/funzioni/fn_resi_riga_tetti_accredito) — la legge sopra la policy
+>
+> Guide:
+>
+> * [Gestione DDT](/guide/gestione-ddt) — il reso e l'accredito
 
 ---
+
 ### 🎯 Scopo Principale
-(latest review 2026-09-21)
 
-`vendite.fn_resi_da_accreditare` è **la coda accrediti** — le righe di reso per
-cui il conto della merce dichiara un accredito ancora dovuto, lo stesso insieme
-di [`vw_resi_da_accreditare`](vw_resi_da_accreditare.md), che ne è la
-proiezione senza filtro — calcolata **per i documenti che si chiedono**.
+La coda degli accrediti di uno o più documenti: le righe di reso per cui il conto della merce dichiara un accredito ancora dovuto.
 
-Chi la leggeva per **una** riga sola pagava la coda di **tutti**: il verbo
-«accredita» ([`fn_accredita_riga_reso`](fn_accredita_riga_reso.md)) e il guard
-del ponte ([`fn_resi_riga_tetti_accredito`](fn_resi_riga_tetti_accredito.md),
-chiamato a ogni riga scritta su `resi_righe_accrediti`) — e con loro il
-backend, quando mostra la coda di un DDT o di un ordine. La vista somma le
-partite di tutti, valuta i resi di tutti, e per **ogni** riga di reso confermata
-del database chiama `fn_resi_riga_accreditato_partita`.
+È la sede della regola. `vendite.vw_resi_da_accreditare` è questa funzione senza filtro, e racconta chi entra in coda, come si divide l'accredito fra più resi e che cosa dicono le etichette.
+
+Chi lavora un documento chiama la funzione: dalla vista pagherebbe il conto di tutti i resi.
 
 ---
 
-### I semi
+### Come si chiede un documento
 
-Gli stessi due, **nello stesso ordine**, di `fn_partite_merce`:
+Si può chiedere per **bolla**, per **ordine**, o per tutti e due insieme: in quel caso esce l'unione.
 
-| Parametro | Cosa semina — l'insieme **S** delle righe di DDT |
-|---|---|
-| `p_ddt_ids` | le righe di DDT dei DDT chiesti (la colonna `ddt_id`) |
-| `p_ordine_ids` | le righe di DDT con un **fulfillment** verso una riga di quegli ordini |
+* Senza nessuna richiesta esce **tutta** la coda. È il modo in cui la chiama la vista.
+* Un elenco **vuoto** non dà nessuna riga. ⚠️ Vuoto e mancante sono due risposte opposte: chi compone l'elenco da una ricerca che può non trovare niente deve passare quello vuoto.
 
-* **Entrambi `NULL` = tutta la coda.** È il modo in cui la vista chiama la
-  funzione.
-* **Un array vuoto semina zero righe.**
-* Con entrambi valorizzati l'uscita è l'**unione**.
-* **L'uscita è `ddt_riga_id ∈ S`**, per costruzione.
-
-⭐ **S è lo stesso predicato del building block del backend**
-`_coda_documento_filtro.filtro_coda_per_documento`, riga per riga: la coda ha
-`ddt_id` ma **non ha** `ordine_id`, e il legame all'ordine passa dal
-fulfillment — la stessa fonte da cui la partita deriva la propria origine.
-
-⛔ **Non è l'uscita per ordine di `fn_partite_merce`.** Là il filtro è sulla
-colonna proiettata `ordine_id` = la riga d'ordine **minima**, quindi una riga di
-DDT che evade due ordini esce sotto uno solo. Qui la stessa riga sta nella coda
-di **entrambi**, come il backend la filtra oggi. Le due semantiche «per ordine»
-sono diverse perché le due letture lo sono; il presidio costruisce la riga
-`MULTIPLA` per distinguerle.
+Chiedere un ordine vuol dire chiedere le righe di bolla che lo evadono.
 
 ---
 
-### Perché il numero è giusto anche leggendo poco
+### ⚠️ Per ordine non risponde come le partite di merce
 
-| Pezzo | Con un seme legge |
-|---|---|
-| le partite in negativo (`acc`) | `fn_partite_merce(<i DDT di S>, NULL)`: tutte le partite di quei DDT, un soprainsieme di S che il `JOIN` riporta a S |
-| le righe di reso effettive (`eff`) | quelle con `ddt_riga_id ∈ S` — cioè **tutte le sorelle** della stessa riga di DDT |
-| `fn_resi_riga_accreditato_partita` | solo su quelle |
-| la greedy per `resi_riga_id` (`dist`) | la finestra `PARTITION BY ddt_riga_id ORDER BY resi_riga_id` è **intera**, perché le sorelle ci sono tutte |
+Una riga di bolla che evade **due** ordini sta nella coda di **tutti e due**. In `vendite.fn_partite_merce`, invece, esce sotto uno solo, quello con la riga d'ordine più vecchia.
 
-Le sorelle sono il pezzo che conta: la capienza della partita si ripartisce fra
-le righe di reso in ordine di id, e una riga chiesta **senza** le sorelle che la
-precedono si prenderebbe una quota già presa. Il presidio lo costruisce: partita
-da 10 fatturata 6, due resi a credito (4, poi 3) — la prima prende i 3 di
-capienza, la seconda resta fuori; e il guard del ponte, attraverso la funzione,
-dice 3 alla prima e 0 alla seconda.
+Le due risposte sono diverse perché lo sono le domande. Qui si chiede «che cosa c'è da accreditare per questo ordine», e la merce tornata riguarda entrambi.
+
+---
+
+### ⭐ Il numero è giusto anche leggendo poco
+
+L'accredito di una riga di bolla si divide fra i suoi resi in ordine di arrivo. Per darne uno giusto bisogna quindi averli **tutti**: una riga chiesta senza quelle che la precedono si prenderebbe una quota già presa.
+
+Per questo la funzione restringe per riga di **bolla**, mai per riga di reso. Chi vuole una riga sola chiede la sua bolla, e poi filtra.
 
 ---
 
 ### ⚠️ Due scelte di forma che non sono stile
 
-**Il corpo è `BEGIN ATOMIC`**, come `fn_partite_merce`: dipendenze in
-`pg_depend`, catena RLS leggibile dal presidio `security_invoker` attraverso le
-due funzioni. Una colonna nuova nel `RETURNS TABLE` è un `DROP FUNCTION` a
-cascata sulla vista **e** su `vw_dash_backlog_documenti`, che la legge.
-
-**I due modi sono rami in `UNION ALL`**, mai `p IS NULL OR …`. Sulla partita il
-ramo «tutte» chiama `fn_partite_merce(NULL, NULL)` con due letterali (inlinata:
-le stesse tabelle e lo stesso numero di accessi della vista di prima); il ramo
-ristretto passa il seme **calcolato** (`array_agg` dei DDT di S), che il planner
-non inlina — un `Function Scan` che regge in piano generico.
-`COALESCE(array_agg(…), '{}')`: un seme che non trova righe non deve diventare
-«tutte».
-
-**Dentro `fn_resi_riga_tetti_accredito`**, che è `SECURITY DEFINER`, la funzione
-— `INVOKER` — gira come l'owner: **sopra la RLS**, esattamente com'era la vista
-letta da lì. Il tetto non cambia natura.
+* **Il corpo è legato agli oggetti che usa**, così il database ne conosce le dipendenze e il controllo delle policy attraversa la funzione. Il prezzo: aggiungere una colonna vuol dire ricreare la vista e chi la legge.
+* **«Tutta la coda» e «un documento» sono due rami separati**, non un filtro facoltativo. Con una condizione del tipo «se manca, prendi tutto», il piano sarebbe uno solo e andrebbe male in entrambi i casi.
 
 ---
 
-### Chi la chiama
+### Perimetro
 
-| Lettore | Come |
-|---|---|
-| `vw_resi_da_accreditare` | `fn_resi_da_accreditare(NULL, NULL)` — tutta la coda |
-| `fn_accredita_riga_reso(p_resi_riga_id)` | `ARRAY[ddt della riga resa]` nel primo seme, poi `WHERE resi_riga_id = p` |
-| `fn_resi_riga_tetti_accredito(p_resi_riga_id, …)` | idem, con `COALESCE(…, '{}')` se la riga non c'è (zero righe, non «tutta») |
-| BE `list_situazione_merce_accrediti` e `ResiRepository.list_da_accreditare` con `ddt_id`/`ordine_id` | ⏳ richiesta BE nel brief: `(ARRAY[%s], NULL)` / `(NULL, ARRAY[%s])` **senza** il predicato del BB, che la funzione incorpora; oggi leggono la vista, che risponde giusto ma paga tutto |
-| la lista configurabile `vendite.resi_da_accreditare`, `vw_dash_backlog_documenti` | la vista: leggono **tutta** la coda, ed è giusto così |
-
-Le ultime cinque colonne (`reso_anno`, `reso_progressivo`, `ddt_anno`, `ddt_serie`,
-`ddt_progressivo`) servono a ordinare per numero. Stanno qui e non in un join della vista, che è la
-sola proiezione della funzione.
+Vale la policy di chi legge: un documento fuori perimetro non dà righe. Fa eccezione la chiamata di `vendite.fn_resi_riga_tetti_accredito`, che gira coi permessi del proprietario e quindi la legge sopra la policy, per scelta.
 
 ---
 
-### Esempio d'uso
+### ⚠️ Che cosa oggi non copre
 
-```sql
--- La coda accrediti di una spedizione.
-SELECT resi_riga_id, reso_numero, accredito_dovuto, etichetta, blocco_codice
-  FROM vendite.fn_resi_da_accreditare(ARRAY[15854], NULL);
-
--- Quella di un ordine (una riga di DDT che evade due ordini esce per entrambi).
-SELECT resi_riga_id, ddt_numero, accredito_dovuto
-  FROM vendite.fn_resi_da_accreditare(NULL, ARRAY[18586]);
-```
+Il conto della merce scende solo quando la rettifica diventa una riga da fatturare. Se il dovuto è meno di ciò che è stato reso, fra l'accredito e l'emissione la coda offre ancora una quota già impegnata. L'esempio è nella pagina della vista.
 
 ---
 
-### Presidio
+### Test
 
-`db/pgtap/vendite/test-fn-resi-da-accreditare-chiusura-v1.sql` (12 test). I
-casi che contano sono costruiti, non letti dai dati:
+* `db/pgtap/vendite/test-fn-resi-da-accreditare-chiusura-v1.sql` — due resi sulla stessa riga con un dovuto che non basta a entrambi, la riga che evade due ordini, l'elenco vuoto, il perimetro, la vista come proiezione, il verbo.
+* `db/pgtap/vendite/test-vw-resi-da-accreditare-contatore-v1.sql` — la regola della coda, dalla vista.
 
-* **le sorelle**: due resi a credito sulla stessa partita con capienza
-  parziale — una riga in coda (3), l'altra fuori; e il guard del ponte,
-  attraverso la funzione, dice 3 e 0;
-* la riga **`MULTIPLA`**: nella coda dell'ordine B (predicato del backend)
-  anche se la partita per B non esce da `fn_partite_merce`;
-* **il verbo** attraverso la funzione: accredita per 3, e — emessa la rettifica
-  — la coda del DDT è vuota;
-* `FACOLTATIVA` su un reso per ri-consegna con residuo aperto; zero righe su una
-  partita non fatturata;
-* più i pin di forma (la vista nomina la funzione e nessuna tabella; 32 colonne
-  coi cinque `varchar` che tengono il typmod; `security_invoker`), il vuoto che
-  non è «tutta», lo scope.
+---
+
+### Note di migrazione
+
+* 2026-09-21 — nasce: la regola stava nella vista, e chi accreditava una riga pagava la coda di tutti (brief-db-partita-merce-per-documento).
 
 ---
 

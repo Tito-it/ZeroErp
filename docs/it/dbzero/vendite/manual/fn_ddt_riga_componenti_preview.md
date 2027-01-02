@@ -1,81 +1,68 @@
-# fn_ddt_riga_componenti_preview
+## 📘 Documentazione Concettuale – Funzione `vendite.fn_ddt_riga_componenti_preview`
 
-> ## ⚠️ Rev 2026-08-19 — stesso risultato, senza sporcare il diario
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
-> La preview chiama ora il **nucleo**
-> [fn_resolve_prezzo_listino_v2_esito](/dbzero/vendite/funzioni/fn_resolve_prezzo_listino_v2_esito)
-> e ha perso il `BEGIN … EXCEPTION` che catturava l'errore del resolver.
+> 👀 **Vedi anche**
 >
-> **Per il drawer non cambia niente**: prezzo suggerito `NULL` e motivazione in
-> `resolver_error_reason`, esattamente come prima.
+> Approfondimento tabelle:
 >
-> ⛔ **Cambia il costo nascosto.** `script.fn_log_error_only` scrive su
-> `dbops.error_log` via una connessione dblink **separata, fuori transazione**:
-> il database la riga la scriveva **prima** di sollevare. Catturare l'eccezione
-> nascondeva l'errore al chiamante e lasciava il log intatto — una riga per ogni
-> componente non risolto, **a ogni apertura del drawer**. Ora zero.
+> * [catalogo.articoli_componenti](/dbzero/catalogo/tabelle/articoli_componenti) — la distinta
 >
-> ⚠️ Il messaggio mostrato viene composto con `format()` sui valori dell'esito,
-> con il ripiego che ha `fn_log_and_raise_error`: se la sostituzione dei
-> segnaposto fallisce resta il modello — brutto da leggere, ma una preview non
-> deve rompersi per colpa di un messaggio.
-
-### Scopo
-
-Preview read-only dei componenti BoM per il drawer riga DDT (pattern form atomic). Stesso comportamento di `fn_preventivo_riga_componenti_preview` ma tipizzato per la testata `ddt`. Proietta tutti i componenti attivi della BoM (modello unificato), inclusi `obbligatorio` ed `esposizione_in_fattura` (`NASCOSTO` | `DESCRITTIVO` | `VALORIZZATO`; fino al 2026-10-01 era il booleano `esposto_in_fattura`, rev `20261001-50`). Consumata dal BE prima del save della riga composita.
-
-> **Vedi anche**
+> Approfondimento funzioni:
 >
-> - [vendite.fn_preventivo_riga_componenti_preview](/dbzero/vendite/funzioni/fn_preventivo_riga_componenti_preview) — funzione analoga per preventivi (riferimento per logica completa)
-> - [vendite.fn_ddt_riga_componenti_init](/dbzero/vendite/funzioni/fn_ddt_riga_componenti_init) — inizializzazione effettiva (con INSERT)
-> - [vendite.fn_resolve_prezzo_listino_v2](/dbzero/vendite/funzioni/fn_resolve_prezzo_listino_v2) — resolver per-componente
+> * [vendite.fn_ddt_riga_componenti_init](/dbzero/vendite/funzioni/fn_ddt_riga_componenti_init) — scrive ciò che questa mostra
+> * [catalogo.fn_distinta_alla_data](/dbzero/catalogo/funzioni/fn_distinta_alla_data) — la distinta in vigore in un giorno
+> * [vendite.fn_resolve_prezzo_listino_v2_esito](/dbzero/vendite/funzioni/fn_resolve_prezzo_listino_v2_esito) — il prezzo, o il motivo per cui manca
+> * [vendite.fn_preventivo_riga_componenti_preview](/dbzero/vendite/funzioni/fn_preventivo_riga_componenti_preview) — la gemella del preventivo
 
-## Schema
+---
 
-`vendite`
+### 🎯 Scopo Principale
 
-## Firma
+Mostra i componenti che avrà la riga di un kit prima di salvarla: quali sono, in che quantità, e il prezzo che il listino suggerisce per ciascuno.
 
-```sql
-vendite.fn_ddt_riga_componenti_preview(
-    p_articolo_id         catalogo.articoli.id%TYPE,
-    p_uom_id              catalogo.unita_misura.id%TYPE,
-    p_quantita_padre      vendite.ddt_righe.quantita%TYPE,
-    p_data_riferimento    date,
-    p_ba_id               anagrafiche.billing_account.id%TYPE,
-    p_utility_id          vendite.ddt.utility_id%TYPE,
-    p_emittente_sr_id     anagrafiche.soggetti_ruoli.id%TYPE,
-    p_classe_utenza_id    config.classi_utenze.id%TYPE DEFAULT NULL
-) RETURNS TABLE (
-    articolo_componente_id catalogo.articoli_componenti.id%TYPE,
-    componente_id          catalogo.articoli.id%TYPE,
-    componente_codice      catalogo.articoli.codice%TYPE,
-    componente_descrizione catalogo.articoli.descrizione%TYPE,
-    coeff_qta_snapshot     catalogo.articoli_componenti.coeff_qta%TYPE,
-    quantita_componente    catalogo.articoli_componenti.coeff_qta%TYPE,
-    uom_id                 catalogo.articoli.uom_id%TYPE,
-    uom_codice             catalogo.unita_misura.codice%TYPE,
-    iva_id                 catalogo.articoli.iva_id%TYPE,
-    prezzo_suggerito       vendite.listini_righe.prezzo%TYPE,
-    origine_prezzo         vendite.ddt_righe_componenti.origine_prezzo%TYPE,
-    resolver_error_reason  text,
-    obbligatorio           boolean,
-    esposizione_in_fattura catalogo.articoli_componenti.esposizione_in_fattura%TYPE
-)
-```
+Non scrive niente.
 
-## Differenze rispetto a `fn_preventivo_riga_componenti_preview`
+---
 
-| Aspetto | Preventivi | DDT |
-|---|---|---|
-| `p_quantita_padre` tipo | `preventivi_righe.quantita%TYPE` | `ddt_righe.quantita%TYPE` |
-| `p_utility_id` tipo | `preventivi.utility_id%TYPE` | `ddt.utility_id%TYPE` (integer) |
-| `origine_prezzo` tipo | da `preventivi_righe_componenti` | da `ddt_righe_componenti` |
-| `obbligatorio` | proiettato (modello unificato) | identico |
-| `esposizione_in_fattura` | proiettata (solo informativa) | identico |
+### Che cosa mostra
 
-## Logica, output e pattern form atomic
+Tutti i componenti della distinta attivi e in vigore alla data di riferimento: gli stessi che la riga avrà una volta salvata. La quantità è quella del kit per il coefficiente, nell'unità di misura del componente.
 
-Identici a `fn_preventivo_riga_componenti_preview` — vedi quella doc per la descrizione completa.
+Di ognuno dice se è obbligatorio, e come la fattura lo mostrerà (nascosto, descritto, col valore). Le due cose sono informazioni per chi legge: non tolgono righe dall'elenco.
 
-`prezzo_suggerito = NULL` + `resolver_error_reason` se il resolver fallisce per un componente. STABLE, nessun side-effect. Il resolver riceve `p_articolo_padre_contesto = p_articolo_id` per attivare lo STADIO BUNDLE. Se `p_articolo_id` non ha componenti attivi → zero righe restituite.
+Un articolo senza componenti in vigore dà un elenco vuoto, senza errore.
+
+---
+
+### Il prezzo è un suggerimento
+
+Si cerca sapendo di quale kit fa parte il componente, così vale anche il prezzo che il listino gli dà dentro quel kit.
+
+Se non si trova, il prezzo resta vuoto, e al suo posto c'è **il motivo in parole**, con il codice in coda per chi deve distinguere i casi. L'operatore può scriverne uno.
+
+---
+
+### ⭐ Un prezzo mancante non è un errore
+
+La funzione interroga la versione della ricerca che **riferisce** l'esito, non quella che solleva. Con l'altra si potrebbe catturare l'errore e nasconderlo a chi chiama, ma il registro degli errori lo avrebbe già scritto: una riga per
+ogni componente senza prezzo, a ogni apertura del pannello.
+
+Per la stessa ragione un messaggio che non si riesce a comporre resta nella sua forma grezza. Brutto da leggere, ma un'anteprima non si rompe per una frase.
+
+---
+
+### Test
+
+Nessun test la chiama oggi. La scrittura dei componenti, che usa la stessa distinta e la stessa ricerca del prezzo, è provata in `db/pgtap/vendite/test-ddt-righe-componenti-v1.sql`.
+
+---
+
+### Note di migrazione
+
+* 2026-08-19 — smette di scrivere nel registro degli errori a ogni prezzo mancante (brief-ddt-righe-senza-prezzo).
+* 2026-10-01 — l'esposizione in fattura ha tre modi invece di due (brief-db-esposizione-componenti-kit-in-fattura).
+
+---
+
+{% include-markdown "signature-core.md" %}

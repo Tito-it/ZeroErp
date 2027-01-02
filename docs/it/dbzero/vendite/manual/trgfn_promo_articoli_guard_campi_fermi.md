@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `vendite.trgfn_promo_articoli_guard_campi_fermi`
 
-> **Ultimo aggiornamento**: 8 dicembre 2026
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
 > 👀 **Vedi anche**
 >
@@ -53,6 +53,13 @@ lo spegnimento. Chi cambia l'articolo di una promo scaduta, anche con un id che 
 Le colonne ferme sono colonne di dominio. Le colonne tecniche (`data_update`, `user_update`, `tx_id`) non ci sono:
 una scrittura che non cambia nessuna colonna ferma passa anche su una promo scaduta, e passano gli aggiornamenti dei
 trigger di sistema.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+* I due messaggi nominano la promo con il suo identificativo, non col codice che l'operatore conosce. Il codice c'è solo nel contesto dell'errore
+  (LI-8).
 
 ---
 

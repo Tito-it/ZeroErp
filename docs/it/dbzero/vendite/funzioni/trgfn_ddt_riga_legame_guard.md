@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/vendite/manual/trgfn_ddt_riga_legame_guard.md" %}
 # ⚙️ Funzione `trgfn_ddt_riga_legame_guard`
 
 ```sql

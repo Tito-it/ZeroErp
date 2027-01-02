@@ -1,67 +1,67 @@
-## 📘 Documentazione Concettuale – Funzione `vendite.trgfn_contratti_snapshot_precontrattuali()`
+## 📘 Documentazione Concettuale – Trigger function `vendite.trgfn_contratti_snapshot_precontrattuali`
 
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-**Approfondimento tabelle:**    
+> Approfondimento tabelle:
 >
-• [vendite.contratti](/dbzero/vendite/tabelle/contratti)    
-> • [vendite.contratti_utilities](/dbzero/vendite/tabelle/contratti_utilities)    
-> • [anagrafiche.istanze_dati_precontrattuali](/dbzero/anagrafiche/tabelle/istanze_dati_precontrattuali)    
+> * [vendite.contratti](/dbzero/vendite/tabelle/contratti) — la tabella su cui è montato
+> * [vendite.contratti_utilities](/dbzero/vendite/tabelle/contratti_utilities) — la scheda che nasce
+> * [anagrafiche.istanze_dati_precontrattuali](/dbzero/anagrafiche/tabelle/istanze_dati_precontrattuali) — i dati del contatore
 >
-**Approfondimento funzioni:**    
+> Approfondimento funzioni:
 >
-• [vendite.fn_doc_fornitura_da_anagrafica](/dbzero/vendite/funzioni/fn_doc_fornitura_da_anagrafica)    
-> • [vendite.fn_get_fornitura_da_anagrafica](/dbzero/vendite/funzioni/fn_get_fornitura_da_anagrafica)    
-> • [vendite.trgfn_doc_fornitura_segue_cliente](/dbzero/vendite/funzioni/trgfn_doc_fornitura_segue_cliente)    
-> • [vendite.fn_create_contratto](/dbzero/vendite/funzioni/fn_create_contratto)    
->
+> * [vendite.fn_doc_fornitura_da_anagrafica](/dbzero/vendite/funzioni/fn_doc_fornitura_da_anagrafica) — la regola
+> * [vendite.fn_get_fornitura_da_anagrafica](/dbzero/vendite/funzioni/fn_get_fornitura_da_anagrafica) — i dati che l'anagrafica dà a una fornitura
+> * [vendite.trgfn_doc_fornitura_segue_cliente](/dbzero/vendite/funzioni/trgfn_doc_fornitura_segue_cliente) — la scheda quando cambia il contatore
+> * [vendite.fn_create_contratto](/dbzero/vendite/funzioni/fn_create_contratto) — le correzioni dell'operatore
+> * [vendite.fn_push_offerta_a_contratto](/dbzero/vendite/funzioni/fn_push_offerta_a_contratto) — la scheda dell'offerta, che vince
+
+---
+
 ### 🎯 Scopo Principale
-(latest review 12/10/26)
 
-Quando nasce un contratto, la funzione gli dà la sua **scheda di fornitura**
-(`vendite.contratti_utilities`): classe d'utenza, tipo d'uso, parametri tecnici,
-presi dai dati precontrattuali del contatore (la coppia istanza/utility del
-contratto).
+Quando nasce un contratto gli dà la sua scheda di fornitura: classe d'utenza, tipo d'uso e parametri tecnici, presi dai dati del suo contatore.
 
-La regola non è scritta qui: la funzione chiama il building block
-`vendite.fn_doc_fornitura_da_anagrafica`, lo stesso che rifà la scheda quando il
-contatore del contratto cambia in bozza.
-
-La funzione è eseguita da un trigger **AFTER INSERT** su `vendite.contratti`.
+Se il contatore non ne ha, il contratto nasce senza scheda.
 
 ---
 
-### La vita della scheda di fornitura
+### ⭐ La regola sta altrove
 
-| Momento | Che cosa succede |
-| --- | --- |
-| **Nascita** | La scheda arriva dai dati precontrattuali del contatore. Se il contatore non ne ha, il contratto nasce senza scheda |
-| **Nascita con la scheda dell'operatore** | Se chi crea il contratto ha compilato la scheda, le sue voci **correggono** quella dell'anagrafica (vince l'operatore); le voci che non ha compilato restano quelle dell'anagrafica. Il drawer gliela mostra prima di creare (`vendite.fn_get_fornitura_da_anagrafica`) |
-| **Bozza, cambio di contatore** | La scheda si **rifà da capo** dai dati del contatore nuovo: descriveva l'altro contatore, e le correzioni fatte a mano valevano per quello |
-| **Fuori bozza** | La scheda non si tocca più (il blocco dei dati collegati del contratto): è la fonte stabile per prezzo, IVA e fatturazione |
-
-La coppia istanza/utility della scheda è sempre quella del contratto: lo
-garantisce il guard `vendite.trgfn_doc_fornitura_guard_coppia`.
+Il trigger prende solo la causa, la nascita, e chiama `vendite.fn_doc_fornitura_da_anagrafica`. È la stessa funzione che rifà la scheda quando il contatore cambia in bozza: due momenti, una regola sola.
 
 ---
 
-### Contesto operativo
+### È la base, non l'ultima parola
 
-**Tabella di origine:** `anagrafiche.istanze_dati_precontrattuali` (un record per contatore)  
-**Tabella di destinazione:** `vendite.contratti_utilities`  
-**Trigger:** `AFTER INSERT` su `vendite.contratti`
+Subito dopo la nascita, nella stessa operazione, la scheda può cambiare:
+
+* chi crea il contratto a mano **corregge** le voci che ha compilato; le altre restano quelle dell'anagrafica;
+* chi lo genera da un'offerta la **sovrascrive** con quella negoziata.
+
+La vita della scheda da lì in poi è raccontata nella pagina della tabella.
 
 ---
 
-### Ruolo nel processo
+### Perché conta
 
-La scheda è quello che il prezzo e l'IVA leggono del contatore: la classe
-d'utenza per il listino, il tipo d'uso (domestico, altri usi…) per l'aliquota.
-Per questo deve descrivere **il contatore del contratto**, e lo segue finché il
-contratto è in bozza; dopo, resta ferma.
+Prezzo e aliquota leggono da qui: la classe d'utenza per il listino, il tipo d'uso (domestico, altri usi) per l'IVA. La scheda deve quindi descrivere il contatore **del contratto**.
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-fornitura-documento-segue-cliente-v1.sql` — la nascita e il cambio di contatore.
+* `db/pgtap/vendite/test-fn-create-contratto-v1.sql` — la scheda alla creazione.
+
+---
+
+### Note di migrazione
+
+* 2026-10-12 — la regola passa alla funzione comune, che serve anche al cambio di contatore (brief-db-indirizzi-documento-seguono-il-cliente).
 
 ---
 
 {% include-markdown "signature-core.md" %}
-
----

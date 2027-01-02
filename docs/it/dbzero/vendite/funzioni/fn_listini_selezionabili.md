@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/vendite/manual/fn_listini_selezionabili.md" %}
 # ⚙️ Funzione `fn_listini_selezionabili`
 
 ```sql

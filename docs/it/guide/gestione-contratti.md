@@ -1,6 +1,6 @@
 # Guida — Gestione Contratti vendita
 
-> **Ultimo aggiornamento**: 17 dicembre 2026
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
 > **Destinatari**: analisti funzionali, sviluppatori backend/frontend, DBA.
 >
@@ -94,7 +94,7 @@ Contiene il contesto commerciale e i parametri di pricing:
 * **canone**: il mese da cui si contano i periodi (`mese_partenza_canone`) e se i
   canoni sono anticipati o normali (`generazione_canone`) — vedi §4-bis.3
 * **stato** corrente (`stato_doc_contratto_id`)
-* **categoria cliente** al momento della creazione (`categoria_cliente_id`) — snapshot
+* **categoria cliente** al momento della creazione (`categoria_cliente_id_snapshot`) — snapshot
   congelato, non segue variazioni anagrafica
 
 I campi `listino_id`, `listino_versione_bloccata`, `listino_versione_id`,
@@ -541,8 +541,10 @@ Se la BoM del padre non ha figli validi, il sistema solleva
 ### 5.2 Composito OVERRIDE vs composito AGGIUNTA
 
 * **OVERRIDE composito**: il padre è un articolo del listino con prezzo personalizzato.
-  I figli BoM leggono la BoM del bundle sulla versione listino fissata al contratto.
-  Il resolver usa `p_articolo_padre_contesto` per attivare lo STADIO BUNDLE.
+  I suoi componenti sono quelli della distinta in vigore alla data di riferimento, di norma
+  l'inizio del contratto. Il prezzo di ciascuno lo propone il resolver, che riceve il kit
+  (`p_articolo_padre_contesto`) e cerca prima il prezzo del componente dentro il kit. Il contratto porta una
+  versione di listino fissata solo a prezzi bloccati (§4.2).
 * **AGGIUNTA composita**: il padre è un articolo fuori listino aggiunto al contratto.
   Stessa inizializzazione figli, ma il contesto è autonomo (non dipende dal listino).
 
@@ -864,7 +866,7 @@ Il parallelo nel modello:
 
 | Proposta                          | Accettazione genera              | Tipo di fornitura             |
 | --------------------------------- | -------------------------------- | ----------------------------- |
-| **Preventivo** (`PRV-*`)          | Commessa → fattura               | Transazione puntuale          |
+| **Preventivo** (`PRV-*`)          | Ordine, o commessa → fattura     | Transazione puntuale          |
 | **Offerta commerciale** (`OFC-*`) | Contratto in DRAFT → attivazione | Relazione ricorrente duratura |
 
 Perché i due documenti esistono separati e non si usa il preventivo come proposta di

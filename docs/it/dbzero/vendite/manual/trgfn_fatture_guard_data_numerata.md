@@ -1,78 +1,77 @@
 ## 📘 Documentazione Concettuale – Trigger function `vendite.trgfn_fatture_guard_data_numerata`
 
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-> [vendite.fatture](/dbzero/vendite/tabelle/fatture)
-> [vendite.fn_imposta_data_documento_lotto](/dbzero/vendite/funzioni/fn_imposta_data_documento_lotto)
-> [vendite.fn_numera_fattura_opz_emessa](/dbzero/vendite/funzioni/fn_numera_fattura_opz_emessa)
-> [vendite.fn_get_next_progressivo](/dbzero/vendite/funzioni/fn_get_next_progressivo)
+> Approfondimento tabelle:
+>
+> * [vendite.fatture](/dbzero/vendite/tabelle/fatture) — la tabella su cui è montato
+>
+> Approfondimento funzioni:
+>
+> * [vendite.trgfn_fatture_guard_numero_fiscale](/dbzero/vendite/funzioni/trgfn_fatture_guard_numero_fiscale) — il fratello che ferma numero, serie, anno e registro
+> * [vendite.trgfn_fatture_numerata_non_annulabile](/dbzero/vendite/funzioni/trgfn_fatture_numerata_non_annulabile) — il fratello che ferma l'annullamento
+> * [vendite.fn_imposta_data_documento_lotto](/dbzero/vendite/funzioni/fn_imposta_data_documento_lotto) — la strada per cambiare la data di un lotto
+> * [vendite.fn_get_next_progressivo](/dbzero/vendite/funzioni/fn_get_next_progressivo) — il cancello sulla data, prima del numero
+>
+> Guide:
+>
+> * [Fatturazione](/guide/fatturazione) — la data e il numero di una fattura
 
 ---
 
 ### 🎯 Scopo Principale
 
-**Rende immutabile `vendite.fatture.data` da quando la fattura ha un numero.**
+Rende immutabile la data di una fattura da quando ha un numero.
 
-Trigger `BEFORE UPDATE` sulla testata: se il documento ha già un numero fiscale,
-la sua data non si tocca più.
-
----
-
-### ⭐ Nasce da una misura, non dal piano
-
-Il cantiere dava per assodato che `trgfn_fattura_satellite_guard_congelamento`
-«congelasse tutto oltre EMESSA». **Non è così**, e lo ha detto la verifica: sulla
-testata quel trigger è agganciato a
-`BEFORE UPDATE OF emittente_snapshot, cliente_snapshot` — e basta. (Sulle tabelle
-satellite `fatture_indirizzi` e `fatture_scadenze` copre tutti gli eventi; sulla
-testata no.)
-
-Fino al 2026-08-25 un `UPDATE` della data su una fattura **numerata e
-DEFINITIVA** passava senza un errore. E la data è il dato da cui dipendono
-**l'anno del sezionale, la chiave del contatore e il piano rate**.
-
-> Il cantiere stava costruendo un cancello sull'ingresso principale lasciando
-> aperto il retro.
+Dalla data dipendono l'anno del sezionale, il contatore che ha dato il numero e il piano delle rate. Il motore controlla
+la data **prima** di dare il numero; questo guard impedisce di cambiarla **dopo**.
 
 ---
 
-### ⛔ Il discriminante è `OLD.numero`, non lo stato
+### ⛔ Conta il numero, non lo stato
 
-E non è un dettaglio di implementazione.
+La fattura prende il numero mentre è ancora emessa, e diventa definitiva dopo. Una soglia scritta sugli stati lascerebbe
+una finestra in cui il documento ha già un numero fiscale e la data è ancora modificabile. La domanda giusta non è «a che
+punto è il documento», ma «ha già un numero?».
 
-`fn_numera_fattura_opz_emessa` **assegna il numero mentre la fattura è in
-EMESSA**: il passaggio a DEFINITIVA avviene *dopo*, nella finalizzazione dello
-step. Una soglia scritta sugli stati (`DRAFT | EMESSA` scrivibili) lascerebbe
-quindi una **finestra reale** in cui il documento ha già un numero fiscale e la
-data è ancora modificabile.
+Si confrontano i valori: riscrivere la stessa data passa.
 
-La domanda giusta non è *«a che punto è il documento»* ma **«ha già un numero?»**.
-
----
-
-### ℹ️ Perché un codice errore nuovo
-
-Sulla stessa tabella esiste già `E_COLONNA_NON_MODIFICABILE`, e **non è stato
-riusato**. Quel messaggio dice *«Colonna non modificabile: %s»* — dice **cosa**,
-non **perché**. E qui il perché è tutto: la data non è bloccata per un capriccio
-di schema, è bloccata perché il documento è **già uscito con un numero**.
-
-Il codice nuovo è, per forma, il gemello di `E_FATTURA_NON_ANNULLABILE`.
-
-* **Nel segnaposto va il NUMERO, non l'id**: è quello che compare sul documento e
-  che l'operatore ha sotto gli occhi.
-* **Nessuna chiave `campo` nel contesto**: su un `CONFLITTO_STATO` non c'è nessun
-  campo da accendere nel form — è la *situazione* a non consentire l'operazione,
-  non un valore da correggere.
+⚠️ Il congelamento delle fatture definitive **non** basta: sulla testata quel controllo ferma solo le fotografie di
+azienda e cliente, non la data.
 
 ---
 
-### Note operative
+### Perché un codice suo
 
-* Se la data va cambiata su un lotto, la strada è
-  [`fn_imposta_data_documento_lotto`](/dbzero/vendite/funzioni/fn_imposta_data_documento_lotto),
-  che salta apposta le fatture già numerate invece di andare a sbattere qui.
-* Brief: `docs/it/dev/work-in-progress/brief-db-numerazione-data-documento-e-sequenza.md` §4 DB-14.
+Esiste già un errore generico per le colonne che non si modificano, ma dice **che cosa** e non **perché**. Qui il perché è
+tutto: il documento è già uscito con un numero.
+
+* Nella frase va il **numero**, non l'id: è quello che l'operatore ha sotto gli occhi.
+* Il contesto porta il bersaglio, cioè la fattura, e **nessun campo da accendere**: a non consentirlo è la situazione, non
+  un valore da correggere.
+
+---
+
+### Come si cambia allora una data
+
+Prima del numero, dichiarandola sul lotto: quel verbo salta apposta le fatture già numerate, invece di sbattere qui. Dopo
+il numero non si cambia. Anche la correzione di una fattura numerata tiene la data.
+
+---
+
+### Codici errore
+
+* `E_FATTURA_DATA_NON_MODIFICABILE` — cambio della data di una fattura numerata.
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-data-documento-v1.sql` — la data si cambia prima del numero, non dopo, e la frase nomina il
+  numero.
+* `db/pgtap/dbops/test-immutabilita-parla-per-prima-v1.sql` — il guard parla prima degli altri controlli della tabella.
 
 ---
 

@@ -1,210 +1,123 @@
-## 📘 Documentazione Concettuale – Funzione `vendite.fn_crea_revisione_offerta(...)`
+## 📘 Documentazione Concettuale – Funzione `vendite.fn_crea_revisione_offerta`
 
-> **Ultimo aggiornamento**: 21 dicembre 2026
-
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
 > Approfondimento tabelle:
-> [vendite.offerte_commerciali](/dbzero/vendite/tabelle/offerte_commerciali)
-> [vendite.offerte_commerciali_eccezioni](/dbzero/vendite/tabelle/offerte_commerciali_eccezioni)
-> [vendite.offerte_commerciali_eccezioni_componenti](/dbzero/vendite/tabelle/offerte_commerciali_eccezioni_componenti)
-> [vendite.offerte_commerciali_utilities](/dbzero/vendite/tabelle/offerte_commerciali_utilities)
-> [config.stati_doc_offerte](/dbzero/config/tabelle/stati_doc_offerte)
 >
-> Trigger correlati:
-> [vendite.trgfn_offerte_commerciali_revisione](/dbzero/vendite/funzioni/trgfn_offerte_commerciali_revisione)
-> [vendite.trgfn_offerte_commerciali_guard_transizione](/dbzero/vendite/funzioni/trgfn_offerte_commerciali_guard_transizione)
-> [vendite.trgfn_offerte_commerciali_gen_codice](/dbzero/vendite/funzioni/trgfn_offerte_commerciali_gen_codice)
+> * [vendite.offerte_commerciali](/dbzero/vendite/tabelle/offerte_commerciali) — l'offerta e le sue revisioni
+> * [vendite.offerte_commerciali_eccezioni](/dbzero/vendite/tabelle/offerte_commerciali_eccezioni) — le eccezioni copiate
+> * [vendite.offerte_commerciali_eccezioni_componenti](/dbzero/vendite/tabelle/offerte_commerciali_eccezioni_componenti) — i componenti copiati
+> * [vendite.offerte_commerciali_utilities](/dbzero/vendite/tabelle/offerte_commerciali_utilities) — la scheda di fornitura copiata
+> * [vendite.offerte_commerciali_indirizzi](/dbzero/vendite/tabelle/offerte_commerciali_indirizzi) — gli indirizzi copiati
 >
-> Funzioni correlate:
-> [vendite.fn_push_offerta_a_contratto](/dbzero/vendite/funzioni/fn_push_offerta_a_contratto)
+> Approfondimento funzioni:
 >
-> Contesto di sviluppo:
-> [Brief DB offerte commerciali — Step 7](/dev/work-done/2026/analisi-offerta-commerciale-db)
+> * [vendite.fn_offerta_proietta_stato_revisione](/dbzero/vendite/funzioni/fn_offerta_proietta_stato_revisione) — porta a superata l'offerta di partenza
+> * [script.fn_check_prezzi_in_attesa](/dbzero/script/funzioni/fn_check_prezzi_in_attesa) — ferma la revisione con un prezzo in attesa
+> * [script.fn_note_righe_copia](/dbzero/script/funzioni/fn_note_righe_copia) — le note di riga
+> * [vendite.fn_crea_revisione_preventivo](/dbzero/vendite/funzioni/fn_crea_revisione_preventivo) — la gemella del preventivo
+>
+> Guide:
+>
+> * [Gestione offerte commerciali](/guide/gestione-offerte-commerciali) — le revisioni
 
 ---
 
 ### 🎯 Scopo Principale
 
-(rev 2026-05-25; ultima revisione 2026-12-01)
+Crea la revisione successiva di un'offerta emessa: un'offerta nuova in bozza con le stesse condizioni, da correggere e rimandare al cliente. Restituisce il suo id.
 
-`vendite.fn_crea_revisione_offerta(p_offerta_id)` crea una **nuova
-revisione** (rev.N+1) di un'offerta commerciale, copiando testata, eccezioni
-attive coi loro componenti e utility (1:1). Il pattern riusa concettualmente
-`fn_crea_revisione_preventivo` (§6.3 analisi offerta).
+È tutto in una transazione, e l'offerta di partenza passa a superata.
 
 ---
 
-### Regole principali
+### Solo da un'offerta emessa
 
-- **Stato ammesso**: solo offerte in stato `EMESSA`. BOZZA si modifica
-  direttamente; ACCETTATA/RIFIUTATA/SUPERATA/ANNULLATA sono terminali
-  immutabili e non revisionabili.
-- **`uid` e codice** generati ex novo: `uid` da default `uuidv7()`, codice
-  `OFC-NNNNNNN` dal trigger `trgfn_offerte_commerciali_gen_codice` (BEFORE
-  INSERT, Step 5). Non vengono ereditati dalla rev.N.
-- **`revisione_numero`** = rev.N.`revisione_numero` + 1.
-- **`revisione_padre_id`** = `p_offerta_id` (FK self alla rev.N).
-- **Stato iniziale rev.N+1**: `BOZZA`.
-- **Data del documento** (`data`): non si copia, la revisione nasce col giorno di oggi dell'azienda
-  (il default della colonna), come quella del preventivo.
-- **Timestamp di transizione** (`data_emissione`, `data_accettazione`,
-  `data_rifiuto`, `data_annullamento`) restano `NULL` sulla rev.N+1: vengono
-  valorizzati al momento delle proprie future transizioni.
-- **Eccezioni copiate**: solo righe con `attivo IS TRUE` (1:1, senza
-  reinterpretazione).
-- **Componenti copiati** (dal 2026-10-05): per ogni eccezione copiata, **tutti**
-  i suoi componenti — anche gli opzionali spenti, che sono una scelta
-  dell'offerta — agganciati alla riga nuova, con stato e pratica di
-  approvazione 1:1, salvo lo spento in attesa, che arriva senza marca (dal
-  2026-10-08, sotto). Vedi la revisione del 2026-10-05 qui sotto.
-- **Stato approvazione prezzo carry-forward** (rev2, 2026-06-01): le colonne
-  `stato_approvazione_prezzo` e `pratica_approvazione_prezzo_id` delle eccezioni
-  (aggiunte da `20260601-01`) sono copiate **1:1** nella nuova revisione, **non**
-  azzerate. Razionale: i gate L1/L2/L3 scattano solo sull'edit BE della riga (non
-  all'emissione/push), quindi lo stato approvazione è l'unico marcatore persistente
-  che un prezzo fuori-soglia è autorizzato/in attesa; azzerarlo lascerebbe un prezzo
-  fuori-policy non marcato, che potrebbe arrivare al contratto senza controllo. Il
-  carry-forward preserva l'invariante "prezzo fuori-policy sempre marcato". L'edit
-  successivo sulla nuova revisione resta governato dal guard
-  [`script.trgfn_righe_guard_pending`](/dbzero/script/funzioni/trgfn_righe_guard_pending)
-  (blocco struttura mentre `PENDING`). *Caveat lifecycle pratica su `PENDING` in
-  revisione SUPERATA: di competenza del dominio approvazioni (livello applicativo).*
-- **Prezzi bloccati**: la scelta (`listino_versione_bloccata`) si copia; la versione no, la fissa l'emissione della revisione.
-- **Utility copiata**: 1:1, un solo record per offerta (UNIQUE `offerta_id`).
-- **Marcatura padre SUPERATA**: gestita automaticamente dal trigger
-  `trg_offerte_commerciali_z90_revisione_ins` (AFTER INSERT), non da questa
-  funzione. Dal 2026-10-26 il trigger chiama la proiezione
-  [`vendite.fn_offerta_proietta_stato_revisione`](/dbzero/vendite/funzioni/fn_offerta_proietta_stato_revisione),
-  che scrive lo stato del padre attraverso la porta (lo stato si cambia solo dai
-  verbi). La transizione `EMESSA → SUPERATA` è di processo nella matrice.
+Una bozza si modifica direttamente. Un'offerta accettata, rifiutata, superata o annullata non si revisiona (`E_OFFERTA_REVISIONE_STATO_NON_AMMESSO`).
 
 ---
 
-### Parametri
+### Prima l'esito, poi la revisione
 
-| Parametro     | Tipo                                      | Note                                        |
-| ------------- | ----------------------------------------- | ------------------------------------------- |
-| `p_offerta_id` | `vendite.offerte_commerciali.id%TYPE`    | ID offerta da revisionare. Obbligatorio, > 0. |
+Se un prezzo dell'offerta è **in attesa di approvazione**, su un'eccezione o su un suo componente acceso, la revisione non si crea (`E_DOC_PREZZO_PENDENTE`). Copiato, resterebbe legato alla pratica della revisione vecchia, e sulla nuova
+l'attesa non finirebbe mai. È lo stesso controllo che spegne il pulsante.
 
-Chi crea la revisione non lo passa il chiamante: `user_insert` e `user_update` di ogni riga nuova li scrive il trigger di audit, con l'operatore della sessione (GUC `app.jwt_user`).
+Approvati e rifiutati non fermano.
 
 ---
 
-### 📦 Output
+### Che cosa si copia
 
-| Campo        | Tipo     | Descrizione                     |
-| ------------ | -------- | ------------------------------- |
-| `RETURNS BIGINT` | bigint | ID della nuova revisione (rev.N+1). |
+* **Testata**: cliente, fornitura, azienda, listino, variazione globale, validità, regole del canone, `meta`, e la scelta dei prezzi bloccati.
+* **Eccezioni accese**, con prezzo, quantità e provenienza del prezzo. Quelle spente restano indietro.
+* **Tutti i componenti** di quelle eccezioni, anche gli opzionali spenti: spegnerne uno è una scelta di chi ha fatto l'offerta, e la revisione è la stessa offerta.
+* **Approvazioni del prezzo**, uguali, sulle eccezioni e sui componenti. ⭐ Azzerarle lascerebbe un prezzo fuori soglia senza nessuna marca, e potrebbe arrivare al contratto senza che nessuno l'abbia autorizzato.
+* **Scheda di fornitura** e **indirizzi**, tutti.
+* **Note di riga**, col loro flag di stampa. Quelle di testata restano alla revisione di partenza.
+
+---
+
+### Che cosa nasce nuovo
+
+* **Codice e uid**: la revisione è un documento a sé.
+* **Numero di revisione**, uno in più, e il rimando a quella di partenza.
+* **Data del documento**: oggi.
+* **Date di emissione, accettazione, rifiuto e annullamento**: vuote, le scriveranno i suoi passaggi.
+* ⭐ **La versione di listino non si eredita.** La revisione è una proposta nuova, mandata un altro giorno: segue il listino in vigore e congela la sua versione quando si emette. Copiando la vecchia, una revisione su una versione ormai finita non si
+  emetterebbe più.
+
+---
+
+### Il componente spento in attesa perde la marca
+
+È l'eccezione alla copia delle approvazioni: un componente **spento** col prezzo in attesa non ferma la revisione, ma arriva senza marca e senza pratica. Fermare la revisione la bloccherebbe per sempre, perché nessuno darebbe mai un esito a un
+componente che non si usa.
+
+---
+
+### L'offerta di partenza passa a superata
+
+Lo fa il sistema alla nascita della revisione, non questa funzione: vale quindi per qualunque strada crei una revisione. Se la revisione si annulla, o si cancella da bozza, e non ne resta un'altra viva, l'offerta di partenza torna emessa.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+* **La valuta non si copia.** La revisione la ricalcola da capo: se l'offerta ne aveva una diversa dal default, la moneta cambia a importi invariati, senza un errore (OC-1). La gemella del preventivo la copia.
+* **Due revisioni insieme.** La funzione non blocca l'offerta di partenza, e nessun vincolo ammette una sola revisione viva (OC-8).
+* **Il componente copiato senza marca** non chiede una nuova approvazione quando si riaccende: per i componenti quel giro non c'è ancora.
 
 ---
 
 ### Codici errore
 
-| Codice                                  | Quando                                                          |
-| --------------------------------------- | --------------------------------------------------------------- |
-| `E_PARAMETRO_INVALIDO`                  | `p_offerta_id` NULL o <= 0.                                     |
-| `E_OFFERTA_NON_TROVATA`                 | L'offerta non c'è, o è fuori perimetro (404; dal 31-10-2026, prima `E_PARAMETRO_INVALIDO`). |
-| `E_OFFERTA_REVISIONE_STATO_NON_AMMESSO` | Lo stato corrente non è quello di emissione (`EMESSA`, colonna `emissione` del vocabolario). |
-| `E_CONFIG_MANCANTE`                     | Stato `BOZZA` non trovato in `config.stati_doc_offerte`.        |
+* `E_PARAMETRO_INVALIDO` — l'offerta non è indicata.
+* `E_OFFERTA_NON_TROVATA` — l'offerta non c'è, o è fuori perimetro.
+* `E_OFFERTA_REVISIONE_STATO_NON_AMMESSO` — l'offerta non è emessa.
+* `E_DOC_PREZZO_PENDENTE` — un prezzo è in attesa.
 
 ---
 
-### Interazione con i trigger
+### Test
 
-La catena al momento dell'INSERT della rev.N+1:
-
-```text
-fn_crea_revisione_offerta
-  └─ INSERT testata rev.N+1 (BOZZA)
-       ├─ BEFORE INSERT: trgfn_offerte_commerciali_gen_codice → assegna OFC-*
-       └─ AFTER INSERT:  trg_offerte_commerciali_z90_revisione_ins
-                           └─ fn_offerta_proietta_stato_revisione(rev.N)
-                                └─ fn_doc_scrivi_stato: rev.N → SUPERATA, attraverso la porta
-                                     └─ BEFORE UPDATE: trgfn_offerte_commerciali_guard_transizione
-                                                         └─ controlla EMESSA→SUPERATA → ammessa ✓
-```
+* `db/pgtap/vendite/offerte_commerciali/test_fn_crea_revisione_offerta.sql` — la copia, gli stati, il superamento.
+* `db/pgtap/vendite/test-righe-gemelle-secondo-giro-v1.sql` — i componenti.
+* `db/pgtap/vendite/test-righe-e-componenti-debiti-residui-v1.sql` — il componente spento in attesa.
+* `db/pgtap/vendite/test-indirizzi-documento-seguono-cliente-v1.sql` — gli indirizzi.
+* `db/pgtap/vendite/test-contratto-prezzi-bloccati-v1.sql` — la scelta dei prezzi bloccati.
 
 ---
 
-### Esempio d'uso
+### Note di migrazione
 
-```sql
--- Crea rev.2 dell'offerta 42 (deve essere in stato EMESSA)
-SELECT vendite.fn_crea_revisione_offerta(42);
--- Restituisce: 99  (id della nuova rev.2 in stato BOZZA)
--- L'offerta 42 passa automaticamente a SUPERATA.
-```
-
----
-
-### Rev 2026-09-24 — nessuna revisione con un prezzo in attesa
-
-(`20260924-35`, decisione di Tid.) Dopo il controllo sullo stato, la funzione rifiuta la
-revisione se l'offerta ha eccezioni o loro componenti attivi con un prezzo **in attesa**:
-solleva il primo motivo di
-[script.fn_check_prezzi_in_attesa](/dbzero/script/funzioni/fn_check_prezzi_in_attesa)
-(`E_DOC_PREZZO_PENDENTE`). Stessa ragione della gemella del preventivo: un'eccezione in attesa
-ricopiata restava legata alla pratica della versione vecchia. La copia di approvato e
-rifiutato resta (`20260601-05`). Nello stesso changeSet firma e risultato sono ancorati con
-`%TYPE` e `SECURITY INVOKER` è esplicito.
-
----
-
-### Rev 2026-10-05 — la revisione porta con sé i componenti
-
-(`20261005-19`, decisione di Tid; brief `brief-db-righe-esclusione-solo-non-si-vende`
-§8.2 B1.) Fino a questa data la funzione copiava le righe ma non i loro
-**componenti**, e un suo commento diceva che le righe dell'offerta «non hanno
-tabelle figlie». Le hanno: i componenti di una riga composita (un bundle, un
-kit) stanno in `vendite.offerte_commerciali_eccezioni_componenti`. Una
-revisione di un'offerta con un bundle nasceva quindi con la riga e senza i suoi
-pezzi, e il push verso il contratto — che i componenti li copia — la portava
-così nel contratto.
-
-Ora le righe si copiano **una alla volta**, e per ciascuna i suoi componenti
-sulla riga appena nata. È la stessa forma del push: la corrispondenza fra riga
-vecchia e riga nuova la dà l'inserimento stesso, non l'ordine in cui il database
-assegna i numeri.
-
-* Si copiano **tutti** i componenti, anche quelli spenti: spegnere un
-  componente opzionale è una scelta di chi ha fatto l'offerta (quelli
-  obbligatori non si possono spegnere), e la revisione è la stessa offerta.
-* Lo stato di approvazione del prezzo viaggia 1:1, come sulle righe. Un
-  componente in attesa non arriva fin qui: la revisione si rifiuta prima
-  (revisione del 2026-09-24).
-* I trigger del componente lavorano come alla nascita: la quantità si ricalcola
-  dalla riga madre, e il prezzo della madre dai componenti attivi — lo stesso
-  della versione precedente.
-
-⚠️ La gemella del preventivo (`fn_crea_revisione_preventivo`) copiava solo i
-componenti **attivi**: asimmetria chiusa il 2026-10-08 (`20261008-35`), ora le
-due copiano tutti i componenti.
-
-Presidio: `db/pgtap/vendite/test-righe-gemelle-secondo-giro-v1.sql` (test 12-14,
-19).
-
----
-
-### Rev 2026-10-08 — un componente spento in attesa si copia senza marca
-
-Il controllo «prima l'esito, poi la revisione» guarda i soli componenti **attivi**, ed è
-giusto: un componente spento non deve bloccare la revisione per sempre. Ma lo spento si
-copia, e copiato con la sua marca `PENDING` portava nella nuova revisione un prezzo in
-attesa legato alla pratica della revisione vecchia — riacceso, il caso che il controllo
-aveva chiuso per le righe.
-
-Dal `20261008-88` (D-3 di Tid, `brief-db-righe-e-componenti-debiti-residui` §3) un componente
-**spento in attesa** arriva sulla nuova revisione **senza marca né pratica**. Approvato e
-rifiutato si copiano come prima; un componente attivo in attesa continua a fermare la
-revisione. Le altre due strade bloccavano per sempre: sui componenti nessun verbo dà un
-esito, e i componenti di un documento fuori bozza sono chiusi.
-
-⚠️ Debito dichiarato: quando si riaccende, quel prezzo dovrebbe tornare a chiedere
-l'approvazione. È del ciclo di approvazione dei componenti, che oggi non esiste. La
-gemella è [fn_crea_revisione_preventivo](/dbzero/vendite/funzioni/fn_crea_revisione_preventivo).
-
-Presidio: `db/pgtap/vendite/test-righe-e-componenti-debiti-residui-v1.sql` (test 21-24).
+* 2026-06-01 — le approvazioni del prezzo si copiano invece di azzerarsi.
+* 2026-09-24 — un prezzo in attesa ferma la revisione.
+* 2026-10-05 — si copiano i componenti. Prima la revisione di un'offerta con un kit nasceva senza i suoi pezzi, e li perdeva anche il contratto (brief-db-righe-esclusione-solo-non-si-vende).
+* 2026-10-07 — la versione di listino non si eredita (brief-db-offerta-emissione-ed-erogazione).
+* 2026-10-11 — si copiano gli indirizzi (brief-db-indirizzi-documento-seguono-il-cliente).
+* 2026-12-09 — si copiano le note di riga (brief-db-righe-documento-posizione-descrizione-note).
 
 ---
 

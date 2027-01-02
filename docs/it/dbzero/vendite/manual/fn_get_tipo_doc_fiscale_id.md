@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_get_tipo_doc_fiscale_id`
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
 > 👀 **Vedi anche**
 >
@@ -17,8 +17,7 @@
 
 ### 🎯 Scopo Principale
 
-La funzione **`vendite.fn_get_tipo_doc_fiscale_id`** risolve il tipo documento fiscale di
-default di un tipo di documento d'origine, da `config.sorgenti.tipo_doc_fiscale_id`.
+Dà il tipo documento fiscale predefinito di un tipo di documento d'origine, leggendolo da `config.sorgenti`.
 
 ---
 
@@ -39,6 +38,21 @@ documento.
   documento fiscale. Il tipo di documento che passa è quello della **riga di commessa** da cui
   l'attività nasce (l'attività la punta con `commessa_attivita_id`, e la riga dice da quale
   documento nasce); la riga senza documento (onere, rettifica) prende il tipo `COMMESSA`.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+* **Due guasti, una frase sola.** Se il tipo di documento esiste ma non dichiara un tipo documento fiscale, l'errore dice
+  comunque che il codice «non è stato trovato» in `config.sorgenti`, e manda a cercare una riga che c'è. Il rimedio vero è
+  compilare il tipo documento fiscale su quella riga (NU-5).
+
+---
+
+### Codici errore
+
+* `E_PARAMETRO_INVALIDO` — tipo di documento assente.
+* `E_CODICE` — il tipo di documento non esiste, oppure non dichiara un tipo documento fiscale.
 
 ---
 

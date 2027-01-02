@@ -1,125 +1,101 @@
-## 📘 Documentazione Concettuale – Funzione `vendite.fn_popola_fatture_rettifiche(...)`
+## 📘 Documentazione Concettuale – Funzione `vendite.fn_popola_fatture_rettifiche`
 
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-> [vendite.fatture_rettifiche](/dbzero/vendite/tabelle/fatture_rettifiche) ·
-> [vendite.fatture_righe](/dbzero/vendite/tabelle/fatture_righe) ·
-> [fn_accredita_riga_reso](fn_accredita_riga_reso.md) ·
-> [config.nature_doc_fiscale](/dbzero/config/tabelle/nature_doc_fiscale)
+> Approfondimento tabelle:
 >
-> Brief autorevole: `docs/it/dev/work-done/2026/brief-design-note-credito-resi.md` (slice **N10**, §12.6-bis punto 4)
+> * [vendite.fatture_rettifiche](/dbzero/vendite/tabelle/fatture_rettifiche) — il legame fra documenti, che qui si scrive
+> * [vendite.fatture_righe](/dbzero/vendite/tabelle/fatture_righe) — il legame di riga, da cui si ricava
+> * [vendite.commesse_attivita](/dbzero/vendite/tabelle/commesse_attivita) — lo storno di un canone, che nomina il pezzo stornato
+> * [config.nature_doc_fiscale](/dbzero/config/tabelle/nature_doc_fiscale) — la natura «nota di credito»
+>
+> Approfondimento funzioni:
+>
+> * [vendite.fn_accredita_riga_reso](/dbzero/vendite/funzioni/fn_accredita_riga_reso) — l'accredito di un reso, da cui nascono le righe che rettificano
+> * [vendite.fn_lotto_natura_dal_segno](/dbzero/vendite/funzioni/fn_lotto_natura_dal_segno) — la nota di credito che nasce da uno storno
+> * [vendite.fn_chiudi_correzione_fattura](/dbzero/vendite/funzioni/fn_chiudi_correzione_fattura) — la chiusura di una correzione, che la richiama
+>
+> Guide:
+>
+> * [Fatturazione](/guide/fatturazione) — la nota di credito, il documento che torna indietro
 
 ---
 
 ### 🎯 Scopo Principale
 
-(rev 2026-08-18)
-
-Proietta sul legame **documento ↔ documento** (`vendite.fatture_rettifiche`)
-ciò che le righe già dicono tramite `fatture_righe.riga_rettificata_id`.
-
-**Rev 2026-10-31** (`20261031-48`, brief `brief-db-contratto-righe-periodiche-in-commessa`
-§7.9, D-1-ter): sulla **nota di credito** anche le fatture dei pezzi di canone che storna. Il
-cammino: la riga di commessa dello storno → `meta.storno_di_attivita_id` → il pezzo addebitato →
-la sua attività fatturabile → la sua riga di fattura → la fattura. Le righe dello storno restano
-`NORMALE`: non sono rettifiche di riga (quelle prendono prezzo e IVA dalla riga rettificata), e
-la citazione è del documento. Un pezzo non ancora fatturato non dà niente da citare: lo storno
-si è compensato nella stessa fattura. La nota di credito dal segno è in
-[vendite.fn_lotto_natura_dal_segno](/dbzero/vendite/manual/fn_lotto_natura_dal_segno).
+Scrive in `vendite.fatture_rettifiche` quali fatture corregge un documento, ricavandolo da ciò che le sue righe già dicono.
+Restituisce quante coppie ha **aggiunto**: zero su un documento già fatto è un successo, non un errore.
 
 ---
 
-### La tabella che esisteva e non è mai stata usata
+### ⭐ Le righe sono il fatto, la tabella è l'indice
 
-`vendite.fatture_rettifiche (fattura_id, rettificata_id)` esiste dal primo
-giorno, aveva **zero righe** e nessuno la scriveva. Il brief la giudicava così:
+Il legame fra documenti è quello fra righe (`fatture_righe.riga_rettificata_id`), senza i doppioni. Così non ci sono due verità: ce
+n'è una, e una sua proiezione che si può **ricostruire in qualunque momento**.
 
-> *«Non va buttata: serve come legame fra i due documenti, ma da sola non chiude
-> nulla.»*
+---
 
-⭐ **Adesso non è più sola.** Con `fatture_righe.riga_rettificata_id` il legame
-fra documenti è il `DISTINCT` di quello fra righe:
+### Lo storno di un canone: il legame passa dalle attività
+
+Le righe che stornano un canone restano normali: non rettificano una riga, perché quelle prendono prezzo e IVA dalla riga
+rettificata. Sulla **nota di credito** le fatture si trovano allora per un'altra strada:
 
 ```text
-le righe sono il FATTO   ·   la tabella-ponte è l'INDICE
+la riga della nota → la sua attività di commessa, lo storno
+                   → il pezzo di canone che storna (nel meta dello storno)
+                   → la sua attività fatturabile → la sua riga → la fattura da citare
 ```
 
-Così non ci sono due verità: c'è una verità e una sua proiezione, che si può
-**ricostruire in qualunque momento** senza chiedere niente a nessuno.
+Un pezzo non ancora fatturato non dà niente da citare: lo storno si è compensato nella stessa fattura.
 
 ---
 
-### ⚠️ Perché una funzione e non un trigger
+### ⭐ Perché una funzione e non un trigger
 
-Un trigger su `fatture_righe` girerebbe **dentro la transazione che genera le
-righe**, che è il punto più caldo del giro di fatturazione: un
-`INSERT … SELECT DISTINCT` per ogni riga scritta, su una tabella che ne scrive
-migliaia per lotto.
+Un trigger sulle righe girerebbe **dentro la transazione che le genera**, il punto più caldo del giro di fatturazione, una volta per ogni
+riga scritta.
 
-La proiezione **non ha bisogno di essere immediata**: serve a chi *legge* il
-documento, non a chi lo scrive. Quindi è un **task di pipeline**, invocato dopo
-la generazione delle righe.
+E la proiezione **non ha bisogno di essere immediata**: serve a chi *legge* il documento, non a chi lo scrive. La chiedono il giro di
+fatturazione, dopo la numerazione, e la chiusura di una correzione.
 
 ---
 
 ### A cosa serve davvero
 
-Al blocco `DatiFattureCollegate` di una **TD04**, che vuole **numero e data del
-documento rettificato**. Senza questo legame il builder XML dovrebbe risalire
-riga per riga e poi de-duplicare da solo — cioè rifare qui il lavoro, in un posto
-dove un errore diventa **un file trasmesso**.
+La fattura elettronica di una nota di credito vuole **numero e data del documento rettificato**. Senza questo legame chi la costruisce
+dovrebbe risalire riga per riga e togliere i doppioni da solo, cioè rifare qui il lavoro in un posto dove un errore diventa **un file
+trasmesso**.
 
 ---
 
 ### Garanzie
 
-* **Idempotente**: `ON CONFLICT ON CONSTRAINT uq_fatture_rettifiche_pair DO
-  NOTHING`. Si può rieseguire quante volte si vuole, anche su un documento già
-  proiettato;
-* **una fattura non rettifica se stessa**: la coppia degenere è esclusa dalla
-  query, non lasciata alla FK (che l'ammetterebbe);
-* ⚠️ **non cancella mai**. Se una riga di nota di credito venisse tolta — cosa
-  che l'immutabilità delle righe di fattura già vieta oltre la soglia
-  `DRAFT`/`EMESSA` — la coppia resterebbe. È voluto: **una proiezione che
-  cancella diventa un secondo scrittore**, ed è quello il momento in cui nascono
-  le due verità.
-
----
-
-### Parametri
-
-| Parametro | Tipo | Note |
-|---|---|---|
-| `p_fattura_id` | `vendite.fatture.id%TYPE` | la fattura **rettificante** (tipicamente una nota di credito). Obbligatoria (>0) |
-
-### 📦 Output
-
-| Tipo | Descrizione |
-|---|---|
-| `integer` | numero di coppie effettivamente **aggiunte**. Zero su un documento già proiettato, ed è un successo, non un errore |
+* **Si può ripetere** quante volte si vuole: una coppia già presente non si riscrive.
+* **Una fattura non rettifica se stessa**: quella coppia la esclude la funzione, perché nessun vincolo della tabella la vieterebbe.
+* ⛔ **Non cancella mai.** Se una riga di nota di credito sparisse la coppia resterebbe. È voluto: **una proiezione che cancella diventa un
+  secondo scrittore**, ed è lì che nascono due verità. Le coppie se ne vanno con uno dei due documenti, o quando una fattura si svuota.
 
 ---
 
 ### Codici errore
 
-| Codice | Quando |
-|---|---|
-| `E_PARAMETRO_INVALIDO` | `fattura_id` `NULL` o `<= 0` |
+* `E_PARAMETRO_INVALIDO` — la fattura manca o non è positiva.
 
 ---
 
-### Esempio d'uso
+### Test
 
-```sql
--- Dopo la generazione delle righe di una nota di credito
-SELECT vendite.fn_popola_fatture_rettifiche(:fattura_id);
+* `db/pgtap/vendite/test-lotto-natura-dal-segno-v1.sql` — la nota nata da uno storno cita la fattura del pezzo, e rilanciare la funzione
+  non aggiunge niente.
 
--- Quali documenti rettifica una nota di credito, con numero e data
-SELECT orig.numero, orig.anno, orig.data
-  FROM vendite.fatture_rettifiche fr
-  JOIN vendite.fatture orig ON orig.id = fr.rettificata_id
- WHERE fr.fattura_id = :nota_credito_id;
-```
+---
+
+### Note di migrazione
+
+* 2026-08-18 — nasce: la tabella esisteva, e nessuno la scriveva (brief-design-note-credito-resi).
+* 2026-10-31 — si aggiunge la strada dello storno di canone (brief-db-contratto-righe-periodiche-in-commessa).
 
 ---
 

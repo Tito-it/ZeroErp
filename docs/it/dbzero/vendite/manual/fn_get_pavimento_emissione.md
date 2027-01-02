@@ -1,127 +1,105 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_get_pavimento_emissione`
 
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-> [vendite.fn_get_limite_emissione_default](/dbzero/vendite/funzioni/fn_get_limite_emissione_default)
-> [vendite.fn_get_pavimento_sequenza](/dbzero/vendite/funzioni/fn_get_pavimento_sequenza)
-> [vendite.fn_get_pavimento_data_documento](/dbzero/vendite/funzioni/fn_get_pavimento_data_documento)
-> [vendite.registri_fatturazione](/dbzero/vendite/tabelle/registri_fatturazione)
-> [script.fn_data_operativa](/dbzero/script/funzioni/fn_data_operativa)
+> Approfondimento tabelle:
+>
+> * [vendite.registri_fatturazione](/dbzero/vendite/tabelle/registri_fatturazione) — la politica della data, e il limite suo del registro
+> * [config.parameters](/dbzero/config/tabelle/parameters) — i limiti generali
+>
+> Approfondimento funzioni:
+>
+> * [vendite.fn_get_limite_emissione_default](/dbzero/vendite/funzioni/fn_get_limite_emissione_default) — legge i limiti generali
+> * [vendite.fn_get_pavimento_sequenza](/dbzero/vendite/funzioni/fn_get_pavimento_sequenza) — l'altro pavimento
+> * [vendite.fn_get_pavimento_data_documento](/dbzero/vendite/funzioni/fn_get_pavimento_data_documento) — la composizione dei due
+> * [vendite.fn_calcola_data_documento](/dbzero/vendite/funzioni/fn_calcola_data_documento) — la data di nascita di una fattura
+> * [script.fn_data_operativa](/dbzero/script/funzioni/fn_data_operativa) — che giorno è, per l'azienda
+>
+> Guide:
+>
+> * [Fatturazione](/guide/fatturazione) — le fatture immediate e differite
 
 ---
 
 ### 🎯 Scopo Principale
 
-**Da quale data in poi un documento di questo sezionale è ancora EMETTIBILE.**
+Dice da quale data in poi una fattura di un registro è ancora emettibile.
 
-Un documento fiscale non può portare una data indietro nel tempo quanto si
-vuole: fra la data del documento e il suo invio c'è un termine, e passato quello
-la data non è più utilizzabile. Questa funzione dice **dov'è quel pavimento**.
-
-```sql
--- immediata: la competenza non c'entra
-SELECT vendite.fn_get_pavimento_emissione(3, NULL);
-
--- differita: la competenza decide se il permesso è ancora aperto
-SELECT vendite.fn_get_pavimento_emissione(4, date '2026-07-01');
-```
-
-⛔ **Non dice niente sulla sequenza dei numeri**: quello è l'altro pavimento
-([`fn_get_pavimento_sequenza`](/dbzero/vendite/funzioni/fn_get_pavimento_sequenza)),
-e a comporli è
-[`fn_get_pavimento_data_documento`](/dbzero/vendite/funzioni/fn_get_pavimento_data_documento).
-
-ℹ️ **Torna sempre una data, mai `NULL`**: il pavimento generale esiste sempre.
-Chi vuole un sezionale senza limite pratico configura un numero grande — è
-esattamente ciò che fanno le fixture pgTAP che numerano con date d'archivio.
+Una fattura non può portare una data indietro nel tempo quanto si vuole: fra la sua data e l'invio c'è un termine. Questa
+funzione dice dov'è quel pavimento. Non dice niente sulla sequenza dei numeri: quello è l'altro pavimento.
 
 ---
 
 ### ⭐ Una regola generale, e un permesso che scade
 
-Il termine non è «una forma per l'immediata e una per la differita». È **una
-regola sola** con una **esenzione**:
+* **La regola**: una fattura non può essere datata più di un certo numero di giorni fa. Vale sempre, per l'immediata e per
+  la differita.
+* **Il permesso della differita**: una fattura datata l'ultimo giorno di un mese resta emettibile fino a un certo giorno
+  del mese dopo. Il giorno della scadenza è compreso.
 
-* **la regola** — un documento non può essere datato più di *N* giorni fa. Vale
-  per **tutti** i documenti, su entrambe le politiche;
-* **il permesso della differita** — un documento datato l'ultimo giorno del mese
-  *M* resta emettibile fino al giorno *G* del mese *M+1*. Quando quel giorno
-  passa, torna a valere la regola.
+Finché il permesso è aperto vale la più **permissiva** delle due date, perché sono due ragioni indipendenti per cui una
+data è ammessa, e ne basta una. Quando scade resta la regola generale, non una più severa: finisce un permesso in più, e
+non nasce un divieto.
 
-```
-pavimento(registro, competenza) =
-    LEAST( data_operativa() − giorni,
-           CASE WHEN politica = 'FINE_MESE_COMPETENZA'
-                 AND data_operativa() <= scadenza(competenza)
-                THEN fine_mese(competenza) END )
-```
-
-⚠️ **`LEAST` e non `GREATEST`, ed è il punto**: la regola generale e il permesso
-sono **due ragioni indipendenti** per cui una data è ammessa, e basta che ne
-valga una. `LEAST` in PostgreSQL ignora i `NULL`, quindi a permesso scaduto il
-secondo ramo sparisce da solo e resta `oggi − giorni`.
-
-⛔ **La forma che sembra giusta e non lo è**, scritta qui perché non venga
-riproposta: mettere la *scadenza* («il 15 del mese successivo») dentro un
-`GREATEST` con la data della politica. Una scadenza vive nello spazio «quando
-stai lavorando», un pavimento nello spazio «data del documento», e messe insieme
-farebbero nascere **ogni** documento differito datato il 15 del mese dopo — cioè
-romperebbero il flusso normale, non i casi di bordo.
+⛔ **La forma che sembra giusta e non lo è**: confrontare la scadenza, «il 15 del mese dopo», con la data del documento, e
+prendere la maggiore. Una scadenza dice **quando stai lavorando**, un pavimento dice **che data porta il documento**:
+messe insieme farebbero nascere ogni fattura differita datata il 15 del mese dopo.
 
 ---
 
-### ⭐ Il giorno di scadenza si calcola SUL MESE
+### ⭐ Il giorno di scadenza si calcola sul mese
 
-```
-scadenza = LEAST(primo_del_mese_successivo + giorno − 1,
-                 ultimo_del_mese_successivo)
-```
+Con 31 configurato, su un febbraio la scadenza è il 28, o il 29, non il 2 marzo. Il vincolo della colonna ammette da 1 a
+31 apposta: a fare i conti col mese è questa funzione, perché un vincolo non sa su quale mese cadrà il valore.
 
-Con `31` configurato su un febbraio la scadenza è il **28** (o il 29), non il 2
-marzo. Il `CHECK` di colonna ammette `1..31` apposta: a fare i conti col mese è
-**questa funzione**, perché un vincolo non conosce il mese su cui il valore
-cadrà. I due confini vengono dai building block del calendario: il primo del
-mese successivo è `script.fn_fine_mese_di(competenza) + 1`, l'ultimo è
-`script.fn_fine_mese_di` di quel giorno. Nessuna aritmetica di mesi.
+La competenza si porta al suo mese anche se per abitudine è già il primo: nessun vincolo lo impone.
 
 ---
 
 ### Dove vive il valore
 
-| dove | cosa |
-|---|---|
-| `config.parameters.VENDITE_LIMITE_EMISSIONE_IMMEDIATA_GIORNI` | il default dei giorni (`12`) |
-| `config.parameters.VENDITE_LIMITE_EMISSIONE_DIFFERITA_GIORNO_MESE` | il default del giorno del mese (`15`) |
-| `registri_fatturazione.limite_emissione_giorni` | l'override per sezionale — `NULL` = vale il default |
-| `registri_fatturazione.limite_emissione_giorno_mese` | idem, e ammesso solo sulla differita |
+I due limiti generali, i giorni e il giorno del mese, stanno nel catalogo dei parametri. Ogni registro può dichiararne uno
+suo; vuoto vuol dire «vale quello generale», non «nessun limite». Il giorno del mese si può dichiarare solo su un registro
+della differita.
 
-⛔ **Il parametro NON si legge con `script.fn_get_parameter_full`**, che pure è
-il lettore canonico: la sua cascata di override (utente / gruppo / sessione /
-emittente) darebbe **allo stesso documento** limiti diversi a seconda di **chi lo
-genera**, cioè il difetto che il limite di emissione chiude. Si legge il
-`default_value` nudo, e l'unico asse di override è il **registro** — che è un
-fatto del sezionale, non di chi ci lavora. È la stessa scelta, e la stessa
-ragione, di [`script.fn_data_operativa`](/dbzero/script/funzioni/fn_data_operativa).
-
-⛔ **Il valore è una lettura configurabile, non una costante di legge.** Il
-software non deve incorporare un'interpretazione fiscale in una costante: se un
-giorno la norma cambia, cambia il **dato**.
+* ⛔ **Il limite generale si legge nudo**, senza le personalizzazioni per utente o gruppo: lo stesso documento avrebbe
+  limiti diversi secondo chi lo genera. L'unico posto in cui si cambia è il registro.
+* ⛔ **Il valore è un dato, non una costante di legge.** Se la norma cambia, cambia il dato.
 
 ---
 
-### Note operative
+### Risponde sempre una data
 
-* ⛔ **Nessun ramo che ingoia**: una politica non riconosciuta **solleva**
-  (`E_CONFIG_MANCANTE`) invece di comportarsi come `OGGI`. Un pavimento
-  plausibile e sbagliato non lo nota nessuno, e quando lo si nota il numero è
-  già stato consumato.
-* ⛔ Con politica `FINE_MESE_COMPETENZA` la **competenza è obbligatoria**:
-  senza, il pavimento sarebbe più severo del vero senza dirlo
-  (`E_VENDITE_CHIAMATA_NON_VALIDA`).
-* Guard di parametro: `p_registro_id` obbligatorio e maggiore di zero;
-  registro inesistente → `E_CONFIG_MANCANTE`.
-* `STABLE`, `SECURITY INVOKER`.
-* Brief: `brief-db-limite-emissione-e-data-verificata` §11 DB-3.
+Un pavimento generale c'è sempre. Chi vuole un registro senza un limite pratico configura un numero grande di giorni.
+
+⚠️ La funzione non guarda la famiglia di documento: interrogata su un registro di bolle risponderebbe lo stesso. Che il
+limite valga solo per le fatture lo decide `vendite.fn_get_pavimento_data_documento`.
+
+---
+
+### ⛔ Nessun ramo che ingoia
+
+* Con la politica di fine mese la **competenza è obbligatoria**: senza, il pavimento sarebbe più severo del vero senza
+  dirlo.
+* Una **politica non riconosciuta** ferma, invece di comportarsi come «oggi».
+
+---
+
+### Codici errore
+
+* `E_VENDITE_CHIAMATA_NON_VALIDA` — registro assente o non positivo, oppure competenza assente con la politica di fine
+  mese.
+* `E_CONFIG_MANCANTE` — registro inesistente, politica non gestita, oppure limite generale assente o non numerico.
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-limite-emissione-v1.sql` — la regola generale, il limite del registro che vince, il permesso
+  aperto e scaduto, e i due giorni di confine.
+* `db/pgtap/script/test-mese-di-un-giorno-v1.sql` — il mese di un giorno, da cui vengono i confini.
 
 ---
 

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_upsert_commessa_attivita`
 
-> **Ultimo aggiornamento**: 19 dicembre 2026 (la chiave a 256 caratteri: il controllo della lunghezza esce dalla funzione)
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
 > 👀 **Vedi anche**
 >
@@ -96,13 +96,12 @@ manda in commessa, compresi i pgTAP che partono da questa madre.
   un'equivalenza: una rettifica può non nascere da una riga di fattura (i conguagli).
 * **Commessa**: deve esistere (`E_COMMESSA_NON_TROVATA`) ed essere in uno stato modificabile
   (`E_COMMESSA_NON_MODIFICABILE`).
-* **Riga già emessa**: se la riga esistente non è più `NON_EMESSA` non si riscrive
+* **Riga già emessa o annullata**: se la riga esistente non è più `NON_EMESSA` non si riscrive
   (`E_COMMESSA_ATTIVITA_GIA_EMESSA`).
 * **Fattore verso la base**: `p_factor_to_base` è facoltativo e passa com'è. Vuoto, lo legge il
   trigger della tabella alla data dell'attività
   ([`trgfn_attivita_fattore_alla_data`](/dbzero/vendite/funzioni/trgfn_attivita_fattore_alla_data));
-  senza mappatura per l'unità la riga è rifiutata (`E_UOM_MISSING`). La funzione non scrive più
-  1 al suo posto.
+  senza mappatura per l'unità la riga è rifiutata (`E_UOM_MISSING`).
 
 ---
 
@@ -141,7 +140,22 @@ prezzo corrente, e una riga di listino risulta «propagata» finché una riga di
 
 ---
 
-### Il nome del kit (rev 2026-12-10)
+### La descrizione della riga
+
+È quella che arriverà in fattura, e la funzione la legge da sé: non c'è un parametro, perché una chiamata che
+lo dimenticasse manderebbe in fattura il testo sbagliato senza errore. La cerca in quest'ordine:
+
+1. la riga di documento che l'attività **è**, cioè quella che cita e che ha lo stesso articolo
+   ([`fn_riga_documento_dell_attivita`](/dbzero/vendite/funzioni/fn_riga_documento_dell_attivita));
+2. per una rettifica, la riga di fattura che corregge: la nota di credito dice ciò che la fattura aveva detto;
+3. l'articolo. È il caso dei consumi, degli oneri a mano, delle righe di contratto, e del pezzo di un kit, che cita
+   la riga del kit ma ha l'articolo del componente.
+
+Un nuovo invio la riscrive com'è in quel momento sul documento.
+
+---
+
+### Il nome del kit
 
 Su un pezzo di kit (una `segment_key` con `#CMP:`) la funzione scrive `kit_descrizione`: il nome che la
 testa del kit avrà in fattura. Lo prende, nell'ordine, dalla descrizione della riga del kit sul
@@ -168,7 +182,7 @@ tocca; uno tolto o rinominato sì.
   rettificata incoerenti col registro.
 * `E_CONFIG_MANCANTE` — la natura di default non si risolve.
 * `E_COMMESSA_NON_TROVATA` · `E_COMMESSA_NON_MODIFICABILE` — la commessa.
-* `E_COMMESSA_ATTIVITA_GIA_EMESSA` — la riga esistente è già uscita da `NON_EMESSA`.
+* `E_COMMESSA_ATTIVITA_GIA_EMESSA` — la riga esistente è già uscita da `NON_EMESSA`: emessa, o annullata.
 * `E_COMMESSA_SORGENTE_ALTRA_COMMESSA` — dalla porta del legame: il documento sta in un'altra
   commessa aperta.
 * Dal BB che scrive: un documento che non esiste o non si vede.
@@ -190,7 +204,9 @@ tocca; uno tolto o rinominato sì.
   e arriva `p_sorgente_riga` (brief-db-sorgente-documento-e-riga).
 * 2026-11-10 — `p_factor_to_base` vuoto per difetto, e non più 1: il fattore che manca lo
   legge la tabella alla data dell'attività (brief-db-revisione-catalogo, giro 2-bis).
-* 2026-12-10 — scrive `kit_descrizione` sui pezzi di kit (`20261210-23`).
+* 2026-12-08 — la riga porta la descrizione del documento da cui nasce
+  (brief-db-righe-documento-posizione-descrizione-note).
+* 2026-12-10 — scrive `kit_descrizione` sui pezzi di kit.
 
 ---
 

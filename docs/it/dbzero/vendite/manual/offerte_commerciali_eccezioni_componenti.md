@@ -1,114 +1,120 @@
 ## 📘 Documentazione Concettuale – Tabella `vendite.offerte_commerciali_eccezioni_componenti`
 
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-> **Tabelle correlate:**
+> Approfondimento tabelle:
 >
-> • [vendite.offerte_commerciali_eccezioni](/dbzero/vendite/tabelle/offerte_commerciali_eccezioni) — eccezione padre (FK ON DELETE CASCADE)
-> • [catalogo.articoli_componenti](/dbzero/catalogo/tabelle/articoli_componenti) — riga BoM (`articolo_componente_id`)
-> • [catalogo.articoli](/dbzero/catalogo/tabelle/articoli) — articolo componente (`componente_id`)
-> • [config.iva](/dbzero/config/tabelle/iva) — aliquota IVA del componente
-> • [catalogo.unita_misura](/dbzero/catalogo/tabelle/unita_misura) — UoM operativa del componente
-> • [pratiche.pratiche](/dbzero/pratiche/tabelle/pratiche) — pratica approvazione prezzo L3
-> • [vendite.contratti_righe_componenti](/dbzero/vendite/tabelle/contratti_righe_componenti) — mirror strutturale nel dominio contratti
+> * [vendite.offerte_commerciali_eccezioni](/dbzero/vendite/tabelle/offerte_commerciali_eccezioni) — la riga del kit
+> * [vendite.contratti_righe_componenti](/dbzero/vendite/tabelle/contratti_righe_componenti) — i componenti gemelli del contratto, dove questi si copiano
+> * [catalogo.articoli_componenti](/dbzero/catalogo/tabelle/articoli_componenti) — la distinta base
+> * [pratiche.pratiche](/dbzero/pratiche/tabelle/pratiche) — la pratica che approva un prezzo
 >
-> **Funzioni/trigger correlati:**
+> Approfondimento funzioni:
 >
-> • [vendite.fn_offerta_eccezione_componenti_init](/dbzero/vendite/funzioni/fn_offerta_eccezione_componenti_init) — popola i componenti dopo INSERT eccezione
-> • [vendite.fn_offerta_eccezione_componenti_preview](/dbzero/vendite/funzioni/fn_offerta_eccezione_componenti_preview) — preview read-only per il drawer
-> • [vendite.fn_push_offerta_a_contratto](/dbzero/vendite/funzioni/fn_push_offerta_a_contratto) — copia i componenti su contratti_righe_componenti al push
-> • [script.trgfn_righe_guard_pending](/dbzero/script/funzioni/trgfn_righe_guard_pending) — guard del prezzo in attesa, montato con `('eccezione_offerta_id', 'COMPONENTE')`
-> • [vendite.trgfn_componenti_guard_riga_con_prezzo](/dbzero/vendite/funzioni/trgfn_componenti_guard_riga_con_prezzo) — niente componenti sotto un'adesione o un'esclusione
-> • [script.trgfn_componenti_guard_coerenza_bom](/dbzero/script/funzioni/trgfn_componenti_guard_coerenza_bom) — guard BoM
-> • [script.trgfn_componenti_ricalcola_padre](/dbzero/script/funzioni/trgfn_componenti_ricalcola_padre) — aggiorna prezzo eccezione padre
-> • [script.trgfn_componenti_calcola_quantita](/dbzero/script/funzioni/trgfn_componenti_calcola_quantita) — calcola quantita componente
-> • [script.trgfn_componenti_propaga_qta](/dbzero/script/funzioni/trgfn_componenti_propaga_qta) — propaga cambio quantita padre
+> * [vendite.fn_offerta_eccezione_componenti_init](/dbzero/vendite/funzioni/fn_offerta_eccezione_componenti_init) — scrive i componenti di una riga nuova
+> * [vendite.fn_offerta_eccezione_componenti_preview](/dbzero/vendite/funzioni/fn_offerta_eccezione_componenti_preview) — li mostra prima di salvare
+> * [vendite.trgfn_componenti_guard_riga_con_prezzo](/dbzero/vendite/funzioni/trgfn_componenti_guard_riga_con_prezzo) — niente componenti sotto un'adesione o un'esclusione
+> * [script.trgfn_componenti_guard_coerenza_bom](/dbzero/script/funzioni/trgfn_componenti_guard_coerenza_bom) — il componente è della distinta
+> * [script.trgfn_componenti_guard_obbligatorio](/dbzero/script/funzioni/trgfn_componenti_guard_obbligatorio) — il componente obbligatorio non si toglie
+> * [script.trgfn_componenti_check_prezzo_obbligatorio](/dbzero/script/funzioni/trgfn_componenti_check_prezzo_obbligatorio) — il componente obbligatorio ha un prezzo
+> * [script.trgfn_righe_guard_pending](/dbzero/script/funzioni/trgfn_righe_guard_pending) — il componente in attesa di approvazione è fermo
+> * [script.trgfn_componenti_calcola_quantita](/dbzero/script/funzioni/trgfn_componenti_calcola_quantita) — la quantità del componente
+> * [script.trgfn_componenti_ricalcola_padre](/dbzero/script/funzioni/trgfn_componenti_ricalcola_padre) — il prezzo del kit
 >
-> **Tipo ENUM:**
+> Guide:
 >
-> • `config.stato_approvazione_prezzo` — PENDING/APPROVED/REJECTED per workflow L3
->
-> **Guide:**
->
-> • [Gestione Listini v5 §5.2](/guide/gestione-listini) — BoM CASO A vs CASO B
-> • [Analisi offerte commerciali — §A](/dev/work-done/2026/analisi-offerta-commerciale-db)
+> * [Gestione offerte commerciali](/guide/gestione-offerte-commerciali) — i kit nell'offerta
+> * [Gestione listini](/guide/gestione-listini) — il prezzo dei componenti e la sua approvazione
 
 ---
 
 ### 🎯 Scopo Principale
 
-(rev 2026-05-26)
+I componenti di un'eccezione d'offerta il cui articolo è un kit col prezzo negoziato: una riga per componente della distinta, con la sua quantità e il suo prezzo.
 
-`vendite.offerte_commerciali_eccezioni_componenti` modella il **prezzo negoziabile per
-singolo componente** di un articolo composito CASO A nell'ambito di un'eccezione offerta
-commerciale. È il **mirror strutturale di `contratti_righe_componenti`** per il dominio
-offerte, con le differenze intenzionali elencate di seguito.
+È la gemella dei componenti del contratto: stessa struttura, così il passaggio a contratto li copia senza conversioni.
 
 ---
 
-### Differenze rispetto a `contratti_righe_componenti`
+### Quali righe hanno componenti
 
-| Aspetto | `contratti_righe_componenti` | `offerte_commerciali_eccezioni_componenti` |
-|---|---|---|
-| FK padre | `riga_contratto_id → contratti_righe(id)` | `eccezione_offerta_id → offerte_commerciali_eccezioni(id)` |
-| Colonne `attivo`, `ordine`, `meta` | Presenti, `NOT NULL` | Presenti, `NOT NULL` (`ordine` lo e' dal 2026-10-05: il push lo copia in una colonna `NOT NULL`) |
-| Tipi numerici | `numeric` senza scala | `numeric` senza scala dal 2026-10-05 (prima `(18,6)` e `(18,8)`): come tutte le tabelle di componenti |
-| `user_update` | nullable | `NOT NULL` — differenza **voluta**: e' la regola delle colonne di audit, il push non la copia |
-| `stato_approvazione_prezzo` | Popolato in fase di negoziazione contratto | **Trasportato 1:1 dal push** offerta→contratto (NULL ammesso) |
-| `pratica_approvazione_prezzo_id` | Collegato al workflow L3 contratto | **Trasportato 1:1 dal push** (NULL ammesso) |
-| Guard pending | `trgfn_righe_guard_pending('riga_contratto_id', 'COMPONENTE')` | `trgfn_righe_guard_pending('eccezione_offerta_id', 'COMPONENTE')` |
+Solo quelle che portano un prezzo proprio, `OVERRIDE` e `AGGIUNTA`, su un kit con una quantità. Un'`ADESIONE` prende prezzo e componenti dal listino, e un'`ESCLUSIONE`
+non vende niente: un componente sotto di loro è rifiutato (`E_DOC_COMPONENTE_RIGA_SENZA_PREZZO`).
 
-La simmetria strutturale garantisce che `fn_push_offerta_a_contratto` (rev3) copi i
-componenti con una singola INSERT senza conversioni di colonne.
+Ci sono **tutti** i componenti della distinta in vigore, anche quelli che la fattura non mostrerà: come la fattura li mostra è una regola di presentazione, non
+un filtro.
 
 ---
 
-### Colonne chiave
+### Una copia della distinta, non un rimando
 
-| Colonna | Ruolo |
-|---|---|
-| `eccezione_offerta_id` | FK alla eccezione padre (`offerte_commerciali_eccezioni.id`) con ON DELETE CASCADE |
-| `articolo_componente_id` | FK alla riga BoM (`articoli_componenti.id`) — chiave override in `fn_offerta_eccezione_componenti_init` |
-| `componente_id` | FK all'articolo componente (`articoli.id`) — denormalizzato |
-| `coeff_qta_snapshot` | Snapshot `articoli_componenti.coeff_qta` al momento della creazione |
-| `quantita` | Calcolata dal trigger `_m50_calcola_quantita` come `coeff_qta_snapshot × quantita_padre` |
-| `uom_operativa_id` | UoM **del componente** (non del kit), `NOT NULL` dal 2026-10-02 (`20261002-66`): la valorizza la funzione `_init` dalla UoM dell'articolo componente. Un kit può essere fatto di unità diverse (pezzi, metri, ore); il ripiego sulla UoM del padre è ritirato |
-| `prezzo_unitario` | Prezzo del componente (suggerito dal resolver, modificabile L1/L2) |
-| `origine_prezzo` | Una delle origini dell'elenco unico `vendite.fn_origine_prezzo_ammessa` (quelle del resolver, più `MANUALE` e `COMPONENTI`) |
-| `prezzo_resolver_context` | JSONB con emittente, BA, data, utility_id, istanza_utility_id |
-| `stato_approvazione_prezzo` | NULL ammesso; se presente, trasportato 1:1 al push → contratto |
+Ogni componente cita la voce della distinta da cui viene e ne copia il coefficiente: se la distinta cambia, l'offerta tiene la sua. Nella stessa riga una voce
+compare una volta sola.
+
+La quantità è quella della riga per il coefficiente, la scrive il database, e segue la riga quando cambia. L'unità di misura è quella **del componente**, non del
+kit: un kit può essere fatto di pezzi, metri e ore.
 
 ---
 
-### Trigger registrati
+### Il prezzo del kit è la somma dei suoi componenti
 
-| Trigger | Timing | Fase | Funzione |
-|---|---|---|---|
-| `_a05_doc_bozza_ins_upd_dlt` (dal 2026-10-05) | BEFORE INS/UPD/DLT | `_a05_` | `vendite.trgfn_doc_righe_lock_fuori_bozza('OFFERTA', 'eccezione_offerta_id', 'BOZZA', 'RIGA')` |
-| `_a10_ammessi_iu` | BEFORE INS, UPD OF `eccezione_offerta_id` | `_a10_` | `vendite.trgfn_componenti_guard_riga_con_prezzo` |
-| `_a10_guard_bom_coerenza_ins_upd` | BEFORE INS/UPD | `_a10_` | `script.trgfn_componenti_guard_coerenza_bom` |
-| `_a10_guard_obbl_ud` | BEFORE UPD/DLT | `_a10_` | `script.trgfn_componenti_guard_obbligatorio` |
-| `_a10_pending_upd` | BEFORE UPD | `_a10_` | `script.trgfn_righe_guard_pending('eccezione_offerta_id', 'COMPONENTE')` |
-| `_a10_prezzo_obbligatorio_ins_upd` | BEFORE INS/UPD | `_a10_` | `script.trgfn_componenti_check_prezzo_obbligatorio` |
-| `_m50_calcola_quantita_ins_upd` | BEFORE INS/UPD | `_m50_` | `script.trgfn_componenti_calcola_quantita` |
-| `_audit_data_user_ins_upd` | BEFORE INS/UPD | — | `script.trgfn_audit_data_user_generic` |
-| `_gen_tx_id_ins_upd` | BEFORE INS/UPD | — | `dbops.trgfn_tx_id_managed` |
-| `_a10_articoli_require_attivo_ins_upd` | AFTER INS/UPD | `_a10_` | `dbops.trgfn_child_requires_active_parent` |
-| `_a10_iva_require_attivo_ins_upd` | AFTER INS/UPD | `_a10_` | `dbops.trgfn_child_requires_active_parent` |
-| `_z90_ricalcola_padre_ins_upd_dlt` | AFTER INS/UPD/DLT | `_z90_` | `script.trgfn_componenti_ricalcola_padre` |
+Il prezzo della riga si ricalcola a ogni modifica come somma dei componenti accesi, ciascuno per il suo coefficiente. Nessuno lo scrive.
 
-Sulla eccezione padre `offerte_commerciali_eccezioni` è registrato anche
-`_z90_propaga_qta_componenti_upd` (AFTER UPDATE OF quantita) via
-`script.trgfn_componenti_propaga_qta`.
+* Un componente **obbligatorio** non si spegne e non ha prezzo zero.
+* Uno **opzionale** si può spegnere, ed è una scelta dell'offerta; può anche stare a zero, e nasce così quando il listino non ha un suo prezzo.
+* Ogni prezzo porta la sua provenienza: a mano, o dal listino con versione e riga.
+
+⚠️ Chi passa i prezzi alla funzione che scrive i componenti li nomina per **articolo componente** (`componente_id`), non per voce della distinta
+(`articolo_componente_id`).
 
 ---
 
-### Note operative
+### L'approvazione del prezzo viaggia col componente
 
-- **Solo in bozza** (dal 2026-10-05): un componente si aggiunge, modifica e toglie solo con l'offerta in BOZZA (`E_RIGA_DOC_NON_BOZZA`, la regola delle righe a livello RIGA). Parla prima dei guard del componente: spegnere un obbligatorio su un'offerta emessa risponde «l'offerta non è più in bozza», non «è obbligatorio». Brief: `brief-db-righe-esclusione-solo-non-si-vende` §8.2 B3.
-- **La revisione li copia** (dal 2026-10-05): `fn_crea_revisione_offerta` porta nella revisione tutti i componenti delle righe copiate, anche gli opzionali spenti (§8.2 B1 dello stesso brief). Prima la revisione nasceva senza.
-- **FK ON DELETE CASCADE**: l'eliminazione di una `offerte_commerciali_eccezioni` elimina automaticamente tutti i suoi componenti.
-- **UNIQUE (eccezione_offerta_id, articolo_componente_id)**: un componente BoM al massimo una volta per eccezione padre.
-- **Tutti i componenti attivi e validi della distinta**: dal modello unificato (rev 2026-05-27) `fn_offerta_eccezione_componenti_init` non filtra più la BoM sul vecchio flag `esposto_in_fattura`, e inserisce un componente per ogni voce attiva alla data. L'esposizione in fattura (`catalogo.articoli_componenti.esposizione_in_fattura`, dal 2026-10-01 a tre modi `NASCOSTO` | `DESCRITTIVO` | `VALORIZZATO`) è una regola di presentazione della fattura, non un filtro su queste righe.
-- **`stato_approvazione_prezzo` NULL di default**: il workflow L3 sulle offerte non è attivo; il campo è presente per trasporto 1:1 al momento del push offerta→contratto, preservando eventuali approvazioni pre-negoziazione.
-- **Copia 1:1 al push**: `fn_push_offerta_a_contratto` (rev3) copia tutti i componenti in `contratti_righe_componenti` con `stato_approvazione_prezzo` e `pratica_approvazione_prezzo_id` intatti. Il contratto DRAFT acquisisce i componenti già valutati.
+Un prezzo fuori soglia porta il suo stato (in attesa, approvato, rifiutato) e la pratica. Mentre è in attesa il componente è fermo, e un prezzo in attesa o
+rifiutato su un componente acceso ferma l'emissione e l'accettazione dell'offerta.
+
+Stato e pratica passano uguali al contratto: ciò che è stato approvato in offerta non si riapprova. Nella revisione passano uguali, tranne che per un componente
+**spento** in attesa, che arriva senza marca: la pratica è della revisione vecchia, e sulla nuova non avrebbe mai un esito.
+
+---
+
+### Si scrive solo in bozza
+
+Fuori bozza un componente non si aggiunge, non si modifica e non si toglie (`E_RIGA_DOC_NON_BOZZA`). ⭐ Questo controllo parla prima degli altri: a chi spegne un
+obbligatorio su un'offerta emessa si risponde che l'offerta non è più in bozza, non che il componente è obbligatorio.
+
+Cancellando la riga se ne vanno anche i suoi componenti.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+* **L'ordine non rispetta le scelte sugli opzionali.** Nell'ordine generato dall'offerta un componente spento torna acceso e uno a prezzo zero si riprezza dal
+  listino: il kit può costare più di quanto il cliente ha accettato (OC-2). Nel contratto invece passano com'erano.
+* **Riaccendere un componente copiato senza marca non richiede una nuova approvazione**: per i componenti il giro di approvazione non c'è ancora.
+
+---
+
+### Test
+
+* `db/pgtap/vendite/offerte_commerciali/test_offerte_eccezioni_componenti.sql` — la tabella, i componenti e il passaggio a contratto.
+* `db/pgtap/vendite/test-righe-gemelle-secondo-giro-v1.sql` — la struttura uguale a quella del contratto, e la copia nella revisione.
+* `db/pgtap/vendite/test-righe-e-componenti-debiti-residui-v1.sql` — il componente spento in attesa.
+* `db/pgtap/vendite/test-componenti-prezzo-in-attesa-e-obbligatorio-v1.sql` — prezzo obbligatorio e prezzo in attesa.
+* `db/pgtap/rls/test-rls-offerte-satelliti.sql` — il perimetro.
+
+---
+
+### Note di migrazione
+
+* 2026-05-27 — entrano tutti i componenti della distinta; prima solo quelli esposti in fattura.
+* 2026-10-02 — l'unità di misura è sempre quella del componente, e non ripiega più su quella del kit.
+* 2026-10-05 — la tabella si allinea a quella del contratto colonna per colonna, si scrive solo in bozza, e la revisione copia i componenti
+  (brief-db-righe-esclusione-solo-non-si-vende).
+
+---
+
+{% include-markdown "signature-core.md" %}

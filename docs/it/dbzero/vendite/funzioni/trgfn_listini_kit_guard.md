@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/vendite/manual/trgfn_listini_kit_guard.md" %}
 # ⚙️ Funzione `trgfn_listini_kit_guard`
 
 ```sql

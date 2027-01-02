@@ -1,64 +1,93 @@
 ## 📘 Documentazione Concettuale – Vista `vendite.vw_preventivi_righe_smistabili_commessa`
 
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-[vw_preventivi_righe_smistabili_ordine](vw_preventivi_righe_smistabili_ordine.md) (gemella, ramo merce)
-> [vendite.fn_preventivo_ha_residuo_commessa](/dbzero/vendite/funzioni/fn_preventivo_ha_residuo_commessa)
-> [vendite.fn_list_preventivi_da_pushare](/dbzero/vendite/funzioni/fn_list_preventivi_da_pushare)
+> Approfondimento tabelle:
+>
+> * [vendite.preventivi_righe](/dbzero/vendite/tabelle/preventivi_righe) — le righe
+> * [config.nature_vendita](/dbzero/config/tabelle/nature_vendita) — merce o servizio
+>
+> Approfondimento viste:
+>
+> * [vendite.vw_preventivi_righe_smistabili_ordine](/dbzero/vendite/views/vw_preventivi_righe_smistabili_ordine) — la gemella della merce
+>
+> Approfondimento funzioni:
+>
+> * [vendite.fn_list_preventivi_da_pushare](/dbzero/vendite/funzioni/fn_list_preventivi_da_pushare) — l'elenco dell'invio in commessa
+> * [vendite.fn_preventivo_ha_residuo_commessa](/dbzero/vendite/funzioni/fn_preventivo_ha_residuo_commessa) — se resta qualcosa da inviare
+> * [script.fn_get_stato_push_segment](/dbzero/script/funzioni/fn_get_stato_push_segment) — se una riga è già in commessa
+> * [script.fn_segment_key](/dbzero/script/funzioni/fn_segment_key) — la chiave con cui la si cerca
+>
+> Guide:
+>
+> * [Gestione preventivi](/guide/gestione-preventivi) — lo smistamento
 
 ---
+
 ### 🎯 Scopo Principale
-Vista **predicato unico** del ramo commessa: le righe preventivo **eleggibili**
-al push verso `commesse_attivita` (servizi una tantum). Capability
-(`fn_preventivo_ha_residuo_commessa`), list-fn (`fn_list_preventivi_da_pushare`)
-e Pannello Smistamento leggono da qui la stessa verita' — nessuna
-ricostruzione ad hoc del filtro (brief-db-smistamento-preventivi.md, A.1).
+
+Elenca le righe di preventivo che si possono ancora mandare in commessa: i servizi una tantum non ancora inviati.
 
 ---
 
-### Predicato di riga
+### ⭐ La regola sta qui, e solo qui
 
-Una riga e' eleggibile se:
-
-* `attivo IS TRUE`, `quantita > 0`, `prezzo_unitario >= 0`;
-* natura di riga NULL (pregresso pre-trigger, trattata COMMESSA) **oppure**
-  `nature_vendita.destinazione_tipo = 'COMMESSA'`;
-* non gia' **mandata** in commessa: `script.fn_get_stato_push_segment('PREV:<uid>:R:<riga_id>')
-  = 'LIBERA'` — il classificatore unico del «gia' inviato» (componenti `#CMP:` e
-  rettifiche `#RET:` compresi; una riga `ANNULLATA` non occupa) — idempotenza di
-  riga. ⭐ rev 2026-10-12 (`20261012-09`, brief-db-annullo-a-valle-riapre-a-monte
-  D-5): prima era un `NOT EXISTS` proprio, «qualsiasi `stato_emissione`»; annullata
-  la commessa, la riga non tornava mai smistabile.
-
-Le condizioni di **testata** (billing account, utility, stato ACCETTATO,
-competenza) restano fuori dalla vista: le applica chi la consuma, come per la
-gemella del ramo ordine.
-
-> ⚙️ **Simmetria con il ramo ordine (fix gate EVASO, 2026-06-28).** La condizione
-> di esclusione ancora il "residuo" all'**instradamento** (esistenza dell'attivita),
-> esattamente come la gemella ordine lo ancora all'**allocazione**
-> (`ordini_righe.preventivo_riga_id`). Prima ancorava alla **fatturazione**
-> (`stato_emissione = 'EMESSA'`): il preventivo non raggiungeva mai `EVASO` al push,
-> perche' il push crea le attivita in `NON_EMESSA`. `EVASO` = "tutte le righe
-> instradate alla destinazione documentale", **non** "tutto fatturato".
-> Brief: `brief-db-gate-evaso-ramo-commessa-asimmetria.md`.
+L'elenco dell'invio e la domanda «resta qualcosa da inviare?» leggono questa vista, e dalla seconda dipendono il pulsante e lo stato del
+preventivo. Nessuno ricostruisce il filtro per conto suo.
 
 ---
 
-### Note operative
+### Quando una riga c'è
 
-* `security_invoker = on` (policy RLS).
-* La merce (`destinazione_tipo = 'ORDINE'`) e' esclusa: il suo predicato e'
-  `vw_preventivi_righe_smistabili_ordine`.
-* **Attivita `ANNULLATA`**: una riga la cui unica attivita e' annullata risulta
-  comunque **instradata** (esclusa) → non blocca `EVASO` e **non e' ri-pushabile**
-  (`fn_upsert_commessa_attivita` vieta l'update se lo stato esistente
-  `<> NON_EMESSA`). Decisione di dominio: una riga annullata a valle non riapre il
-  preventivo. Coerente col ramo ordine ed evita preventivi permanentemente bloccati.
-* **Match `segment_key`**: l'esclusione confronta il `segment_key` su **tutte** le
-  commesse (non per singola commessa); l'idempotenza dell'upsert e' invece su
-  `(commessa_id, segment_key)`. Rilevante solo se la stessa riga-preventivo dovesse
-  instradarsi verso commesse diverse (oggi non accade).
-* Test: `test-fn-preventivo-ha-residuo-commessa-v1.sql` (casi 8 `EMESSA`,
-  10 `NON_EMESSA`, 11 componente BoM `#CMP`, 12 `ANNULLATA`) e
-  `test-fn-list-preventivi-da-pushare-righe-ids-v1.sql`.
+* è attiva, con quantità maggiore di zero e prezzo non negativo;
+* è un servizio: la sua natura ha per destinazione la commessa. Una riga **senza natura**, di prima che la natura esistesse, si tratta come
+  un servizio;
+* non è già in commessa.
+
+Le condizioni sul documento (che sia accettato, il mese di competenza) non stanno qui: le mette chi legge.
+
+---
+
+### «Già in commessa» lo dice il classificatore comune
+
+Una riga è già inviata quando in commessa c'è una riga viva con la sua chiave, compresi i componenti di un kit e le rettifiche. Conta
+l'**invio**, non la fatturazione: `EVASO` vuol dire «tutto smistato», non «tutto fatturato». Se contasse la fatturazione, il preventivo non
+diventerebbe mai evaso all'invio, perché le righe di commessa nascono non emesse.
+
+⭐ **Una riga di commessa annullata non occupa.** Annullata la commessa, la riga del preventivo torna da mandare e ricompare qui.
+
+---
+
+### La merce non c'è
+
+Va in un ordine, e ha la sua vista gemella. La vista applica il perimetro di chi la interroga.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+* **Un servizio con quantità negativa, o con prezzo negativo, non va da nessuna parte.** Non è da mandare e non è nemmeno residuo: il
+  preventivo diventa evaso senza che quella riga arrivi in commessa, e nessuno lo dice (PR-2). Il pannello dello smistamento invece continua
+  a mostrarla come residua (PR-7).
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-fn-preventivo-ha-residuo-commessa-v1.sql` — righe emesse, non emesse, a componenti e annullate.
+* `db/pgtap/vendite/test-fn-list-preventivi-da-pushare-righe-ids-v1.sql` — l'invio di alcune righe.
+* `db/pgtap/vendite/test-annullo-commessa-v1.sql` — la riga che torna da mandare.
+
+---
+
+### Note di migrazione
+
+* 2026-06-28 — il residuo si misura sull'invio; prima sulla fatturazione, e il preventivo restava accettato.
+* 2026-10-12 — «già in commessa» viene dal classificatore comune; prima una riga annullata occupava per sempre
+  (brief-db-annullo-a-valle-riapre-a-monte).
+
+---
+
+{% include-markdown "signature-core.md" %}

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `vendite.trgfn_ddt_guard_vettore_attivo`
 
-> **Ultimo aggiornamento**: 27 novembre 2026
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
 > 👀 **Vedi anche**
 >
@@ -35,8 +35,11 @@ dell'automazione dello spegnimento: il suo require rigiudicherebbe il vettore a 
 lascerebbe mai spegnere un vettore che ha portato una bolla. Questo guard tiene la sola metà che serve.
 
 Che il valore sia davvero un vettore lo dice la chiave esterna, a fine istruzione: un ruolo che non è un vettore
-il guard lo lascia passare, e lo rifiuta il vincolo. Dopo l'emissione il vettore non si cambia, e parla prima il
-lucchetto della testata.
+il guard lo lascia passare, e lo rifiuta il vincolo.
+
+Il vettore si può cambiare anche dopo l'emissione, finché la bolla è emessa, spedita o consegnata: chi porta la merce a volte
+si sa tardi. Anche allora il vettore nuovo dev'essere acceso. Su una bolla resa o annullata non si cambia più
+(`E_DOC_CHIUSO`), e lì parla prima il lucchetto della testata.
 
 La bolla di riconsegna eredita il vettore della bolla d'origine solo se è acceso
 (`vendite.fn_genera_ddt_riconsegna`): spento, nasce col vettore vuoto, e questo guard non ha niente da rifiutare.

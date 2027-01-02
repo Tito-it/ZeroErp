@@ -1,88 +1,95 @@
 ## 📘 Documentazione Concettuale – Vista `vendite.vw_dash_fatturazione_commesse`
 
-> **Ultimo aggiornamento**: 26 dicembre 2026
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
 > 👀 **Vedi anche**
 >
-Approfondimento tabelle e funzioni:
+> Approfondimento tabelle:
 >
-[vendite.commesse](/dbzero/vendite/tabelle/commesse)
-> [vendite.commesse_attivita](/dbzero/vendite/tabelle/commesse_attivita)
-> [vendite.stati_commessa](/dbzero/vendite/tabelle/stati_commessa)
-> [vendite.fn_emit_attivita_fatturabili_da_commessa](/dbzero/vendite/funzioni/fn_emit_attivita_fatturabili_da_commessa)
+> * [vendite.commesse](/dbzero/vendite/tabelle/commesse) · [vendite.commesse_attivita](/dbzero/vendite/tabelle/commesse_attivita) — la commessa e le sue attività
+> * [vendite.stati_commessa](/dbzero/vendite/tabelle/stati_commessa) — lo stato della commessa
 >
-Union e aggregata:
+> Approfondimento viste:
 >
-[vw_dash_fatturazione_documenti](vw_dash_fatturazione_documenti.md)
-> [vw_dash_aperto_documenti](vw_dash_aperto_documenti.md)
+> * [vendite.vw_dash_fatturazione_documenti](/dbzero/vendite/views/vw_dash_fatturazione_documenti) — l'unione delle aree, da cui si legge
+> * [vendite.vw_dash_backlog_documenti](/dbzero/vendite/views/vw_dash_backlog_documenti) — dove una commessa ferma compare
+>
+> Approfondimento funzioni:
+>
+> * [vendite.fn_emit_attivita_fatturabili_da_commessa](/dbzero/vendite/funzioni/fn_emit_attivita_fatturabili_da_commessa) — l'emissione, cioè il passo avanti
+> * [script.fn_get_emittenti_scope_sr_ids](/dbzero/script/funzioni/fn_get_emittenti_scope_sr_ids) — le aziende di chi legge
+>
+> Guide:
+>
+> * [Cruscotti fatturazione](/guide/cruscotti-fatturazione) — le lenti viste dall'operatore
+> * [Gestione commesse](/guide/gestione-commesse) — approvazione ed emissione
 
 ---
+
 ### 🎯 Scopo Principale
-(latest review 10-12-2026)
-Resolver dell'area **`COMMESSA`** per la Dashboard Fatturazione
-(brief-design-dashboard-fatturazione §5, Fase 1): una riga per **commessa ×
-`competenza_mese`** delle attività (la competenza "vera" del funnel, la stessa che
-perimetra i lotti): valore **imponibile** totale vs **transitato** (attività emesse
-in `attivita_fatturabili`). È il tratto finale pre-fattura.
+
+Le commesse nei cruscotti della fatturazione: una riga per commessa e per mese di competenza, con quanto vale, quanto è già stato emesso e che cosa
+ferma il resto.
+
+È l'ultimo tratto prima della fattura. Il mese è quello delle attività, lo stesso con cui lavorano i lotti.
 
 ---
 
-### Semantica
+### Passata avanti vuol dire emessa
 
-| Aspetto | Regola |
-|---------|--------|
-| Valore | `Σ prezzo_snapshot × quantita` per `competenza_mese`; transitato = filtro `stato_emissione = 'EMESSA'`. `'EMESSA'`/`'NON_EMESSA'` sono enum CHECK di colonna (literale ammesso §6d, stessi literali delle fn di dominio) |
-| **Denominatore (computabile)** | Il totale/unità e quindi `is_transitato`/valore-fermo contano solo le attività **non void**, `WHERE stato_emissione <> 'ANNULLATA' AND (stato_approvazione <> 'RIFIUTATA' OR stato_emissione = 'EMESSA')`. Simmetrico a `orr.attivo` degli ordini. `ANNULLATA` = void emissione; `RIFIUTATA` = void terminale (decisione 2026-07-04) salvo se già `EMESSA` (transitata, non va persa). Un mese di sole void sparisce (nulla da fatturare) e non finisce nel drill-down |
-| **Scope emittente** | Applicato **nel resolver** (commesse fuori RLS): `co.emittente_soggetto_ruolo_id` filtrato da `script.fn_get_emittenti_scope_sr_ids(app.current_user_id)` letto da GUC. Semantica: `NULL`=tutto (super-admin) · `'{}'`=niente · array=whitelist. Commessa con emittente NULL: esclusa per l'operatore scoped (fail-safe), visibile al super-admin |
-| `is_abortito` | Commessa `ANNULLATA` (`stati_commessa.codice_interno`) — le commesse non hanno la proiezione fase/esito D1 → `fase` NULL |
-| `motivo_fermo` | `ATTIVITA_NON_APPROVATA` (esistono ferme non ancora `APPROVATA`: collo di bottiglia = approvazione) · `ATTIVITA_NON_EMESSA` (tutte approvate, manca l'emissione) |
-| `cliente_display` | Ragione sociale intestatario BA (`billing_account → soggetto_ruolo → soggetti`, path `vw_contratti_lista`) |
-| Commesse senza attività | Non compaiono (nessun valore, nessun mese) |
+Il passo avanti di una commessa è l'**emissione** delle sue attività verso la fatturazione. Se poi l'attività è già su una fattura è un'informazione in
+più, e qui non si guarda.
+
+Il valore è prezzo per quantità delle attività, a imponibile.
 
 ---
 
-### Esempio d'uso
+### Che cosa conta nel totale
 
-```sql
--- Colli di bottiglia del mese: dove il valore e' fermo e perche'.
-SELECT codice, valore_totale - valore_transitato AS valore_fermo, motivo_fermo
-FROM vendite.vw_dash_fatturazione_commesse
-WHERE competenza_mese = DATE '2026-05-01'
-  AND NOT is_abortito AND NOT is_transitato
-ORDER BY valore_fermo DESC;
-```
+Contano solo le attività vive:
+
+* un'attività **annullata** non conta;
+* una **rifiutata** in approvazione non conta, a meno che sia già stata emessa: allora è passata avanti, e non va persa.
+
+Un mese con sole attività escluse sparisce: non c'è niente da fatturare. Una commessa senza attività non compare.
 
 ---
 
-### Note operative
+### Perché è ferma
 
-* **Non interrogarla dal BE**: il backend passa da
-  `vw_dash_fatturazione_documenti` / `vw_dash_aperto_*` (layering).
-* Il drill-down mostra il secondo livello (fatturata =
-  `attivita_fatturabili.fattura_riga_id IS NOT NULL`) solo come informazione: il
-  transito dell'area è l'**emissione** in `attivita_fatturabili`.
-* Il perimetro passa due volte: la RLS delle commesse e il filtro della vista, che
-  vale anche per chi salta la RLS. La vista espone `emittente_soggetto_ruolo_id`
-  (`emittente_fiscale_id` è NULL).
-* Una riga sorgente parcheggiata in commessa `NON_EMESSA` risulta ferma **anche**
-  nell'area sorgente (predicato canonico EMESSA): coerente, il valore non è avanzato.
-* ⚠️ **Fail-closed dello scope**: a differenza dell'RLS, il filtro-in-vista **non
-  è aggirato da `BYPASSRLS`**. Senza GUC operatore (`app.current_user_id`) il
-  resolver commesse restituisce **0 righe** — vale per superuser/psql/batch
-  ad-hoc. Accettabile perché la dashboard è solo-web (GUC sempre valorizzata da
-  `JwtAuditAuthentication`) e coerente con la postura "connessione senza GUC vede
-  0 righe". Per interrogare a mano: impostare `app.current_user_id` (operatore o
-  super-admin) o leggere le tabelle base. Il pgTAP imposta la GUC esplicitamente.
-* Test: `db/pgtap/vendite/test-vw-dash-fatturazione-v1.sql`.
+* `ATTIVITA_NON_APPROVATA` — almeno un'attività ferma aspetta ancora l'approvazione: è quello il collo di bottiglia;
+* `ATTIVITA_NON_EMESSA` — sono tutte approvate, manca l'emissione.
+
+Una commessa annullata non ha un motivo, ed esce dai confronti. Una riga che un documento ha mandato in commessa, e che non è ancora emessa, risulta ferma
+**anche** nell'area di quel documento: il valore non è avanzato.
+
+⚠️ La colonna della fase qui è sempre vuota, anche se il vocabolario degli stati della commessa ne ha una.
+
+---
+
+### ⚠️ Il perimetro passa due volte
+
+Le commesse sono divise per azienda, come gli altri documenti. In più la vista filtra da sé sulle aziende dell'utente in sessione, e quel filtro vale
+**anche** per chi scavalca le regole di visibilità:
+
+* un amministratore generale vede tutto;
+* un operatore vede le sue aziende;
+* **senza un utente nella sessione non si vede niente**. Chi interroga a mano, o scrive un test, imposta prima l'utente.
+
+L'azienda sta in `emittente_soggetto_ruolo_id`; `emittente_fiscale_id` è vuoto. Nelle altre aree è il contrario.
 
 ---
 
 ### Per ordinare per numero
 
-`anno` e `progressivo` sono quelli della commessa; `serie` è sempre vuota, perché la commessa non ne ha
-una. È il numero nudo consegnato dal contatore del registro: con anno e serie dà l'ordine, che la stringa di
-`codice` non dà quando le cifre del registro aumentano. Vuoto senza numero, o se il numero non viene dal
-registro.
+Anno e progressivo sono quelli della commessa; la serie è sempre vuota, perché la commessa non ne ha una. Il progressivo è il numero nudo del registro: il
+codice come testo non dà l'ordine quando le cifre aumentano.
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-vw-dash-fatturazione-v1.sql` — valore, attività escluse, motivi e perimetro.
 
 ---
 

@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/vendite/manual/fn_fattura_incoerenze.md" %}
 # ⚙️ Funzione `fn_fattura_incoerenze`
 
 ```sql

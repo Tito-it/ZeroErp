@@ -1,6 +1,6 @@
 # Guida — Cruscotti fatturazione (le tre lenti)
 
-> **Ultimo aggiornamento**: 26 dicembre 2026
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
 > **Destinatari**: analisti funzionali, operatori vendite/amministrazione,
 > sviluppatori backend/frontend.
@@ -140,7 +140,7 @@ alimentano: sembrano un percorso a quattro tappe, ma il percorso vero ne usa
 | ------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
 | **Da approvare**         | lavoro registrato, non ancora dichiarato buono per la fattura                                                             |
 | **Da emettere**          | lavoro buono, non ancora in fattura — **è da qui che parte il lotto**                                                     |
-| **Emesse non fatturate** | lavoro **in transito o rimasto a metà**: non è un passaggio. Ci convivono quattro situazioni, e solo una chiede un'azione |
+| **Emesse non fatturate** | lavoro **in transito o rimasto a metà**: non è un passaggio. Ci convivono tre situazioni, con rimedi diversi                  |
 | **Fatturate**            | lavoro finito dentro una fattura, numerata o no                                                                           |
 
 Il verbo **Fattura adesso** prende il lavoro e ne fa le righe di fattura **in un
@@ -148,16 +148,15 @@ solo passo**: un'attività salta da `Da emettere` dritta a `Fatturate`. Nessuno
 transita da `Emesse non fatturate`.
 
 ⚠️ **Quella casella non conta una cosa sola, e conviene saperlo prima di
-guardarla.** Ci convivono **quattro** situazioni che chiedono rimedi **opposti**:
+guardarla.** Ci convivono **tre** situazioni che chiedono rimedi **opposti**:
 
 | Cosa ci trovi                                              | Che cos'è                                                                                                                                            | Cosa devi fare                                                                 |
 | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| lavoro **che aspetta il suo lotto**                        | **transito normale**: succede quando l'emissione e la fatturazione sono due gesti separati, ed è il caso di chi emette in modo mirato e fattura dopo | ⏳ niente: il prossimo giro lo prende da sé                                     |
 | lavoro **dentro un giro ancora in corso**                  | il lotto lo sta lavorando **adesso**                                                                                                                 | ⏳ niente: si aspetta che il lotto finisca                                      |
-| ⭐ lavoro **rimasto senza la sua fattura**                  | **il residuo**: la fattura c'era ed è stata eliminata                                                                                                | ✅ **«Riporta da emettere»**                                                    |
+| ⭐ lavoro **rimasto senza la sua fattura**                  | **il residuo**: risulta già emesso, ma una fattura non c'è, e nessun lotto lo sta lavorando                                                                                                | ✅ **«Riporta da emettere»**                                                    |
 | 🟠 riga di commessa **senza nessuna attività da fatturare** | **anomalia**: la riga risulta emessa ma non esiste niente da mettere in fattura                                                                      | ⛔ il verbo **non si può proporre** (non c'è niente su cui agire): va segnalata |
 
-**È il terzo caso la spia**, e per un motivo preciso: quel lavoro risulta già
+**È il secondo caso la spia**, e per un motivo preciso: quel lavoro risulta già
 emesso, quindi **nessun giro futuro lo riprenderà**. Resterebbe invisibile per
 sempre, se non ci fosse quel contatore.
 
@@ -181,14 +180,14 @@ sempre, se non ci fosse quel contatore.
 > porta ad aprire quella fattura.
 
 > ⚠️ **Un numero in quella casella non è di per sé un allarme.** *Fattura adesso*
-> fa emissione e fatturazione in un passo unico, quindi da lì non ci passa mai
-> nulla — ma quella è una proprietà del verbo, non della casella: chi emette in
-> modo mirato ci vede passare lavoro perfettamente sano. Quello che è un allarme
-> è **il numero dei residui**.
+> fa emissione e fatturazione in un passo unico, quindi a giro finito lì non
+> resta nulla; mentre un lotto è ancora in corso, invece, ci si vede il lavoro che
+> sta prendendo, ed è perfettamente sano. Quello che è un allarme è **il numero
+> dei residui**.
 
 **Eliminare una fattura da un lotto rimette in coda il suo lavoro** (§7.6): da quella strada non si creano residui.
 
-⭐ **La casella si legge in chiaro.** Il database distingue le quattro situazioni
+⭐ **La casella si legge in chiaro.** Il database distingue le tre situazioni
 una per una, quindi la card **si spezza in due numeri** — quello che chiede
 un'azione e quello che chiede solo di aspettare — e l'elenco dei soli **residui**
 ha una lista sua, con il lotto da cui ciascuno proviene. Sulla card lo dice una

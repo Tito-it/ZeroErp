@@ -1,38 +1,44 @@
 ## 📘 Documentazione Concettuale – Vista `vendite.vw_dash_backlog_riepilogo`
 
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-[vw_dash_backlog_documenti](vw_dash_backlog_documenti.md)
-> [config.motivi_fermo](/dbzero/config/tabelle/motivi_fermo)
+> Approfondimento tabelle:
+>
+> * [config.motivi_fermo](/dbzero/config/tabelle/motivi_fermo) — la classe di ogni motivo
+>
+> Approfondimento viste:
+>
+> * [vendite.vw_dash_backlog_documenti](/dbzero/vendite/views/vw_dash_backlog_documenti) — i documenti che conta
+>
+> Guide:
+>
+> * [Cruscotti fatturazione](/guide/cruscotti-fatturazione) — la lente del backlog
 
 ---
+
 ### 🎯 Scopo Principale
-(latest review 06-07-2026)
-Contatori di testata della pagina **Backlog** (Lente 2): `🟠 n · 🔵 n · 🔴 n`
-per classe × area (il 🟢 FISIOLOGICO è già escluso a monte da
-`vw_dash_backlog_documenti`). Grana: una riga per `classe × area` con
-`n_documenti`, `valore_fermo_tot` (0 per le aree a conteggi),
-`unita_ferme_tot`, `anzianita_max_giorni`.
+
+I contatori in testa alla pagina del backlog: per ogni classe e per ogni area, quanti documenti sono fermi, quanto valgono, quante unità e da quanti
+giorni aspetta il più vecchio.
+
+Le classi sono tre: da recuperare, da sollecitare al cliente, anomalie. I fermi fisiologici sono già fuori dalla lista dei documenti.
 
 ---
 
-### Esempio d'uso
+### ⚠️ Qui il valore che manca è zero
 
-```sql
--- I contatori in cima alla pagina backlog.
-SELECT classe, sum(n_documenti) AS n
-FROM vendite.vw_dash_backlog_riepilogo
-GROUP BY classe;
-```
+Nell'elenco dei documenti un'area senza misura in euro ha il valore vuoto. Nei contatori la somma diventa **zero**: per offerte, contratti e resi
+vuol dire «non si misura», non «non vale niente».
+
+Regole di classe, perimetro e visibilità sono quelle dell'elenco.
 
 ---
 
-### Note operative
+### Test
 
-* Deriva interamente da `vw_dash_backlog_documenti`: stesse regole di
-  classificazione, scope e fail-visible.
-* Test: `db/pgtap/vendite/test-vw-dash-backlog-v1.sql` (coerenza
-  riepilogo/dettaglio).
+* `db/pgtap/vendite/test-vw-dash-backlog-v1.sql` — i contatori contro l'elenco.
 
 ---
 

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `vendite.attivita_fatturabili`
 
-> **Ultimo aggiornamento**: 30 dicembre 2026
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
 > 👀 **Vedi anche**
 >
@@ -13,106 +13,91 @@
 > * [anagrafiche.istanze_utilities](/dbzero/anagrafiche/tabelle/istanze_utilities) — il punto tecnico
 > * [vendite.fatture](/dbzero/vendite/tabelle/fatture) — il documento emesso
 > * [vendite.fatture_righe](/dbzero/vendite/tabelle/fatture_righe) — la riga di fattura che consuma l'attività
-> * [vendite.note](/dbzero/vendite/tabelle/note) — le note
+> * [vendite.note_attivita_fatturabili](/dbzero/vendite/tabelle/note_attivita_fatturabili) — le note di riga e di kit che porta in fattura
 >
 > Approfondimento funzioni:
 >
 > * [vendite.trgfn_attivita_fattore_alla_data](/dbzero/vendite/funzioni/trgfn_attivita_fattore_alla_data) — il fattore alla data dell'attività, quando la riga non lo porta
 > * [vendite.fn_emit_attivita_fatturabili_da_commessa](/dbzero/vendite/funzioni/fn_emit_attivita_fatturabili_da_commessa) — l'emissione dalle righe di commessa
+> * [vendite.fn_select_attivita_fatturabili](/dbzero/vendite/funzioni/fn_select_attivita_fatturabili) — che cosa un lotto può prendere
+> * [vendite.fn_libera_attivita_fatturabili](/dbzero/vendite/funzioni/fn_libera_attivita_fatturabili) — rimette in coda l'attività
 >
 > Guide:
 >
+> * [Fatturazione](/guide/fatturazione) — dal giro alla fattura
 > * [Sorgente polimorfa](/guide/sorgente-polimorfa) — il modello della provenienza, e perché l'attività fatturabile ne resta fuori
 
 ---
+
 ### 🎯 Scopo Principale
 
-`vendite.attivita_fatturabili` è il **registro centrale delle prestazioni/attività da fatturare** (time & material, canoni, una‑tantum, letture/consumi valorizzati, import batch, ecc.).
-Ogni riga rappresenta **una voce fatturabile** riferita a un *articolo/servizio*, a una *istanza tecnica/utility* e, opzionalmente, a un *billing account*.
-Queste righe sono **pre‑documentali**: quando il ciclo di fatturazione le preleva, diventano **righe di fattura** (`vendite.fatture_righe`).
-
-Obiettivi principali:
-
-* **Accentramento** della sorgente di verità per tutto ciò che va fatturato.
-* **Controllo del periodo di competenza** (mensile o a intervallo) per stabilire **quando** fatturare.
-* **Tracciabilità** dallo *stato bozza → approvato → fatturato* con blocchi anti‑doppia fatturazione.
-* **Provenienza** univoca: ogni attività nasce da **una** riga di commessa, e una riga di commessa genera al più un'attività.
+Il registro di ciò che va in fattura. Ogni riga è una voce fatturabile, nata da una riga di commessa: un articolo, una quantità, un prezzo,
+il cliente che paga e il mese in cui si può fatturare. Quando un lotto la preleva, diventa dettaglio di una riga di fattura.
 
 ---
 
-### Collocazione nel flusso di fatturazione
+### Dalla commessa alla fattura
 
-1. **Acquisizione**: le attività arrivano da input manuali, sistemi esterni, motori di calcolo o letture; vengono registrate qui con `data_attivita`, `quantita`, riferimenti a `articolo_id`, `istanza_utility_id`, `billing_account_id` (**obbligatorio**).
-2. **Normalizzazione/validazione** (trigger): allineamento della competenza mensile, coerenze su commessa, BA e istanza.
-3. **Approvazione**: il flag `approvato` abilita l’eleggibilità al prelievo.
-4. **Selezione per fatturazione**: il motore estrae le righe **non fatturate**, **non sospese**, **non posticipate** e **in competenza** (vedi paragrafo successivo).
-5. **Generazione documento**: le righe selezionate generano entries su `vendite.fatture_righe` e valorizzano `fattura_riga_id`; `fatturato = true`.
-6. **Chiusura batch**: `lock_in_fatturazione` e `lock_batch_id` garantiscono isolamento durante la corsa.
-
----
-
-### Periodo di competenza & regole di fatturabilità
-
-* `competenza_mese` → **competenza mensile** obbligatoria, al **1° giorno del mese**:
-  rappresenta l’**anno/mese di fatturazione**. Come `competenza_dal`, `competenza_al` e
-  `posticipa_al`, la copia dalla sua riga di commessa chi emette l’attività
-  ([vendite.fn_emit_attivita_fatturabili_da_commessa](/dbzero/vendite/funzioni/fn_emit_attivita_fatturabili_da_commessa)),
-  e la riga di commessa la porta già nella forma giusta (il suo `CHECK` sul primo del mese).
-  Se `posticipa_al` è valorizzata, sposta l’attività al **nuovo anno/mese** di fatturazione.
-
-  * **Regola**: non fatturare **prima** di quel mese.
-* `competenza_dal` / `competenza_al` → competenza **a intervallo** (es. periodo consumi).
-* `posticipa_al` → **rimanda** l’eleggibilità al prelievo a una data futura.
-* `sospesa = true` → riga **temporaneamente esclusa** dai prelievi, a prescindere dalla competenza.
-
-Tipico filtro di eleggibilità per il motore:
-
-* `approvato = true`
-* `fatturato = false`
-* `sospesa = false`
-* `posticipa_al IS NULL OR posticipa_al <= data_fatturazione`
-* rispetto della competenza (`competenza_mese` <= mese fatturazione **oppure** `competenza_al` <= data fatturazione).
+1. **Nasce dall'emissione.** `vendite.fn_emit_attivita_fatturabili_da_commessa` la crea da una riga di commessa, con competenza, quantità,
+   prezzo e note. Non c'è un'altra strada: la riga di commessa è obbligatoria.
+2. **Si seleziona per un lotto.** `vendite.fn_select_attivita_fatturabili` prende quelle eleggibili e mette il lucchetto.
+3. **Si aggancia alla fattura.** `fattura_riga_id` la lega alla riga di fattura, e da quel momento non si modifica e non si cancella.
+4. **Può tornare indietro.** Se la fattura si svuota, l'attività si libera e la sua riga di commessa torna da emettere.
 
 ---
 
-### Campi chiave (uso applicativo)
+### Quando si può fatturare
 
-* **Identificazione & riferimenti**:
-  `uid` (identificativo applicativo), `articolo_id` (servizio/voce), `istanza_utility_id` (punto tecnico), `billing_account_id` (**obbligatorio** — l'intestazione economica), `area_geografica_id` (opz. area di fatturazione).
-  `commessa_id` (testata della commessa) e `commessa_attivita_id` (riga di commessa), entrambe
-  obbligatorie: sono la provenienza dell'attività (vedi «La provenienza è la riga di commessa»).
-* **Dati attività**:
-  `data_attivita`, `quantita`, `kit_descrizione` (rev 2026-12-10: il nome del kit di cui l'attività è un pezzo, vuoto fuori dal kit; è il nome della testa del kit in fattura), `meta` (estensioni specifiche: matricole, rilevazioni, tariffa applicata, ecc.).
-* **Competenza & gating**:
-  `competenza_mese`, `competenza_dal`, `competenza_al`, `posticipa_al`, `sospesa`.
-* **Stato di processo**:
-  `approvato`, `fatturato`, `lock_in_fatturazione`, `lock_batch_id`, `fattura_riga_id` (consumo su documento).
-* **Batch alimentazione**:
-  `attivita_consumi_id` (testata consumi legacy), `emit_batch_id` (la corsa di emissione), `commessa_id`/`commessa_attivita_id` (il percorso standard).
-* **Identità**:
-  `uid` (identità applicativa), unica.
-* **Governance**:
-  `tx_id`, `user_*`, `data_*`.
-* **Storico**: nessuno. La tabella non è nel registro `config.storico_set_storicizza`.
-* **Economiche & tipo documento**:
-  `tipo_doc_fiscale_id`, `valuta_id`, `prezzo_unitario` (snapshot economico),
-  `prezzo_bloccato` (freeze prezzo da override/policy).
-  Se non è passato, il tipo documento si ricava dal tipo del documento d'origine della riga di commessa (`COMMESSA` quando la riga non ne dichiara uno).
-  `natura_doc_id` (fattura, nota di credito, nota di debito) viene dalla commessa;
-  `natura_dal_segno` (rev 2026-10-31) marca l'attività che è diventata `NOTA_CREDITO` perché il
-  suo documento somma negativo
-  ([vendite.fn_lotto_natura_dal_segno](/dbzero/vendite/manual/fn_lotto_natura_dal_segno)): quando
-  torna libera ([vendite.fn_libera_attivita_fatturabili](/dbzero/vendite/manual/fn_libera_attivita_fatturabili))
-  o viene riemessa dalla commessa riprende la natura `FATTURA` e la marca cade.
-* **Misure**:
-  `uom_id` (u.m. base), `qta_operativa` (quantita operativa), `uom_operativa_id` (u.m. operativa), `factor_to_base` (fattore conversione verso base).
+Un'attività è eleggibile quando sono vere tutte:
+
+* è approvata, non sospesa, non fatturata e senza lucchetto;
+* il suo mese di competenza non è dopo quello del lotto: un lotto lavora anche gli arretrati;
+* il posticipo, se c'è, è già scaduto alla data di fatturazione;
+* il tipo di documento fiscale è quello del lotto.
+
+In più un lotto prende solo ciò che il **suo** giro ha emesso.
+
+`competenza_mese` è il mese di fatturazione, scritto come primo giorno del mese. `competenza_dal` e `competenza_al` sono il periodo del
+lavoro, e non entrano nella scelta. Le tre date, e il posticipo, le copia l'emissione dalla riga di commessa.
+
+⚠️ `posticipa_al` rimanda il prelievo, ma **non sposta** il mese di competenza: sono due condizioni, e devono valere entrambe.
+`sospesa` esclude la riga finché resta accesa, qualunque sia la competenza; `exclude_reason` ne tiene il motivo.
+
+---
+
+### ⭐ Il lucchetto, il marchio e il timbro
+
+Tre segni che sembrano simili rispondono a tre domande diverse:
+
+| Segno | La domanda |
+| --- | --- |
+| `lock_in_fatturazione` e `lock_batch_id` | chi la sta lavorando adesso? Si azzera quando l'attività si libera |
+| `emit_batch_id` | quale giro l'ha consegnata? Sopravvive alla liberazione, e lo riscrive la prossima emissione |
+| `fattura_riga_id` e `fatturato` | in quale fattura è? `fatturato` si calcola da solo dal legame: i due non possono divergere |
+
+---
+
+### Le altre colonne da capire
+
+* `billing_account_id` — chi paga, **obbligatorio**. Deve stare sullo stesso punto di fornitura dell'attività.
+* `tipo_doc_fiscale_id` e `valuta_id` — arrivano dall'emissione; se mancano li completa il trigger di normalizzazione.
+* `natura_doc_id` — fattura, nota di credito o di debito: viene dalla commessa. `natura_dal_segno` marca l'attività diventata nota di
+  credito perché il suo documento somma negativo
+  ([vendite.fn_lotto_natura_dal_segno](/dbzero/vendite/funzioni/fn_lotto_natura_dal_segno)). Quando si libera riprende la natura
+  `FATTURA`, quando si riemette quella della commessa; in tutti e due i casi la marca cade.
+* `prezzo_bloccato` — il prezzo è fermo e non si riallinea.
+* `descrizione` e `kit_descrizione` — il testo della riga in fattura, e il nome del kit di cui l'attività è un pezzo, vuoto fuori dal kit.
+  Il secondo diventa il nome della testa del kit.
+* `attivita_consumi_id` — un legame diretto con un consumo, che l'emissione non scrive: la provenienza passa dalla riga di commessa.
+
+La tabella non ha uno storico.
 
 ---
 
 ### Il fattore verso la base
 
-`factor_to_base` dice quante unità base vale un'unità della riga. Non ha più un default: un
-«1 quando non so» faceva passare 3 cartoni come 3 pezzi.
+`factor_to_base` dice quante unità base vale un'unità della riga. Non ha un valore predefinito: un
+«1 quando non so» farebbe passare 3 cartoni come 3 pezzi.
 
 * **Il fattore scritto si rispetta**: è la fotografia che l'emissione copia dall'attività di
   commessa.
@@ -127,33 +112,15 @@ La quantità base (`quantita`) la porta chi scrive: la tabella non la ricalcola.
 
 ---
 
-### Vincoli, indici e trigger (logica)
+### Che cosa la tabella difende
 
-* **Vincoli**:
-
-  * `chk_attivita_competenza_mese_primo`: il giorno di `competenza_mese` deve essere **1**.
-  * `chk_attivita_competenza_range`: intervallo `competenza_dal`/`competenza_al` coerente e include `data_attivita`.
-* **FK principali**:
-
-  * `articolo_id` → `catalogo.articoli`.
-  * `billing_account_id` → `anagrafiche.billing_account` (**NOT NULL** dal 2026-09-10, `ON UPDATE CASCADE`).
-    ⚠️ Questa riga diceva «nullable, `ON DELETE SET NULL`»: **erano due cose false**. La nullabilità è caduta con il changeSet `20260910-25`; l'`ON DELETE SET NULL` non c'è mai stato sul vincolo vivo, che non dichiara nessuna azione di cancellazione.
-  * `istanza_utility_id` → `anagrafiche.istanze_utilities`.
-  * `commessa_id` → `vendite.commesse`, `commessa_attivita_id` → `vendite.commesse_attivita` (entrambe **NOT NULL**).
-* **Indici utili al motore**:
-
-  * `ix_attivita_articolo_flags` (articolo + flag `approvato`/`fatturato`).
-  * `ix_attivita_billing_competenza` (BA + competenza mensile).
-  * `ix_attivita_istanza_data` (istanza + data attività).
-  * `ix_attivita_fatturabili_posticipa_sospesa`, `ix_attivita_fatturabili_lock`, `ix_attivita_fatturabili_fattura_riga_id`.
-  * **Unique** `uq_attivita_fatturabili_commessa_attivita` su `commessa_attivita_id` → una riga di commessa genera al più un'attività.
-* **Trigger**:
-
-  * `trg_attivita_fatturabili_normalize_ins_upd` → risolve `tipo_doc_fiscale_id` (dal tipo d'origine della riga di commessa) e `valuta_id` quando mancanti.
-  * `trg_attivita_fatturabili_a10_guard_ba_coerenza_ins_upd` → **coerenza BA/istanza**: la riga e il suo billing account devono nominare la stessa istanza di utility.
-    🔴 Fino al 2026-09-10 **non validava niente**: usciva subito quando `commessa_attivita_id` era valorizzato, e quella colonna è obbligatoria — quindi l'uscita valeva per ogni riga. Corretto dal changeSet `20260910-26`.
-  * `trg_attivita_fatturabili_a10_guard_commessa_ins_upd` → coerenza col segmento commessa (`commessa_id`/`commessa_attivita_id`).
-  * `trg_attivita_fatturabili_a10_guard_fatturato_upd_dlt` → **fail‑fast**: blocca update/delete se già collegate a fattura.
+* **Una riga di commessa genera al più un'attività** (`uq_attivita_fatturabili_commessa_attivita`).
+* **Il mese di competenza è il primo del mese** (`chk_attivita_competenza_mese_primo`), e il periodo non finisce prima di cominciare
+  (`chk_attivita_competenza_dal_al`).
+* **Il billing account e l'attività** stanno sullo stesso punto di fornitura, e **la riga di commessa** è della commessa dichiarata: due
+  guard.
+* **La quantità** è quella della riga di commessa: un guard rifiuta un valore diverso.
+* **Una riga già in fattura** non si modifica e non si cancella, salvo la porta del reset del lotto.
 
 ---
 
@@ -174,48 +141,18 @@ legge da lì, con un join sulla FK.
 
 ---
 
-### Best practice operative
+### Il prezzo porta con sé la sua storia
 
-* Imporre `approvato = true` come prerequisito di fatturabilità (workflow di approvazione esplicito).
-* Usare `posticipa_al` per rinviare selettivamente righe **senza** perdere la tracciabilità del motivo (`exclude_reason`).
-* Evitare update manuali su righe già collegate a `fattura_riga_id`; i trigger **bloccano** modifiche distruttive.
+L'emissione copia dalla riga di commessa, insieme al prezzo, da dove viene: il prezzo di partenza, l'origine, la variazione applicata, la
+promozione o il contratto, la categoria del cliente e la classe d'utenza di quel momento. Così la domanda «perché questo prezzo?» ha una
+risposta anche a livello di fattura. Il significato di ogni valore è nella pagina di
+[vendite.commesse_attivita](/dbzero/vendite/tabelle/commesse_attivita).
 
----
-
-### Importanza nel sistema
-
-Questa tabella è il **cuore del ciclo di fatturazione**: tutte le voci da fatturare convergono qui, vengono qualificate per **quando** fatturare (competenza, posticipo, sospensione) e, una volta prelevate, diventano **dettaglio di fattura**.
-La qualità e la coerenza dei dati in `vendite.attivita_fatturabili` determinano direttamente **completezza, correttezza e ripetibilità** dei documenti emessi.
-
----
-
-### Snapshot pricing (v5, 14-04-2026)
-
-Le 8 colonne snapshot pricing presenti su [`vendite.commesse_attivita`](/dbzero/vendite/tabelle/commesse_attivita) sono **propagate identiche** su questa tabella per mantenere la tracciabilita' fino al layer di fatturazione. La valorizzazione avviene durante `fn_emit_attivita_fatturabili_da_commessa` (copia diretta dei campi snapshot dall'attivita' sorgente).
-
-| Colonna                          | Tipo          | Note                                                                                    |
-| -------------------------------- | ------------- | --------------------------------------------------------------------------------------- |
-| `prezzo_base_snapshot`           | numeric(22,10)| Prezzo base listino prima della variazione                                              |
-| `origine_prezzo`                 | varchar(32)   | una delle origini dell'elenco unico `vendite.fn_origine_prezzo_ammessa` (quelle del resolver, più `MANUALE` e `COMPONENTI`) |
-| `tipo_variazione_applicata`      | varchar(16)   | `PERCENTUALE` \| `VALORE_FISSO` \| `PREZZO_FISSO` \| `NESSUNA`                          |
-| `valore_variazione_applicata`    | numeric(10,4) | Valore della variazione effettivamente applicata                                        |
-| `promo_id`                       | bigint        | FK a `vendite.promo_articoli`                                                           |
-| `contratto_id`                   | bigint        | FK a `vendite.contratti`; il contratto è del conto di fatturazione della commessa (guard `trgfn_attivita_guard_contratto`) |
-| `categoria_cliente_id_snapshot`  | smallint      | FK a `anagrafiche.categorie_clienti`                                                    |
-| `classe_utenza_id_snapshot`      | integer       | FK a `config.classi_utenze`                                                             |
-
-CHECK sui domini di `origine_prezzo` e `tipo_variazione_applicata`. Indice dedicato su `origine_prezzo` per filtri dashboard.
-
----
-
-### Riga di listino coerente (15-10-2026)
-
-`listino_riga_id` (copiata dall'emissione, aggiornata dal riallineamento del prezzo) deve essere
-una riga di listino dello stesso articolo e della stessa unità di misura dell'attività, di un
-listino dell'azienda della commessa e di una versione non in bozza (dal 16-10-2026). Questa
-tabella non porta la versione: conta quella della riga di listino. Lo tiene
-[vendite.trgfn_attivita_guard_listino_riga](/dbzero/vendite/manual/trgfn_attivita_guard_listino_riga)
-(`E_ATTIVITA_LISTINO_RIGA_INCOERENTE`), lo stesso guard della commessa.
+Il contratto citato deve essere del billing account della commessa. La riga di listino deve essere dello stesso articolo e della stessa unità
+di misura, di un listino dell'azienda della commessa e di una versione non in bozza; questa tabella non ha la versione, e conta quella della
+riga di listino. Li tengono due guard, gli stessi della commessa
+([contratto](/dbzero/vendite/funzioni/trgfn_attivita_guard_contratto),
+[listino](/dbzero/vendite/funzioni/trgfn_attivita_guard_listino_riga)).
 
 ---
 
@@ -239,6 +176,23 @@ sezione "Registro della riga".
 
 ---
 
+### ⚠️ Che cosa oggi non copre
+
+* **Un'attività può restare col marchio del lotto sbagliato.** L'emissione la consegna al suo lotto senza guardare tipo di documento,
+  competenza e posticipo; se il lotto poi la scarta, nessun altro la cerca. Succede sempre a un posticipo non ancora scaduto. La via d'uscita
+  è «Riporta da emettere» (CO-1).
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-attivita-fatturabili.sql` — la struttura e le regole di base.
+* `db/pgtap/vendite/test-af-billing-account-obbligatorio-v1.sql` — il billing account obbligatorio e coerente.
+* `db/pgtap/vendite/test-attivita-guardrail-commessa-v1.sql` — il legame con la commessa.
+* `db/pgtap/vendite/test-af-emit-batch-marchio-v1.sql` — il marchio del giro.
+
+---
+
 ### Note di migrazione
 
 * 2026-02-24 — `commessa_id` e `commessa_attivita_id` diventano obbligatorie; l'indice unico
@@ -246,14 +200,16 @@ sezione "Registro della riga".
   `uq_attivita_fatturabili_commessa_attivita`.
 * 2026-02-25 — staccato il guard polimorfo della sorgente: nel flusso che passa sempre dalla
   commessa la FK `commessa_attivita_id` garantiva già il padre.
+* 2026-08-26 — `fatturato` diventa una colonna calcolata dal legame con la fattura.
+* 2026-09-04 — arriva il marchio del giro che ha emesso l'attività.
+* 2026-09-10 — il billing account diventa obbligatorio.
 * 2026-11-07 — ritirate le colonne `sorgente_tipo_id`, `sorgente_uid`, `sorgente_riga` (col
   suo default 0) e `sorgente_origine_tipo_id`, con le loro FK: erano una copia della riga di
   commessa e un'impronta d'idempotenza che nessuno leggeva più. La provenienza si legge dalla riga di
   commessa (brief-db-sorgente-documento-e-riga).
 * 2026-11-10 — `factor_to_base` perde il `DEFAULT 1`; il fattore lo copia l'emissione dalla
-  commessa, e se manca lo legge il trigger alla data dell'attività (brief-db-revisione-catalogo,
-  giro 2-bis).
-* 2026-12-10 — arriva `kit_descrizione` (`20261210-21`).
+  commessa, e se manca lo legge il trigger alla data dell'attività (brief-db-revisione-catalogo).
+* 2026-12-10 — arriva `kit_descrizione`.
 
 ---
 

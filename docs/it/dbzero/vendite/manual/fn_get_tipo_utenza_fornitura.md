@@ -1,81 +1,62 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_get_tipo_utenza_fornitura`
 
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-**Approfondimento funzioni:**
+> Approfondimento tabelle:
 >
-• [vendite.fn_get_contratto_attivo](/dbzero/vendite/funzioni/fn_get_contratto_attivo)
-> • [vendite.fn_resolve_iva_riga](/dbzero/vendite/funzioni/fn_resolve_iva_riga)
+> * [vendite.contratti_utilities](/dbzero/vendite/tabelle/contratti_utilities) — la scheda di fornitura del contratto, dove il tipo d'uso è scritto
+> * [config.tipi_utenze](/dbzero/config/tabelle/tipi_utenze) — il catalogo dei tipi d'uso
 >
-**Approfondimento tabelle:**
+> Approfondimento funzioni:
 >
-• [config.tipi_utenze](/dbzero/config/tabelle/tipi_utenze)
-> • [vendite.contratti_utilities](/dbzero/vendite/tabelle/contratti_utilities)
+> * [vendite.fn_get_contratto_attivo](/dbzero/vendite/funzioni/fn_get_contratto_attivo) — il contratto in vigore a una data
+> * [vendite.fn_resolve_iva_riga](/dbzero/vendite/funzioni/fn_resolve_iva_riga) — l'IVA di riga, che usa la risposta
+>
+> Guide:
+>
+> * [Il risolutore IVA di riga](/guide/iva-risolutore-di-riga) — come il tipo d'uso entra nell'aliquota
 
 ---
+
 ### 🎯 Scopo Principale
-(latest review 30-08-2026)
 
-Dice **a che uso è destinata una fornitura** a una certa data: domestico,
-industriale, agricolo… Il tipo d'uso è ciò che, in alcuni settori, cambia
-l'aliquota IVA a parità di merce.
-
-È l'anello che mancava fra la fornitura e il suo trattamento fiscale.
+Dice a che uso è destinata una fornitura a una certa data: domestico, altri usi, condominio, pubblico. In alcuni settori il tipo d'uso
+cambia l'aliquota IVA a parità di merce: il gas di casa non paga come il gas di uno stabilimento.
 
 ---
 
-### Il problema che risolve, in una frase
+### ⭐ Si chiede col cliente, non col contratto
 
-Il tipo d'uso **non sta sulla fornitura**: sta sul **contratto** che la governa
-(`vendite.contratti_utilities.tipo_utenza_id`). Ma nessuna testata di documento —
-DDT, ordine, preventivo, fattura — porta un riferimento al contratto: portano
-invece la terna *cliente / fornitura / utility*.
+Il tipo d'uso non sta sul documento: sta sul **contratto** che governa la fornitura. Ma la testata di un documento porta il cliente e la
+utility, non il contratto.
 
-> ⭐ **Ecco perché la firma è `(billing_account, utility, data)` e non
-> `contratto_id`.** Una firma che pretendesse il contratto avrebbe obbligato ogni
-> chiamante a trovarselo da solo — cioè a riscrivere il predicato «contratto
-> attivo» in cinque posti diversi. Qui il passaggio dal contratto è un
-> **dettaglio interno**, e il chiamante passa quello che ha già in mano.
+Per questo si passano billing account, utility e data. Chi dovesse passare il contratto se lo troverebbe da solo, riscrivendo la regola del
+«contratto attivo» in ogni posto che ne ha bisogno. Qui la regola si **chiama**: è la stessa funzione che usa il calcolo del prezzo, e prezzo e
+aliquota della stessa riga vengono dalla stessa fornitura per costruzione.
+
+⚠️ **La data la dà chi chiama**: su un documento vecchio conta l'uso di allora.
 
 ---
 
-### Regole principali
+### Quando non c'è risposta
 
-* Trova il contratto in vigore alla data con
-  `vendite.fn_get_contratto_attivo`, poi ne legge il tipo d'uso.
-* ⚠️ **La data è un parametro, mai `CURRENT_DATE`**: su un documento vecchio conta
-  l'uso di allora.
-* Ritorna `NULL` quando non c'è un contratto attivo, **oppure** quando quel
-  contratto non dichiara un tipo d'uso. ⭐ Le due cose non si distinguono di
-  proposito: per chi chiama significano la stessa cosa — «da qui non arriva
-  nessuna risposta».
-* Sola lettura.
+Torna vuoto, senza errore, in tre casi:
 
----
+* il cliente non ha un contratto attivo a quella data, come su un preventivo a un cliente nuovo;
+* il contratto non ha la scheda di fornitura;
+* la scheda non dichiara un tipo d'uso. È corretto quando la utility non ha tipi d'uso a catalogo: non è un dato che manca, è una
+  fornitura di specie diversa.
 
-### ℹ️ Non tutte le forniture hanno un tipo d'uso, ed è corretto
-
-La dimensione tipo/classe esiste **se e solo se** quella utility ha dei tipi
-d'uso a catalogo. Dove non li ha, il contratto non li dichiara e questa funzione
-ritorna `NULL` — non è un dato mancante, è una fornitura di specie diversa.
+I casi non si distinguono, di proposito: per chi chiama significano la stessa cosa, «da qui non arriva nessuna risposta». Nel calcolo
+dell'IVA vuol dire che questo ripiego non si applica, e vale quello che dice l'articolo.
 
 ---
 
-### Output
+### Test
 
-L'identificativo del tipo d'uso (`integer`), oppure `NULL`.
-
----
-
-### Esempio d'uso
-
-```sql
-SELECT vendite.fn_get_tipo_utenza_fornitura(
-  p_billing_account_id => :billing_account_id,
-  p_utility_id         => :utility_id,
-  p_data_riferimento   => :data_documento
-);
-```
+* `db/pgtap/vendite/test-fn-resolve-iva-riga.sql` — il tipo d'uso dentro il calcolo dell'IVA.
 
 ---
 

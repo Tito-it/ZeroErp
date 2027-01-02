@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `vendite.resi_righe_rientri`
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
 > 👀 **Vedi anche**
 >
@@ -24,7 +24,7 @@
 
 ### 🎯 Scopo Principale
 
-**Che cosa torna, fisicamente, con una riga di reso.** Un rientro dice: *di questa riga di reso, questa quantità, di quel prelievo della bolla d'origine, in questa ubicazione*.
+La merce che torna fisicamente con una riga di reso. Un rientro dice: *di questa riga di reso, questa quantità, di quel prelievo della bolla d'origine, in questa ubicazione*.
 
 La riga di reso è l'unità **commerciale** (tipo di reso, quantità, credito); il rientro è l'unità **fisica**. Una riga che rende 4 pezzi usciti in due lotti ha due rientri.
 
@@ -36,7 +36,8 @@ Il rientro non indica lotto, seriale né articolo: nomina il **prelievo** con cu
 uscita (`ddt_riga_prelievo_id`) e da lì li legge. La merce che torna è quella che era partita: se
 è uscito il lotto A, rientra il lotto A — anche per un richiamo di lotto la traccia regge. Il
 prelievo deve appartenere alla riga di bolla da cui viene la riga di reso
-(`E_RESO_RIENTRO_INCOERENTE`).
+(`E_RESO_RIENTRO_INCOERENTE`). Un rientro non si sposta su un'altra riga o su un altro prelievo: si toglie
+e se ne scrive uno nuovo.
 
 Ne discendono due cose, senza una regola in più:
 
@@ -46,8 +47,8 @@ Ne discendono due cose, senza una regola in più:
 * **un reso da una bolla che non aveva mosso merce** non ha prelievi da nominare, e non fa rientrare
   niente.
 
-Dove c'è una sola cosa possibile — un solo prelievo d'origine, un magazzino senza ubicazioni — il
-rientro lo crea da sé la conferma. Chi scrive un rientro su una riga si prende la riga intera: è
+Dove c'è una sola cosa possibile — un solo prelievo d'origine, un magazzino senza ubicazioni, una
+proporzione senza resto — il rientro lo crea da sé la conferma. Chi scrive un rientro su una riga si prende la riga intera: è
 così che si dice «di questo kit è tornato solo questo».
 
 ---
@@ -82,6 +83,23 @@ registro di magazzino blocca.
 
 La tabella è un satellite del reso: la vede e la scrive chi vede il reso (perimetro
 dell'emittente). Meccanismo comune: [Linee guida SQL — sezione 10](/linee-guida-sql#10-row-level-security-rls).
+
+---
+
+### Codici errore
+
+* `E_RESO_RIENTRO_INCOERENTE` — il prelievo è di un'altra riga di bolla, o il rientro cambia riga o prelievo.
+* `E_RIGA_DOC_NON_BOZZA` — il reso non è più in bozza.
+
+Alla conferma parlano `E_RESO_RIENTRI_INCOMPLETI` e `E_RESO_RIENTRO_OLTRE_USCITO`.
+
+---
+
+### Test
+
+* `db/pgtap/magazzino/test-reso-carico-v1.sql` — il rientro su un prelievo sbagliato, quello automatico, un carico per rientro.
+* `db/pgtap/magazzino/test-reso-carico-kit-seriali-v1.sql` — kit, lotti, seriali e ubicazioni.
+* `db/pgtap/rls/test-rls-resi-satelliti.sql` — il perimetro.
 
 ---
 

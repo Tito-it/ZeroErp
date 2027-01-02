@@ -1,84 +1,105 @@
 ## 📘 Documentazione Concettuale – Tabella `vendite.contratti_utilities`
 
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-**Guide generali:**    
+> Approfondimento tabelle:
 >
-• [Generazione di un cliente](/guide/generazione-cliente)    
-> • [Gestione delle istanze utility](/guide/gestione-delle-istanze-utility)    
+> * [vendite.contratti](/dbzero/vendite/tabelle/contratti) — il contratto
+> * [vendite.offerte_commerciali_utilities](/dbzero/vendite/tabelle/offerte_commerciali_utilities) — la scheda gemella dell'offerta
+> * [anagrafiche.istanze_dati_precontrattuali](/dbzero/anagrafiche/tabelle/istanze_dati_precontrattuali) — i dati del contatore da cui la scheda nasce
+> * [config.classi_utenze](/dbzero/config/tabelle/classi_utenze) — le classi d'utenza
+> * [config.tipi_utenze](/dbzero/config/tabelle/tipi_utenze) — i tipi d'uso
 >
-**Approfondimento tabelle:**    
+> Approfondimento funzioni:
 >
-• [vendite.contratti](/dbzero/vendite/tabelle/contratti)    
-> • [anagrafiche.istanze_dati_precontrattuali](/dbzero/anagrafiche/tabelle/istanze_dati_precontrattuali)    
-> • [config.classi_utenze](/dbzero/config/tabelle/classi_utenze)    
-> • [config.utilities](/dbzero/config/tabelle/utilities)    
+> * [vendite.trgfn_contratti_snapshot_precontrattuali](/dbzero/vendite/funzioni/trgfn_contratti_snapshot_precontrattuali) — la scheda alla nascita del contratto
+> * [vendite.fn_doc_fornitura_da_anagrafica](/dbzero/vendite/funzioni/fn_doc_fornitura_da_anagrafica) — la regola che la prende dall'anagrafica
+> * [vendite.trgfn_doc_fornitura_segue_cliente](/dbzero/vendite/funzioni/trgfn_doc_fornitura_segue_cliente) — la scheda quando cambia il contatore
+> * [vendite.trgfn_doc_fornitura_guard_coppia](/dbzero/vendite/funzioni/trgfn_doc_fornitura_guard_coppia) — la scheda è della fornitura del contratto
+> * [vendite.trgfn_contratti_utilities_guard_tipo_classe](/dbzero/vendite/funzioni/trgfn_contratti_utilities_guard_tipo_classe) — tipo d'uso e classe vanno d'accordo
+> * [vendite.fn_create_contratto](/dbzero/vendite/funzioni/fn_create_contratto) — le correzioni dell'operatore alla creazione
+>
+> Guide:
+>
+> * [Gestione contratti](/guide/gestione-contratti) — la scheda nel contratto
+> * [Gestione delle istanze utility](/guide/gestione-delle-istanze-utility) — il contatore e i suoi dati
 
 ---
+
 ### 🎯 Scopo Principale
-(latest review 20/01/26)
-`vendite.contratti_utilities` conserva lo **snapshot** dei dati pre‑contrattuali al **momento della creazione del contratto**.  
-L’obiettivo e` rendere il contratto **autonomo e stabile**: i dati tecnici/commerciali che lo qualificano non vengono piu` aggiornati dopo la creazione.
 
-Questa scelta garantisce che:
+La scheda di fornitura del contratto: classe d'utenza, tipo d'uso e parametri tecnici del contatore, come valgono per questo contratto. Al più una per contratto.
 
-* il contratto rimanga la **fonte corretta** per il processo commerciale e di fatturazione;
-* i dati precontrattuali possano **evolvere** solo tramite **nuovo contratto**;
-* si mantenga **tracciabilita** puntuale del dato utilizzato.
+È ciò che il prezzo e l'aliquota leggono del contatore: la classe per il listino, il tipo d'uso per l'IVA.
 
 ---
 
-### Regola di snapshot
+### ⭐ Una copia, perché il contratto resti fermo
 
-Lo snapshot viene eseguito **solo alla creazione del contratto**:
+I dati del contatore in anagrafica possono cambiare. Il contratto tiene i suoi: una correzione fatta domani in anagrafica non cambia le condizioni di un contratto attivo.
+Il riferimento al record d'origine resta scritto, per sapere da dove i dati vengono.
 
-* se esiste un record in `anagrafiche.istanze_dati_precontrattuali`, viene copiato in `contratti_utilities`;
-* se non esiste, la tabella resta vuota per quel contratto;
-* **nessun aggiornamento successivo** e` previsto: eventuali correzioni richiedono un nuovo contratto.
-
----
-
-### Collegamenti principali
-
-* **1:1 con contratto** → `contratto_id` (un contratto puo` avere al massimo uno snapshot).
-* **Origine precontrattuale** → `istanza_dati_precontrattuali_id` per tracciabilita.
-* **Dati di dominio** → `classe_utenza_id`, `param_1_num`, `param_2_txt`, `meta`.
+Tipo d'uso e classe si scrivono tutti e due, anche se il tipo si ricava dalla classe: chi cerca un prezzo legge la scheda senza rifare la deduzione, e il
+contratto resta com'era se domani la classe cambia tipo.
 
 ---
 
-### Campi principali (concetto)
+### Da dove viene, e quando cambia
 
-* `contratto_id` → aggancio al contratto.
-* `istanza_dati_precontrattuali_id` → riferimento al record sorgente.
-* `classe_utenza_id` → snapshot della classe utenza.
-* `tipo_utenza_id` → snapshot del tipo utenza (dal 14-04-2026, pricing v5).
-* `param_1_num`, `param_2_txt`, `meta` → parametri tecnici snapshot.
+| Momento | Che cosa succede |
+| --- | --- |
+| Nascita del contratto | la scheda si copia dai dati precontrattuali del contatore, se ci sono |
+| Creazione con la scheda compilata | le voci scritte dall'operatore **correggono** quelle dell'anagrafica; se l'anagrafica non ne ha, la scheda nasce da quelle |
+| Passaggio da un'offerta | la scheda dell'offerta **sovrascrive** quella dell'anagrafica: sono i dati negoziati |
+| In bozza | la scheda si corregge |
+| In bozza, cambio di contatore | la scheda si rifà da capo dai dati del contatore nuovo, e le correzioni a mano si perdono: valevano per l'altro |
+| Fuori bozza | la scheda è ferma (`E_DOC_DATI_COLLEGATI_NON_BOZZA`) |
 
----
-
-### Coerenza `tipo_utenza_id` / `classe_utenza_id` (pricing v5, 14-04-2026)
-
-Il contratto "fotografa" `tipo_utenza_id` e `classe_utenza_id` al momento della stipula: anche se derivabili dall'istanza precontrattuale, vengono congelati esplicitamente per consistenza storica e per query dirette nel resolver prezzi v5.
-
-Regole applicate dal trigger `trg_contratti_utilities_a10_guard_tipo_classe_ins_upd` -> [`vendite.trgfn_contratti_utilities_guard_tipo_classe`](/dbzero/vendite/funzioni/trgfn_contratti_utilities_guard_tipo_classe):
-
-* **Utility con dimensione tipo/classe** (esiste almeno un `config.tipi_utenze` con `utility_id = NEW.utility_id`): `tipo_utenza_id` e `classe_utenza_id` entrambi NOT NULL, con `classi_utenze.tipo_utenza_id = NEW.tipo_utenza_id`. Errori: `E_CONTRATTO_UTILITY_TIPO_CLASSE_OBBLIGATORI`, `E_CONTRATTO_CLASSE_TIPO_INCOERENTE`.
-* **Utility senza dimensione** (commercio / `Base`): `tipo_utenza_id` e `classe_utenza_id` entrambi NULL. Errore: `E_CONTRATTO_UTILITY_SENZA_DIMENSIONE_TIPO_CLASSE_VIETATI`.
-
-Backfill al primo deploy: `tipo_utenza_id` derivato da `classi_utenze.tipo_utenza_id` dove `classe_utenza_id` e' valorizzata (changeSet `20260414-10`).
+Un contratto può non avere la scheda: succede quando il contatore non ha dati e nessuno li ha scritti. La sua fornitura dev'essere quella della testata
+(`E_DOC_FORNITURA_FUORI_TESTATA`).
 
 ---
 
-### Ruolo nel processo
+### Tipo d'uso e classe: o tutti e due, o nessuno
 
-`vendite.contratti_utilities` e` il **punto di consolidamento** tra fase pre‑contrattuale e fase contrattuale:
+* Su una utility **che ha i tipi d'uso** (energia, gas) sono obbligatori entrambi, e la classe deve appartenere a quel tipo.
+* Su una utility **che non li ha** (commercio) devono essere vuoti entrambi.
 
-* i dati precontrattuali restano **storico di raccolta**;
-* il contratto diventa la **base operativa** per pricing, fatturazione e controlli;
-* ogni variazione sostanziale richiede **nuova generazione contratto**.
+---
+
+### ⚠️ Che cosa oggi non copre
+
+* La scheda non se ne va con il contratto: la chiave esterna ferma la cancellazione di una bozza che ne ha una, anche se la bozza è vuota. Sull'offerta la stessa
+  scheda segue invece la testata.
+
+---
+
+### Codici errore
+
+* `E_DOC_DATI_COLLEGATI_NON_BOZZA` — la scheda si tocca fuori bozza.
+* `E_DOC_FORNITURA_FUORI_TESTATA` — la scheda è di un'altra fornitura.
+* `E_CONTRATTO_UTILITY_TIPO_CLASSE_OBBLIGATORI`, `E_CONTRATTO_CLASSE_TIPO_INCOERENTE`, `E_CONTRATTO_UTILITY_SENZA_DIMENSIONE_TIPO_CLASSE_VIETATI` — tipo d'uso e
+  classe mancanti, in disaccordo o di troppo.
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-fornitura-documento-segue-cliente-v1.sql` — la nascita, la correzione dell'operatore, il cambio di contatore.
+* `db/pgtap/vendite/test-contratti-utilities-snapshot.sql` — la copia dall'anagrafica.
+* `db/pgtap/vendite/test-contratti-utilities-guard-tipo-classe-v1.sql` — tipo d'uso e classe.
+* `db/pgtap/rls/test-rls-contratti-satelliti.sql` — il perimetro.
+
+---
+
+### Note di migrazione
+
+* 2026-04-14 — arriva il tipo d'uso accanto alla classe; sulle schede esistenti è stato ricavato dalla classe.
+* 2026-10-12 — la scheda segue il contatore in bozza, e le voci dell'operatore correggono quella dell'anagrafica invece di scontrarsi con lei
+  (brief-db-indirizzi-documento-seguono-il-cliente).
 
 ---
 
 {% include-markdown "signature-core.md" %}
-
----

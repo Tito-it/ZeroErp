@@ -209,7 +209,7 @@ L'ingestione è gestita da `CommessaPushOrchestrator` che:
 1. Acquisisce un advisory lock PostgreSQL per evitare run concorrenti.
 2. Esegue in sequenza gli handler registrati (uno per sorgente: preventivi, ordini, consumi, ...).
 3. Isola gli errori per handler: un fallimento non blocca gli altri.
-4. Scrive il log in `commesse_push_log` e emette eventi su `event_log` (`PUSH_STARTED`, `PUSH_COMPLETED`).
+4. Registra il giro in `commesse_push_log`: la riga si apre all'avvio e si chiude con l'esito.
 
 Ogni handler (`BaseSourceHandler`) implementa:
 
@@ -217,12 +217,21 @@ Ogni handler (`BaseSourceHandler`) implementa:
 * `_expand_rows()` — trasforma una riga sorgente in una o più righe commessa
 * `_process_rows()` — risolve/crea commessa, linka sorgente, batch upsert righe
 
+Che cosa c'è da mandare lo dice il database, con una funzione per sorgente: preventivi, ordini, DDT, contratti e consumi. Ognuna
+decide quali righe sono pronte e salta quelle già mandate. A invio riuscito le righe appena mandate si approvano e la commessa
+diventa emittibile, in un passo solo (`fn_rendi_commessa_emittibile`).
+
 ### Funzioni DB
 
+* Le righe da mandare, per sorgente: [preventivi](/dbzero/vendite/funzioni/fn_list_preventivi_da_pushare) ·
+  [ordini](/dbzero/vendite/funzioni/fn_list_ordini_da_pushare) · [DDT](/dbzero/vendite/funzioni/fn_list_ddt_da_pushare) ·
+  [contratti](/dbzero/vendite/funzioni/fn_list_contratti_da_pushare) · [consumi](/dbzero/vendite/funzioni/fn_list_consumi_da_pushare)
 * [vendite.fn_get_or_create_commessa](/dbzero/vendite/funzioni/fn_get_or_create_commessa)
 * [vendite.fn_upsert_commessa_attivita](/dbzero/vendite/funzioni/fn_upsert_commessa_attivita)
 * [vendite.fn_batch_upsert_commessa_attivita](/dbzero/vendite/funzioni/fn_batch_upsert_commessa_attivita)
 * [vendite.fn_link_commessa_sorgente](/dbzero/vendite/funzioni/fn_link_commessa_sorgente)
+* [vendite.fn_rendi_commessa_emittibile](/dbzero/vendite/funzioni/fn_rendi_commessa_emittibile)
+* [vendite.fn_start_commessa_push_run](/dbzero/vendite/funzioni/fn_start_commessa_push_run) · [vendite.fn_close_commessa_push_run](/dbzero/vendite/funzioni/fn_close_commessa_push_run)
 * [API run_commesse_push](/backend/vendite/manual/api_run_commesse_push)
 
 ### Regole principali
@@ -319,7 +328,9 @@ Snapshot resolver (calcolato al push):
 
 Flag operativi post-resolver:
 
-* `prezzo_bloccato` — se `TRUE`, il prezzo è bloccato da override manuale e il riallineamento automatico lo salta
+* `prezzo_bloccato` — se `TRUE`, il prezzo non si riallinea. Lo accende un override manuale, ma anche il documento da cui la
+  riga arriva: un ordine sempre, un DDT o un contratto quando la riga ha un prezzo, un preventivo insieme al flag di
+  fatturazione immediata
 * `prezzo_da_riallineare` — flag di segnalazione per dashboard "prezzi da riallineare"
 * `pricing_mode` — predisposizione futura (`FIXED`, `FORMULA`, `SCAGLIONI`); oggi solo `FIXED` è operativo
 
@@ -337,7 +348,7 @@ Tutte queste operazioni sono ammesse solo su commesse `modificabile` e righe non
 
 All'emissione (`fn_emit_attivita_fatturabili_da_commessa`) i campi snapshot e `prezzo_bloccato` vengono propagati sulla riga AF. Conseguenze operative:
 
-* i task pipeline fatturazione **rispettano** `prezzo_bloccato=TRUE`: un prezzo da override manuale non viene riscritto da eventuali ricalcoli massivi in fase di lotto;
+* i task pipeline fatturazione **rispettano** `prezzo_bloccato=TRUE`: un prezzo bloccato non viene riscritto da eventuali ricalcoli massivi in fase di lotto;
 * lo snapshot resolver resta tracciabile fino a `fatture_righe`, utile per audit e contestazioni (origine prezzo, FK listino/contratto/promo, variazione applicata).
 
 ---
@@ -379,6 +390,11 @@ Componenti Python:
   (`uq_attivita_fatturabili_commessa_attivita`);
 * blocco aggiornamento se la riga AF risulta già fatturata;
 * aggiornamento stato righe commessa emesse (`stato_emissione = EMESSA`);
+* ogni AF porta il **marchio del giro** che l'ha prelevata (`emit_batch_id`, uguale al marchio del lotto): la selezione del
+  lotto prende le sole AF col suo marchio, e un rilancio riprende le proprie;
+* una riga trattenuta da un **altro** lotto ancora in gioco non si preleva; quella trattenuta soltanto dal lotto che sta girando sì;
+* se il giro è **mirato** ai gruppi fatturabili scelti dall'operatore, si prelevano solo le righe di quei gruppi (vedi
+  *Fatturare un documento preciso*);
 * supporto `dry_run` e filtro `only_approved` sulla funzione SQL.
 
 ---
@@ -415,10 +431,8 @@ Componenti:
 
 ### Schema ER (pipeline lotti)
 
-> ℹ️ Il sotto-sistema **lotto-attività** (`attivita_fatturabili_lotti` +
-> `attivita_fatturabili.lotto_attivita_id`) è stato **rimosso** dal changeset
-> `20260227-16`: le attività fatturabili non hanno più un lotto-attività proprio,
-> il raggruppamento avviene solo a livello `fatturazione_lotti`.
+> ℹ️ Le attività fatturabili non hanno un lotto proprio: il raggruppamento avviene
+> solo a livello `fatturazione_lotti`.
 
 ```mermaid
 erDiagram
@@ -479,6 +493,11 @@ erDiagram
 * [vendite.fatturazione_lotti_task_runs](/dbzero/vendite/tabelle/fatturazione_lotti_task_runs)
 * [vendite.fatturazione_pipeline_task_policy](/dbzero/vendite/tabelle/fatturazione_pipeline_task_policy)
 * [vendite.fatturazione_lotti_fatture](/dbzero/vendite/tabelle/fatturazione_lotti_fatture)
+* [vendite.fatturazione_lotti_gruppi](/dbzero/vendite/tabelle/fatturazione_lotti_gruppi) — il **perimetro** di un giro mirato: quali
+  documenti il lotto deve lavorare. Nessuna riga vuol dire nessuna restrizione
+* [vendite.fatturazione_lotti_esiti](/dbzero/vendite/tabelle/fatturazione_lotti_esiti) — **com'è andato** ogni documento nel lotto. Lo
+  stato `ESCLUSO` dice che il documento è uscito dal giro, con chi, quando e perché
+* [vendite.fatturazione_lotti_log](/dbzero/vendite/tabelle/fatturazione_lotti_log) — le segnalazioni del lotto: quelle critiche lo fermano
 
 ### Funzioni chiave pipeline lotti
 
@@ -568,7 +587,7 @@ PDF. Il dettaglio della catena di risoluzione è in
 
 ⚠️ **Il congelamento è anche un cancello**: `trgfn_fatture_guard_uscita_draft`
 impedisce a una fattura di lasciare lo stato DRAFT se le manca un indirizzo
-dichiarato obbligatorio per l'ambito `FATTURE` (oggi `FATT`) o l'intestazione
+dichiarato obbligatorio per l'ambito `FATTURA` (oggi `FATT`) o l'intestazione
 fiscale di una delle due parti. Una fattura incompleta **non avanza**, invece di
 arrivare alla numerazione con dei trattini al posto dell'intestazione.
 
@@ -721,12 +740,17 @@ forward, **e poi cancella le fatture e chiude il lotto**. Non è un rollback rev
 > `fn_reset_fondi_fattura` **cancella** l'atto di fondo che non è stato eseguito,
 > invece di riaprirlo: un atto mai eseguito è una *proposta*, e il giro successivo
 > ne fa una nuova, letta sul residuo di adesso.
-> Restano fuori **quattro** casi, tutti
-> segnalati nel diario della fattura (`vendite.fatture_log`) e **nessuno
-> bloccante**: il reset riesce comunque, quindi il log va **letto**, non dato per
-> pulito.
+> Restano fuori **quattro** casi. Il ripristino li segnala e prosegue, ma
+> il fondo resta attaccato alla fattura: quando la pulizia arriva a
+> **cancellare la fattura**, il database lo rifiuta e l'intera uscita dal
+> lotto torna indietro. ⚠️ L'errore è quello tecnico del vincolo, non una
+> frase per l'operatore; e gli avvisi qui sotto, scritti nel diario della
+> fattura (`vendite.fatture_log`), non restano, perché il diario va via con
+> lei o torna indietro col resto. Fa eccezione l'ultimo caso: il fondo nato da una
+> sistemazione lo ferma prima il controllo dei legami, con una frase sua
+> (`E_FATTURE_LEGAMI_FERMANO`).
 >
-> | Che cosa trova | Che cosa fa | Avviso |
+> | Che cosa trova | Che cosa fa il ripristino | Avviso |
 > | --- | --- | --- |
 > | il trasferimento è **già stato registrato** (l'atto è `ESEGUITO`) | non lo tocca | `W_FONDO_ESEGUITO_NON_RESETTABILE` |
 > | la riga sta in una distinta contabile **chiusa** (denaro mai registrato) | marca l'atto `ANNULLATO` con la ragione sul dato | `W_FONDO_MINIMO_NON_RIPRISTINABILE` |
@@ -739,8 +763,9 @@ forward, **e poi cancella le fatture e chiude il lotto**. Non è un rollback rev
 > possono divergere: *un fondo che il reset non tocca è lo stesso fondo che una
 > persona non può cancellare, e per la stessa ragione.*
 >
-> ⚠️ **I due messaggi non dicono la stessa cosa**: quello del secondo avvisa «già
-> postato», cioè proprio ciò che nel suo caso *non* è successo.
+> ⚠️ **I primi due messaggi non dicono la stessa cosa**: il primo che il
+> trasferimento è già registrato, il secondo che la distinta contabile è
+> chiusa, cioè che il denaro *non* è stato registrato.
 >
 > ⭐ **La sorella che il nome vecchio prometteva** è `fn_riporta_lotto_a_draft`
 > (verbo «Riporta in lavorazione»). Fa la stessa
@@ -799,14 +824,14 @@ quante si sono cancellate e quante sono uscite vuote.
   troppo: il caso che motiva l'azione è proprio la fattura difettosa dentro un
   lotto **emesso**.
   ⚠️ Togliere una fattura vuol dire **cancellarla**, testata compresa, e dopo non
-  è più possibile sapere cosa diceva: resta solo la registrazione storica del suo
-  passaggio nel lotto. È la stessa cosa che il ritorno in bozza fa su tutte le
+  si può riprendere: della testata resta l'ultima versione nello storico delle
+  fatture, del suo posto nel lotto non resta niente. È la stessa cosa che il ritorno in bozza fa su tutte le
   fatture del lotto insieme — qui la si fa su una sola.
 * Se `rollback` è `[]` (array vuoto), lo step non prevede operazioni di pulizia.
 
 ### Chi può uscire da un lotto, e la porta del reset
 
-Le quattro uscite dell'operatore sono verbi del database: girano come proprietario, e quindi
+Le uscite dell'operatore sono quattro verbi del database («riporta in lavorazione» ha due righe, perché il permesso cambia con lo stato del lotto): girano come proprietario, e quindi
 permesso e perimetro li controllano loro, all'ingresso, prima di toccare qualunque cosa. Il
 permesso è quello dell'endpoint: chi arriva dall'interfaccia non riceve un rifiuto nuovo.
 
@@ -834,21 +859,21 @@ del lotto, log. Per farlo accende la GUC `zeroerp.maintenance_reset_lotto_draft`
 lasciano passare solo se chi scrive è anche il proprietario della tabella
 (`fn_porta_reset_lotto_aperta`).
 
-* La porta si apre **solo dentro la pulizia**: la pulizia la accende prima di cominciare e la
-  spegne prima di uscire. Lo stato del lotto che il verbo scrive dopo lo giudica di nuovo il guard
-  di transizione del lotto.
-* La pulizia è **riservata al proprietario**: l'applicazione non la può chiamare, ci arriva solo
+* La porta si apre **solo mentre si svuota o si cancella una fattura**. La aprono due funzioni: la pulizia, e il nucleo che svuota
+  le fatture (`fn_svuota_fatture_by_ids`), che la pulizia chiama e che serve anche il recupero dei numeri e l'apertura di una
+  correzione. Ognuna la accende prima di cominciare e la spegne prima di uscire. Lo stato del lotto che il verbo scrive dopo lo
+  giudica di nuovo il guard di transizione del lotto.
+* Le due funzioni sono **riservate al proprietario**: l'applicazione non le può chiamare, ci arriva solo
   dai verbi.
 * ⛔ Per l'applicazione la porta è sempre chiusa: accendere la GUC da sé e scrivere diretta su una
   di quelle tabelle non apre niente.
 * ⚠️ La GUC è un **interruttore**, non l'id di una riga come nelle altre porte. È un'eccezione
-  voluta: la porta la tiene il proprietario dentro una funzione riservata, per la sola durata della
-  pulizia, e le sue scritture sono le sole che vede.
+  voluta: la porta la tiene il proprietario dentro funzioni riservate, per la sola durata del loro lavoro.
 
 ⭐ **Il criterio dei fondi non ha porte.** `fn_check_fondo_cancellabile` vale identico per il reset e
 per il gesto «cancella il fondo»: nessuna GUC salta il controllo della fattura figlia congelata. Nel
 reset la figlia è una fattura pre-fiscale per costruzione, quindi quel motivo non scatta; se un
-giorno scattasse, il fondo resterebbe e il diario lo direbbe (`W_FONDO_FIGLIA_CONGELATA`).
+giorno scattasse, il fondo resterebbe, e fermerebbe la cancellazione della fattura come gli altri casi.
 
 **Che cosa ferma un'uscita: i legami della fattura.** Tutto ciò che può stare attaccato a una fattura
 ha un tipo nel vocabolario `vendite.tipi_legami_fattura`, e ogni tipo dice chi lo disfa: va via con la
@@ -1151,6 +1176,10 @@ profilo alla nascita; a chi non lo ha, l'azione sul lotto non compare.
    ammesso. Per la stessa ragione una fattura non è mai congelata davanti al suo lotto: l'invariante
    lotto ↔ fatture sta in [`vendite.vw_lotti_fatture_incoerenti`](/dbzero/vendite/views/vw_lotti_fatture_incoerenti),
    e solo una fattura in errore può restare **indietro**.
+7. **Un documento rotto può uscire dal giro** senza annullare il lotto: «escludi il documento dal giro»
+   ([`vendite.fn_escludi_documento_da_giro`](/dbzero/vendite/funzioni/fn_escludi_documento_da_giro)) toglie le sue bozze e porta il suo
+   esito a `ESCLUSO`, con il motivo. Le segnalazioni che lo nominano smettono di fermare il lotto, che può ripartire. Vale finché il lotto è
+   pre-fiscale. Anche l'annullo porta a `ESCLUSO` ogni documento del lotto.
 
 ### Gli stati del lotto e delle sue corse, in diagramma
 
@@ -1180,8 +1209,9 @@ stateDiagram-v2
   ANNULLATA --> [*]
 ```
 
-* Da EMESSA si torna in bozza, si numera, oppure si resta; **dopo la DEFINITIVA non si torna
-  indietro**. «Riporta in lavorazione» e «numera» chiedono l'azione `numera_fatture_lotti`;
+* Da EMESSA si torna in bozza, si numera, oppure si resta; **dopo la DEFINITIVA il lotto
+  non torna indietro da sé**: le sue fatture si riprendono solo col recupero dei numeri o con la
+  correzione. «Riporta in lavorazione» e «numera» chiedono l'azione `numera_fatture_lotti`;
   l'annullo e la pulizia di un lotto già in bozza il livello `TUTTO` sull'area `vendite` (tabella
   in *Chi può uscire da un lotto*, sopra).
 * Il salto DRAFT → DEFINITIVA è scritto nella matrice come **non ammesso** sulla corsia
@@ -1504,9 +1534,9 @@ Rifiuta in tre casi, tutti **prima** di consumare il progressivo:
 
 A questi si aggiunge un quarto rifiuto che **non** vive in
 `fn_assign_numero_fattura` ma un gradino sopra, in
-`fn_numera_fattura_opz_emessa` — e la differenza di sede è voluta: gli altri due
-guardano il documento *in sé*, questo guarda il suo **rapporto con un altro
-documento**.
+`fn_numera_fattura_opz_emessa` — e la differenza di sede è voluta. Il primo e il
+terzo guardano il documento *in sé*, il secondo le **altre fatture del cliente**;
+questo guarda il **rapporto con il documento che si rettifica**.
 
 | Codice                                         | Quando                                                                      |
 | ---------------------------------------------- | --------------------------------------------------------------------------- |
@@ -1546,7 +1576,7 @@ ora esplicito nel task (`sorted()` in `_handle_numera_fatture_task`), non
 ereditato dall'`ORDER BY` del repository. ⛔ Il caso **cross-lotto** invece deve
 fermarsi: è la ragione per cui la guardia esiste.
 
-Le otto condizioni del secondo non sono un elenco
+Le otto condizioni del documento incoerente non sono un elenco
 di controlli scelti a gusto: verificano una **catena continua**, senza anelli
 scoperti, fra ciò che il documento dichiara e ciò che lo compone.
 
@@ -1931,12 +1961,16 @@ Il sistema utilizza tre livelli di logging complementari, ciascuno con finalità
 
 ### vendite.event_log — timeline unificata
 
-Tabella append-only (UPDATE/DELETE bloccati da trigger) che registra tutti gli eventi di dominio:
+Registro in sola aggiunta degli eventi di dominio: una riga non si modifica mai, e si cancella solo quando è **scaduta**, cioè
+quando ha superato il suo termine di conservazione (a parte la manutenzione straordinaria del migratore).
 
-* **Domini**: `PIPELINE`, `COMMESSE`, `SDI`, `FATTURE`
-* **Entità**: `LOTTO`, `FATTURA`, `COMMESSA`, `TASK_RUN`
+* **Evento**: il codice, preso dal catalogo [config.eventi_dominio](/dbzero/config/tabelle/eventi_dominio). Il **dominio**
+  (`PIPELINE`, `COMMESSE`) è una proprietà del codice, non della riga
+* **Entità**: `LOTTO`, `FATTURA`, `COMMESSA`. Le corse dei task non entrano qui: hanno la loro tabella
+* **Di chi è e chi l'ha scritta**: l'azienda e l'utente li ricava il database, non li passa chi chiama. Una riga di cui non si sa
+  dire l'azienda è rifiutata
 * **Severità**: `INFO`, `WARN`, `ERROR`
-* **Correlazione**: `correlation_id` (UUID) lega eventi dello stesso batch/job
+* **Correlazione**: `correlation_id` (UUID) lega gli eventi della stessa corsa
 
 ### Come funziona il correlation_id
 
@@ -1946,22 +1980,16 @@ in un'unica traccia.
 
 **Ciclo di vita:**
 
-1. Il chiamante (API o scheduler) passa un `lock_batch_id` (UUID) nella request.
-2. `LottoPipelineRunner` lo estrae dal contesto lotto e lo usa come `correlation_id`.
-3. Ogni chiamata a `fn_log_event()` lo riceve e lo persiste in `event_log`.
-4. Se non fornito dal chiamante, il campo resta `NULL` (eventi non correlati).
+1. `LottoPipelineRunner` ne genera uno nuovo a ogni corsa.
+2. Lo scrive su tutti gli eventi di quella corsa, con `fn_log_event()`, e sulle corse dei task che esegue.
+3. Il push delle commesse fa lo stesso, per conto suo, sulla riga del giro in `commesse_push_log`.
+4. Un evento che non nasce da una corsa, come «riporta in lavorazione», lo lascia `NULL`.
+
+⚠️ **Non è il marchio del lotto** (`lock_batch_id`): quello nasce col lotto e non cambia mai, quindi due corse dello stesso lotto
+lo condividono. Quando il runner incatena più passate in un gesto solo, ognuna ha il suo.
 
 **Query di debug:** la timeline si ricostruisce tutta da `correlation_id`
 ([esempio](#area-tecnica-esempi)).
-
-**Stato attuale e limiti:**
-
-* Il runner propaga il correlation_id a tutti e 4 gli eventi pipeline
-  (`PIPELINE_STARTED`, `STEP_COMPLETED`, `PIPELINE_COMPLETED`, `PIPELINE_ERROR`).
-* Il `PipelineStepExecutor` e i singoli `task_run` non ricevono ancora il
-  correlation_id — la correlazione a livello task va ricostruita tramite
-  `lotto_id` + `event_time`.
-* Il push commesse (`CommessaPushOrchestrator`) non popola il correlation_id.
 
 Eventi emessi dal backend:
 
@@ -1971,8 +1999,9 @@ Eventi emessi dal backend:
 | PIPELINE | `STEP_COMPLETED`     | `LottoPipelineRunner`      | Completamento singolo step                |
 | PIPELINE | `PIPELINE_COMPLETED` | `LottoPipelineRunner`      | Pipeline lotto completata                 |
 | PIPELINE | `PIPELINE_ERROR`     | `LottoPipelineRunner`      | Errore pipeline (severity ERROR)          |
-| COMMESSE | `PUSH_STARTED`       | `CommessaPushOrchestrator` | Avvio push sorgenti                       |
-| COMMESSE | `PUSH_COMPLETED`     | `CommessaPushOrchestrator` | Push completato (WARN se parziale/errore) |
+| COMMESSE | `EMITTIBILITA_FALLITA` | servizio delle commesse  | Dopo il push una commessa non è diventata emittibile (severity WARN) |
+
+Avvio ed esito del push delle commesse non sono eventi: stanno nella riga del giro, in `commesse_push_log`.
 
 Funzione DB: `vendite.fn_log_event()` — interfaccia unificata chiamata dai repository Python.
 
@@ -2069,13 +2098,13 @@ KPI minimi:
 
 ## Area tecnica — esempi
 
-**La timeline di un run pipeline** — un solo `correlation_id` (il `lock_batch_id`) tiene insieme
-start, step, completamento ed errore:
+**La timeline di un run pipeline** — un solo `correlation_id` tiene insieme
+start, step, completamento ed errore. Si legge da una riga qualunque della corsa, per esempio dal suo `PIPELINE_STARTED`:
 
 ```sql
-SELECT event_time, domain, event_code, severity, entity_type, entity_id, payload
+SELECT event_time, event_code, severity, entity_type, entity_id, payload
 FROM vendite.event_log
-WHERE correlation_id = '<uuid-del-lock-batch>'
+WHERE correlation_id = '<uuid-della-corsa>'
 ORDER BY event_time;
 ```
 

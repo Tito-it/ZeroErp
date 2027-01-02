@@ -1,132 +1,75 @@
-## 📘 Documentazione Concettuale – Funzione `vendite.fn_ricalcola_totali_preventivo(...)`
+## 📘 Documentazione Concettuale – Funzione `vendite.fn_ricalcola_totali_preventivo`
 
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-[vendite.preventivi](/dbzero/vendite/tabelle/preventivi)
-> [vendite.preventivi_righe](/dbzero/vendite/tabelle/preventivi_righe)
-> [vendite.preventivi_riepiloghi_iva](/dbzero/vendite/tabelle/preventivi_riepiloghi_iva)
-> [vendite.fn_ricalcola_riepilogo_iva_preventivo](/dbzero/vendite/funzioni/fn_ricalcola_riepilogo_iva_preventivo)
-> [vendite.trgfn_preventivi_righe_ricalcola_totali](/dbzero/vendite/funzioni/trgfn_preventivi_righe_ricalcola_totali)
+> Approfondimento tabelle:
+>
+> * [vendite.preventivi](/dbzero/vendite/tabelle/preventivi) — la testata, che riceve i totali
+> * [vendite.preventivi_riepiloghi_iva](/dbzero/vendite/tabelle/preventivi_riepiloghi_iva) — il riepilogo da cui si sommano
+>
+> Approfondimento funzioni:
+>
+> * [vendite.fn_ricalcola_riepilogo_iva_preventivo](/dbzero/vendite/funzioni/fn_ricalcola_riepilogo_iva_preventivo) — il primo passo: rifà il riepilogo
+> * [vendite.trgfn_preventivi_righe_ricalcola_totali](/dbzero/vendite/funzioni/trgfn_preventivi_righe_ricalcola_totali) — il trigger che la chiama
+>
+> Guide:
+>
+> * [Gestione preventivi](/guide/gestione-preventivi) — la testata e i suoi totali
 
 ---
 
 ### 🎯 Scopo Principale
 
-(latest review 02-05-2026)
+Aggiorna i totali della testata di un preventivo (imponibile, IVA, totale documento): rifà il riepilogo IVA, poi ne somma le righe.
 
-`vendite.fn_ricalcola_totali_preventivo(p_preventivo_id)` ricalcola i **totali
-della testata** (imponibile, IVA, totale documento) leggendo dalla tabella
-`vendite.preventivi_riepiloghi_iva` (popolata da
-`fn_ricalcola_riepilogo_iva_preventivo`). E' un **wrapper sopra** la fn
-riepilogo IVA: garantisce **single source of truth** dei totali e regola
-fiscalmente corretta (DPR 633/72 art.21 + DM 24/12/93).
-
-Invocata sia direttamente dal backend sia automaticamente dal trigger AFTER
-STATEMENT su `preventivi_righe`.
-
-> **Cambio breaking 2026-05-02**: la versione precedente arrotondava per
-> riga e poi sommava (errato fiscalmente). La nuova versione delega al
-> riepilogo aggregato per aliquota. I totali coincidono - centesimo per
-> centesimo - con quelli della fattura emessa dallo stesso preventivo.
+Restituisce il preventivo e i tre totali scritti.
 
 ---
 
-### Algoritmo
+### ⭐ I totali sono la somma del riepilogo, non delle righe
 
-1. **Guard parametro**: `p_preventivo_id` obbligatorio e `> 0`. Raise
-   `E_PARAMETRO_INVALIDO` altrimenti.
-2. **Step 1 — Ricalcola riepilogo IVA**:
-   `PERFORM vendite.fn_ricalcola_riepilogo_iva_preventivo(p_preventivo_id)`.
-   La fn fa DELETE+INSERT idempotente su `preventivi_riepiloghi_iva` con
-   group by aliquota e ROUND aggregato.
-3. **Step 2 — Calcola totali derivati**:
+Il conto fiscale si fa in un posto solo, il riepilogo IVA, che arrotonda la somma per codice IVA. I totali della testata non ricalcolano
+niente: sommano quello. Perciò imponibile e IVA della testata tornano al centesimo col riepilogo, e a parità di righe, emittente e cliente
+con quelli della fattura.
 
-   ```sql
-   v_imponibile := SUM(ri.imponibile)
-   v_iva        := SUM(ri.imposta)
-   v_totale     := v_imponibile + v_iva
-   ```
-
-   da `vendite.preventivi_riepiloghi_iva` per il `preventivo_id`.
-
-4. **Step 3 — UPDATE testata** `vendite.preventivi`:
-
-   ```sql
-   totale_imponibile, totale_iva, totale_documento
-   ```
-
-5. **RETURN** `(preventivo_id, totale_imponibile, totale_iva, totale_documento)`.
+Sommare gli importi arrotondati delle singole righe darebbe un numero diverso di qualche centesimo.
 
 ---
 
-### Firma
+### Quando scatta
 
-```sql
-vendite.fn_ricalcola_totali_preventivo(
-    p_preventivo_id vendite.preventivi.id%TYPE
-) RETURNS TABLE (
-    preventivo_id     vendite.preventivi.id%TYPE,
-    totale_imponibile vendite.preventivi.totale_imponibile%TYPE,
-    totale_iva        vendite.preventivi.totale_iva%TYPE,
-    totale_documento  vendite.preventivi.totale_documento%TYPE
-)
-```
+La chiama il trigger delle righe a ogni inserimento, modifica o cancellazione. ⛔ I totali della testata non si scrivono a mano: il primo
+cambio di riga li riscrive.
 
-`%TYPE` su parametro e RETURNS TABLE (vedi `linee-guida-sql §5`). Tipi
-concreti risolti a `(bigint, numeric, numeric, numeric)`.
+Un preventivo senza righe ha i totali a zero.
 
 ---
 
-### Parametri
+### ⚠️ Che cosa oggi non copre
 
-| Parametro         | Tipo                          | Note                                       |
-|-------------------|-------------------------------|--------------------------------------------|
-| `p_preventivo_id` | `vendite.preventivi.id%TYPE`  | ID del preventivo. Obbligatorio, `> 0`.    |
-
----
-
-### 📦 Output
-
-| Campo | Tipo | Descrizione |
-|-------|------|-------------|
-| `preventivo_id` | `vendite.preventivi.id%TYPE` | ID del preventivo ricalcolato |
-| `totale_imponibile` | `vendite.preventivi.totale_imponibile%TYPE` | `SUM(imponibile)` da riepilogo |
-| `totale_iva` | `vendite.preventivi.totale_iva%TYPE` | `SUM(imposta)` da riepilogo |
-| `totale_documento` | `vendite.preventivi.totale_documento%TYPE` | `imponibile + iva` |
+* **Le righe con quantità negativa.** Il riepilogo non le conta, e quindi nemmeno i totali: il documento vale più della somma delle righe che
+  mostra (PR-1).
 
 ---
 
-### Trigger automatico
+### Codici errore
 
-La funzione e' invocata automaticamente dai trigger STATEMENT-level su
-`preventivi_righe` (vedi `trgfn_preventivi_righe_ricalcola_totali`). Il
-ricalcolo avviene **una sola volta per ogni preventivo coinvolto**
-dall'operazione DML, anche in caso di bulk INSERT.
+* `E_PARAMETRO_INVALIDO` — identificativo del preventivo assente, zero o negativo.
 
 ---
 
-### Esempio d'uso
+### Test
 
-```sql
--- Ricalcolo esplicito (rifa anche il riepilogo IVA in cascata)
-SELECT * FROM vendite.fn_ricalcola_totali_preventivo(42);
-
--- I totali vengono aggiornati anche automaticamente al cambio righe:
-INSERT INTO vendite.preventivi_righe (preventivo_id, articolo_id, quantita, prezzo_unitario, ...)
-VALUES (42, '...', 10, 100.00, ...);
--- -> il trigger STATEMENT invoca fn_ricalcola_totali_preventivo(42) una sola volta
--- -> che a sua volta invoca fn_ricalcola_riepilogo_iva_preventivo(42)
-```
+* `db/pgtap/vendite/test-fn-ricalcola-totali-preventivo.sql` — i trigger, lo sconto, l'IVA, la cancellazione di una riga.
+* `db/pgtap/vendite/test-fn-ricalcola-riepilogo-iva-preventivo-v1.sql` — i totali uguali alla somma del riepilogo.
 
 ---
 
-### Coerenza preventivo <-> fattura emessa
+### Note di migrazione
 
-Dopo questo refactor:
-
-* `vendite.preventivi.totale_imponibile == SUM(preventivi_riepiloghi_iva.imponibile)` (centesimo per centesimo)
-* `vendite.preventivi.totale_iva == SUM(preventivi_riepiloghi_iva.imposta)` (centesimo per centesimo)
-* La fattura emessa dallo stesso preventivo (a parita' di righe e stato emittente) ha `fatture.totale_iva == preventivi.totale_iva`. Il bug "differenza centesimi" e' risolto strutturalmente.
+* 2026-05-02 — i totali si sommano dal riepilogo; prima si arrotondava ogni riga e poi si sommava.
 
 ---
 

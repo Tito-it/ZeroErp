@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/vendite/manual/vw_commesse_attivita_emittibilita.md" %}
 # 🔍 View `vw_commesse_attivita_emittibilita`
 
 > 📝 **Descrizione**

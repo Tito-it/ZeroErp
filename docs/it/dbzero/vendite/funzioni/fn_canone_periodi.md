@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/vendite/manual/fn_canone_periodi.md" %}
 # ⚙️ Funzione `fn_canone_periodi`
 
 ```sql

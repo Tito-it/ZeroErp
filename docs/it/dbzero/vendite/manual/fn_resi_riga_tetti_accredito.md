@@ -1,124 +1,89 @@
-## 📘 Documentazione Concettuale – Funzione `vendite.fn_resi_riga_tetti_accredito(...)`
+## 📘 Documentazione Concettuale – Funzione `vendite.fn_resi_riga_tetti_accredito`
 
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-> [vendite.resi_righe_accrediti](/dbzero/vendite/tabelle/resi_righe_accrediti) ·
-> [vw_resi_da_accreditare](vw_resi_da_accreditare.md) ·
-> [trgfn_resi_accrediti_guard](trgfn_resi_accrediti_guard.md) ·
-> [fn_accredita_riga_reso](fn_accredita_riga_reso.md)
+> Approfondimento tabelle:
 >
-> Brief autorevole: `docs/it/dev/work-done/2026/brief-design-note-credito-resi.md` (§12.6-ter)
+> * [vendite.resi_righe_accrediti](/dbzero/vendite/tabelle/resi_righe_accrediti) — gli accrediti a cui il tetto si applica
+> * [vendite.fatture_righe](/dbzero/vendite/tabelle/fatture_righe) — la riga rettificata, e la sua altra parte
+>
+> Approfondimento funzioni:
+>
+> * [vendite.trgfn_resi_accrediti_guard](/dbzero/vendite/funzioni/trgfn_resi_accrediti_guard) — il controllo che la legge
+> * [vendite.fn_resi_da_accreditare](/dbzero/vendite/funzioni/fn_resi_da_accreditare) — da dove viene l'accredito dovuto
+> * [vendite.fn_accredita_riga_reso](/dbzero/vendite/funzioni/fn_accredita_riga_reso) — tiene il tetto della merce, leggendolo dalla coda
 
 ---
 
 ### 🎯 Scopo Principale
 
-(rev 2026-09-21 — il tetto si legge per documento · rev 2026-08-18)
+Dice quanto si può accreditare di una riga di reso contro una riga di fattura, leggendo sopra la policy di riga.
 
-I **due tetti** di un accredito, letti **sopra la RLS**:
+Porta due misure, in unità diverse, e l'elenco delle righe di fattura su cui la seconda si misura.
 
-| Colonna | Cosa dice | Unità | Chi la consuma |
-|---|---|---|---|
-| `accredito_dovuto` | quanti pezzi il conto della merce dichiara accreditabili per quella riga di reso | **unità padre** (merce) | `fn_accredita_riga_reso`, come uguaglianza |
-| `qta_riga_fattura` | quanti pezzi ha fatturato la riga di fattura che si sta rettificando | unità di **riga di fattura** | `trgfn_resi_accrediti_guard`, come tetto |
+| Che cosa | Unità | Chi la legge |
+| --- | --- | --- |
+| i pezzi che la riga di fattura ha fatturato | quella della riga di fattura | il controllo degli accrediti, come tetto |
+| le righe di fattura che compongono quel numero | — | lo stesso controllo, che somma gli accrediti su tutte |
+| l'accredito dovuto per la riga di reso | merce (unità padre) | nessuno, oltre ai test |
 
-⭐ **Le due misure sono in unità diverse, e non è un dettaglio**: su un articolo
-composito tre righe di documento valgono **una** unità di merce. È il motivo per
-cui i due numeri escono insieme ma vengono consumati da due presidi diversi —
-vedi [trgfn_resi_accrediti_guard](trgfn_resi_accrediti_guard.md).
+⭐ Le unità contano: su un articolo composito tre righe di fattura valgono **una** unità di merce.
 
 ---
 
-### 🔴 Perché è `SECURITY DEFINER`
+### L'accredito dovuto si calcola, e nessuno lo usa
 
-Perché i suoi consumatori sono **un guard e una funzione madre**, e sotto RLS
-una riga fuori perimetro si legge come «non c'è».
-
-`vendite.fatture_righe` e `vendite.resi` hanno policy attive. Se la riga di
-fattura da accreditare stesse fuori dal perimetro di chi scrive, la lettura
-tornerebbe zero righe — e un tetto letto come zero **smette di dire la verità**:
-blocca a sproposito, o (con un confronto indeterminato, senza `COALESCE`) tace e
-lascia passare.
-
-È esattamente il difetto già visto in
-`trgfn_resi_righe_guard_origine_coerente`, e la cura è la stessa: **la riga
-correlata si legge da una `SECURITY DEFINER`**.
-
-⚠️ **Con `search_path` fissato** (`pg_catalog, pg_temp`): una `SECURITY
-DEFINER` senza è dirottabile — un chiamante può anteporre uno schema suo e far
-risolvere i nomi altrove. È il pattern già usato da `script.fn_job_run_start`.
-
-⭐ **Non è un buco di sicurezza.** La funzione restituisce **due numeri** e gli id
-delle parti della riga che chi chiama ha già nominato. Chi può chiamarla sta già scrivendo su quella riga di reso.
+Il verbo che accredita legge il dovuto direttamente dalla coda, non da qui. Il controllo degli accrediti usa solo il tetto della riga di fattura. La coda del documento si calcola comunque a ogni riga scritta fra gli accrediti: su un kit, una volta per componente. (RE-8)
 
 ---
 
-### 🔄 rev 2026-09-21 — il tetto si legge PER DOCUMENTO (D14, giro 2 — D3)
+### La riga spezzata dal plafond vale con la sua altra parte
 
-ChangeSet `20260921-31`. `accredito_dovuto` veniva da `vw_resi_da_accreditare`
-— la coda di **tutti** i resi — e questa funzione la pagava **a ogni riga
-scritta sul ponte** (è chiamata da `trgfn_resi_accrediti_guard`) e dalla madre.
-Ora legge [`fn_resi_da_accreditare`](fn_resi_da_accreditare.md) col seme del
-DDT della riga resa: la coda di quel documento, stesso numero.
-
-Resta `SECURITY DEFINER` con il `search_path` fissato, e la ragione non cambia:
-dentro la `DEFINER` la funzione a valle — `INVOKER` — gira come l'owner, cioè
-**sopra la RLS**, esattamente com'era la vista letta da qui. I corpi
-`BEGIN ATOMIC` hanno i nomi risolti alla creazione, quindi il `search_path`
-stretto non li tocca.
-
-⚠️ Su una riga di reso inesistente il seme è `'{}'` (`COALESCE`), non `NULL`:
-zero righe e tetto 0 **senza** scandire la coda di tutti. Un array `NULL`
-sarebbe «tutta la coda», pagata per rispondere 0.
+Una riga che una dichiarazione d'intento ha coperto in parte sta in fattura su due righe. I pezzi fatturati sono la somma, e gli identificativi escono tutti e due, qualunque delle due sia stata chiesta.
 
 ---
 
-### ⛔ rev 2026-10-11 — si pianifica una volta (`plan_cache_mode`)
+### ⭐ Perché legge sopra la policy
 
-ChangeSet `20261011-42`. La funzione porta `SET plan_cache_mode =
-force_generic_plan` **accanto** a `SET search_path`. Dentro di lei la coda per
-documento si incorpora in una query grande con un seme che dipende dal
-parametro: in modo `auto` la plancache la ripianificava a ogni chiamata, cioè a
-ogni riga scritta sul ponte.
+La legge un controllo, e sotto la policy una riga fuori perimetro si legge come «non c'è». Un tetto letto così non dice più la verità: blocca a sproposito, o, con un confronto indeterminato, lascia passare.
 
-La clausola sta **qui** e non sul guard né sul verbo: sulla funzione vale solo
-per le sue query, mentre il piano generico imposto a tutto l'`INSERT` del ponte
-rallenta il resto di quel percorso.
+Gira quindi coi permessi del proprietario, e anche la coda che chiama al suo interno gira così. Il percorso degli schemi è fissato: senza, un chiamante potrebbe far risolvere i nomi altrove.
 
-⚠️ È una proprietà **invisibile nel corpo**: un `CREATE OR REPLACE` che non la
-ripete la perde, senza errore e con gli stessi risultati. Presidio:
-`db/pgtap/script/test-plan-cache-mode-piano-generico-v1.sql`. Misura e
-decisione: `brief-db-plancache-funzioni-con-query-incorporate` §5bis.
+Non è un buco: restituisce due numeri e gli identificativi delle parti di una riga che chi chiama ha già nominato.
 
 ---
 
-### ⚠️ Zero, non `NULL`, sull'assenza
+### ⚠️ Zero, non vuoto, quando la riga non c'è
 
-È il valore **fail-closed**: una riga fuori dalla coda ha accredito dovuto `0`, e
-qualunque quantità positiva lo supera. Con `NULL` il confronto del guard sarebbe
-indeterminato e **non bloccherebbe**.
+È il valore che rifiuta: qualunque quantità positiva lo supera. Con un valore vuoto il confronto sarebbe indeterminato e il controllo non bloccherebbe.
+
+Anche la coda si chiede con un elenco **vuoto** di bolle, non con un elenco mancante: quello vorrebbe dire «tutta la coda», calcolata per rispondere zero.
 
 ---
 
-### Parametri
+### ⚠️ Il piano si prepara una volta sola
 
-| Parametro | Tipo | Note |
-|---|---|---|
-| `p_resi_riga_id` | `vendite.resi_righe.id%TYPE` | la riga di reso |
-| `p_fattura_riga_id` | `vendite.fatture_righe.id%TYPE` | la riga di fattura da rettificare |
+La funzione impone il piano generico alle sue interrogazioni. Senza, il database ripianificherebbe la coda del documento a ogni riga scritta.
 
-### 📦 Output
+È una proprietà che **non si vede nel corpo**: chi ricrea la funzione senza ripeterla la perde, senza errori e con gli stessi risultati. Sta qui e non sul controllo o sul verbo, perché imposto a tutta la scrittura rallenterebbe il resto.
 
-Una riga sola.
+---
 
-Una riga di fattura che il plafond ha coperto in parte vale con la sua altra parte: `qta_riga_fattura` è la somma, e
-`righe_fattura` porta gli id di tutte, su cui il guard somma gli accrediti.
+### Test
 
-| Colonna | Tipo |
-|---|---|
-| `accredito_dovuto` | `vendite.resi_righe_accrediti.qta_partita%TYPE` |
-| `qta_riga_fattura` | `vendite.fatture_righe.qta%TYPE` |
-| `righe_fattura` | `bigint[]`: id di `vendite.fatture_righe`; vuoto se la riga non c'è |
+* `db/pgtap/vendite/test-fn-resi-da-accreditare-chiusura-v1.sql` — i tetti di due resi sulla stessa riga di bolla, e quello della riga di fattura.
+* `db/pgtap/vendite/test-accredita-riga-spezzata-plafond-v1.sql` — il tetto sulla riga spezzata.
+* `db/pgtap/script/test-plan-cache-mode-piano-generico-v1.sql` — il piano generico.
+
+---
+
+### Note di migrazione
+
+* 2026-08-18 — nasce con la nota di credito dei resi.
+* 2026-09-21 — il dovuto si legge dalla coda del documento; prima si calcolava la coda di tutti i resi.
+* 2026-10-11 — piano generico (brief-db-plancache-funzioni-con-query-incorporate).
 
 ---
 

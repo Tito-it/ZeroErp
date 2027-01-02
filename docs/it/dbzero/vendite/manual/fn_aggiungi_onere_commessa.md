@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_aggiungi_onere_commessa`
 
-> **Ultimo aggiornamento**: 10 novembre 2026
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
 > 👀 **Vedi anche**
 >
@@ -45,13 +45,14 @@ Usabile da un endpoint interattivo **o** da un processo automatico autorizzato.
   il discriminatore portante è `tipo_movimento = 'ONERE'` (+ causale + `segment_key` `MAN:`).
 * **`quantita = 1`, importo solo positivo**: il prezzo È l'importo dell'onere.
 * **Il fattore non lo scrive la porta**: lo legge la tabella alla data dell'onere, per l'unità
-  dell'articolo-onere (1 se è la sua base). Prima la porta scriveva 1 a qualunque unità.
+  dell'articolo-onere (1 se è la sua base).
 * **`segment_key`** dedicata: `MAN:<commessa>:<progressivo>` (non si incrocia con i segment di
   push, che cominciano col codice del tipo del documento: `ORDINE_VENDITA:`, `DDT_VENDITA:`…).
 * **`istanza_utility_id` e `tipo_doc_fiscale_id` obbligatori** (contesto reale): la riga nasce
   `APPROVATA` + `NON_EMESSA` = emittibile, quindi il `tipo_doc` deve essere valorizzato.
-* Riusa `fn_upsert_commessa_attivita` (idempotenza su `segment_key`) ed è il **primo writer** di
-  `commesse_attivita_log` (evento `ONERE_AGGIUNTO`, dettaglio pieno per audit).
+* Riusa `fn_upsert_commessa_attivita` (idempotenza su `segment_key`) e scrive il suo evento in
+  `commesse_attivita_log` (`ONERE_AGGIUNTO`, dettaglio pieno per audit).
+* **La commessa deve essere modificabile**: lo controlla la madre che scrive la riga.
 
 ---
 
@@ -104,6 +105,14 @@ La funzione restituisce l'`id` della riga di commessa creata.
 
 ---
 
+### ⚠️ Che cosa oggi non copre
+
+* **L'onere da solo non basta a fatturare.** La porta accetta una commessa vuota e la riga nasce approvata, quindi
+  la commessa può anche diventare pronta. L'emissione però pretende che almeno un documento sia entrato in commessa
+  (la sorgente `ROOT`), e si ferma con un errore che non lo spiega (CO-7).
+
+---
+
 ### Codici errore
 
 | Codice | Quando |
@@ -111,6 +120,7 @@ La funzione restituisce l'`id` della riga di commessa creata.
 | `E_PARAMETRO_INVALIDO` | `commessa_id` / `istanza_utility_id` / `tipo_doc_fiscale_id` `NULL` o `<= 0` |
 | `E_ONERE_IMPORTO_NON_VALIDO` | `importo` `NULL` o `<= 0` |
 | `E_ONERE_ARTICOLO_MANCANTE` | `p_articolo_onere_id` inesistente, non attivo, o senza causale (non è un onere) |
+| `E_COMMESSA_NON_TROVATA` · `E_COMMESSA_NON_MODIFICABILE` | Dalla madre: la commessa non c'è, o il suo stato non ammette righe nuove |
 | `E_ONERE_SEGMENT_DUPLICATO` | La scrittura ha **aggiornato** una riga esistente invece di crearne una nuova (collisione di `segment_key`). Non deve mai accadere: è la rete di sicurezza contro la sovrascrittura silenziosa. Rimedio: ripetere l'operazione. |
 
 ---

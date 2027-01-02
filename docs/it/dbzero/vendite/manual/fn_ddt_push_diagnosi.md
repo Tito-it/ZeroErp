@@ -1,172 +1,121 @@
-## Documentazione Concettuale – Funzione `vendite.fn_ddt_push_diagnosi(p_ddt_id)`
+## 📘 Documentazione Concettuale – Funzione `vendite.fn_ddt_push_diagnosi`
 
-> **Ultimo aggiornamento**: 3 novembre 2026
-
-> **Vedi anche**
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
-> [vendite.ddt](/dbzero/vendite/tabelle/ddt)
-> [vendite.ddt_righe](/dbzero/vendite/tabelle/ddt_righe)
-> [vendite.fn_list_ddt_da_pushare](/dbzero/vendite/funzioni/fn_list_ddt_da_pushare) — **deriva** da questa funzione
-> [script.fn_available_actions_ddt](/dbzero/script/funzioni/fn_available_actions_ddt) — la legge una volta
-> [script.fn_get_stato_push_segment](/dbzero/script/funzioni/fn_get_stato_push_segment)
-> [vendite.fn_partite_merce](/dbzero/vendite/funzioni/fn_partite_merce) — la partita, per documento
+> 👀 **Vedi anche**
+>
+> Approfondimento tabelle:
+>
+> * [vendite.ddt](/dbzero/vendite/tabelle/ddt) — la bolla, con lo stato, la causale e il cliente
+> * [vendite.ddt_righe](/dbzero/vendite/tabelle/ddt_righe) — le righe giudicate
+>
+> Approfondimento funzioni:
+>
+> * [vendite.fn_list_ddt_da_pushare](/dbzero/vendite/funzioni/fn_list_ddt_da_pushare) — le righe da mandare in commessa, che deriva da qui
+> * [script.fn_available_actions_ddt](/dbzero/script/funzioni/fn_available_actions_ddt) — il pulsante dell'invio e il suo motivo
+> * [vendite.fn_partite_merce](/dbzero/vendite/funzioni/fn_partite_merce) — quanta merce resta da fatturare
+> * [script.fn_get_stato_push_segment](/dbzero/script/funzioni/fn_get_stato_push_segment) — se la riga è già in commessa o già fatturata
+> * [vendite.fn_ddt_trigger_ordine_testata](/dbzero/vendite/funzioni/fn_ddt_trigger_ordine_testata) — quando fattura l'ordine dietro la bolla
+>
+> Guide:
+>
+> * [Gestione DDT](/guide/gestione-ddt) — l'invio a commessa visto dall'operatore
 
 ---
+
 ### 🎯 Scopo Principale
 
-`vendite.fn_ddt_push_diagnosi(...)` è la **fonte unica dell'eleggibilità al push
-a commessa**. Per ogni riga attiva di un DDT risponde a *perché questa riga non
-è inviabile a commessa?* — `motivo = NULL` se è eleggibile, altrimenti **il**
-motivo di esclusione, per precedenza — ed espone i quattro fatti che servono a
-chi agisce su quella risposta: il billing account, la riga d'ordine sorgente, lo
-stato-push del segmento e la **dose** da spingere.
+Dice, per ogni riga attiva di bolla, perché non può andare in commessa: nessun motivo se ci può andare, altrimenti quello che conta di più.
+Con la risposta dà quanto mandarne.
 
-Nasce per sciogliere un catch-all: un DDT non inviabile riceveva sempre lo
-stesso messaggio — «dev'essere spedito o consegnato» — vero per una causa e
-falso per le altre. Oggi è anche il posto **dove l'eleggibilità sta scritta**:
-il lister che alimenta il push non ripete i predicati, li legge da qui.
-
-⛔ **Un predicato di eleggibilità nuovo si aggiunge qui, come rank.** Nel lister
-non c'è più un posto dove metterlo.
+Vale per una bolla sola o per tutte.
 
 ---
 
-### Le cause, con precedenza
+### ⛔ La fonte unica dell'eleggibilità
 
-`motivo_rank` è la precedenza: più basso = più forte. Quando una riga ricadrebbe
-in più cause, vince quella di rank minore; quando le righe di uno stesso DDT
-ricadono in cause diverse, chi consuma la funzione prende il **minimo** rank.
+L'elenco che alimenta l'invio a commessa non ripete le regole: prende da qui le righe senza motivo. Il pulsante sulla bolla legge la stessa
+risposta. Le righe che partono e quelle dichiarate pronte sono quindi le stesse per costruzione.
 
-La precedenza è a **due livelli**: prima le cause di **documento** (valgono per
-tutto il DDT), poi le cause di **riga**. I motivi della partita (7–10) stanno
-apposta **prima** del contatore: una partita senza conto ha dose zero, e il
-contatore scatterebbe per primo mascherando la ragione vera.
+Una regola nuova si aggiunge qui, al suo posto nella precedenza. Altrove non c'è un posto dove metterla.
 
-| rank | `motivo` | tipo | significato |
-| --- | --- | --- | --- |
-| 1 | `DDT_ANNULLATO` | documento | il DDT è annullato (documento morto) |
-| 1 | `DDT_RESO` | documento | la merce è tutta tornata indietro |
-| 2 | `DDT_SOLO_TRASPORTO` | documento | causale non fatturabile **o assente**: accompagna la merce senza fatturare (DL-28) |
-| 3 | `DDT_SENZA_BA` | documento | nessun billing account risolvibile — né in testata né dall'ordine sorgente — **o non visibile** a chi legge (la tabella ha RLS) |
-| 4 | `DDT_ROUTED` | riga | riga già instradata: `segment` è `ALLOCATA` o `EMESSA` |
-| 5 | `DDT_MERCE_IN_VIAGGIO` | riga | lo stato è precedente al trigger dell'ordine (o, senza ordine, non è spedito/consegnato) |
-| 6 | `DDT_FATTURA_DA_ORDINE` | riga | l'ordine sorgente fattura alla conferma (regola XOR): il DDT non transita mai in commessa |
-| 7 | `DDT_RICONSEGNA` | riga | riga di ri-consegna: la merce è già contata sulla partita d'origine |
-| 8 | `DDT_NON_FATTURABILE` | riga | la partita non conta ai fini della fatturazione |
-| 9 | `DDT_NON_MISURABILE` | riga | kit di cui non si ricostruisce la quantità del padre |
-| 10 | `DDT_SENZA_PARTITA` | riga | nessuna partita (DDT sotto `EMESSO`): fallback, perché una riga non spingibile non deve **mai** uscire con `motivo = NULL` |
-| 11 | `DDT_CONTATORE` | riga | c'è un conto ed è ≤ 0: quantità già coperta per altra via |
-
-I motivi 7–9 non ri-derivano niente: sono la colonna `stato` della partita,
-che è già la decomposizione di «differenza vuota» nelle sue cause.
+La funzione **spiega** l'esclusione, non la fa sparire: una riga che non può andare esce lo stesso, col suo motivo.
 
 ---
 
-### Il ramo della riga-onere (rev 2026-11-03)
+### I motivi, in ordine di precedenza
 
-Dal `20261103-39` (brief-db-addebito-trasporto-ordine §8.1, §8.3) la riga-onere
-(`script.fn_natura_e_merce` falso sulla natura congelata) non ha partita di merce:
+Se una riga ne ha più d'uno, vince il più alto in tabella. Per la bolla intera, chi legge prende il più alto fra quelli delle righe.
 
-* le rank 7–11 (ri-consegna, non fatturabile, non misurabile, senza partita, contatore) non la
-  guardano, e la dose è la quantità della riga (l'anti doppione resta il segmento, rank 4);
-* le rank 1–6 valgono come per la merce. Per l'onere **senza legame** (scritto a mano) il trigger di
-  fatturazione si legge dall'ordine sorgente della **testata**: sulla bolla di un ordine che fattura
-  alla conferma è `DDT_FATTURA_DA_ORDINE` (prima risultava pushabile). Con il legame (copiato
-  dall'ordine) il trigger resta quello del legame.
-  Quel trigger di testata lo dà il building block `vendite.fn_ddt_trigger_ordine_testata`
-  (`20261103-43`/`-44`), lo stesso che usa la check di emissione: una sede sola.
-
-Sulle righe di merce nulla cambia (prova pre-apply: diagnosi e lister identici prima e dopo, su una
-popolazione costruita di bolle di sola merce).
-
-### I quattro fatti esposti
-
-Oltre a `ddt_id`, `riga_id`, `motivo_rank` e `motivo`, ogni riga porta ciò che
-la funzione ha già dovuto calcolare per giudicare — e che chi agisce non deve
-ricalcolare:
-
-| colonna | cos'è | chi la usa |
+| Ordine | Motivo | Significa |
 | --- | --- | --- |
-| `billing_account_id` | il BA della riga: testata, altrimenti l'ordine sorgente; letto attraverso `anagrafiche.billing_account`, quindi `NULL` anche quando esiste ma chi legge non lo vede | il lister (proiezione, filtro per BA) |
-| `ordine_riga_id` | la riga d'ordine sorgente: il **primo fulfillment per id**. È l'unica sede di questa regola | il lister (ordine, prezzo e valuta sorgente, per chiave) |
-| `segment` | `LIBERA` / `ALLOCATA` / `EMESSA` da [`fn_get_stato_push_segment`](/dbzero/script/funzioni/fn_get_stato_push_segment) | la capability (precedenza *già inviato* / *già fatturato*) |
-| `quantita_push` | la **dose**: `GREATEST(0, LEAST(quantita della riga, differenza della partita))` — calcolata una volta, giudicata dal rank 11 e proiettata dal lister | il lister (`quantita`, e `qta_operativa` in proporzione) |
+| 1 | `DDT_ANNULLATO`, `DDT_RESO` | la bolla è annullata, o la merce è tornata tutta |
+| 2 | `DDT_SOLO_TRASPORTO` | la causale non è fatturabile, o manca |
+| 3 | `DDT_SENZA_BA` | la testata non ha il cliente, oppure chi legge non lo vede |
+| 4 | `DDT_ROUTED` | la riga è già in commessa, o già fatturata |
+| 5 | `DDT_MERCE_IN_VIAGGIO` | la bolla non è ancora allo stato in cui l'ordine fattura; senza ordine, non è ancora spedita |
+| 6 | `DDT_FATTURA_DA_ORDINE` | l'ordine dietro fattura alla conferma: la bolla non fattura mai |
+| 7 | `DDT_RICONSEGNA` | è una riconsegna: la merce è già contata sulla bolla d'origine |
+| 8 | `DDT_NON_FATTURABILE` | la partita non si fattura |
+| 9 | `DDT_NON_MISURABILE` | è un kit di cui non si ricostruisce la quantità |
+| 10 | `DDT_SENZA_PARTITA` | la merce non è ancora partita |
+| 11 | `DDT_CONTATORE` | non resta niente da fatturare: la quantità è già coperta |
+
+I primi tre valgono per tutta la bolla, gli altri per la riga. I motivi della partita stanno **prima** del contatore perché una partita senza conto dà
+quantità zero: il contatore scatterebbe per primo e coprirebbe la ragione vera.
 
 ---
 
-### Chi ne deriva, chi la legge
+### ⭐ Il cliente è quello della testata
 
-- [`vendite.fn_list_ddt_da_pushare`](/dbzero/vendite/funzioni/fn_list_ddt_da_pushare)
-  **deriva** da qui: `FROM fn_ddt_push_diagnosi(p_ddt_id) WHERE motivo IS NULL`,
-  più i suoi filtri di chiamata (competenza, BA, limit) e la proiezione dei
-  campi per la pipeline. Le righe che il push alimenta e quelle che questa
-  funzione dichiara eleggibili sono la **stessa query**: non c'è un'equivalenza
-  da tenere, c'è una derivazione.
-- [`script.fn_available_actions_ddt`](/dbzero/script/funzioni/fn_available_actions_ddt)
-  la legge **una volta**, con una `SELECT` aggregata: `can_push_commessa` =
-  esiste una riga con `motivo NULL` (vero per costruzione, perché il push legge
-  la stessa cosa); altrimenti, **prima** del motivo, la precedenza sul segmento
-  (`ALLOCATA` → `DDT_GIA_INVIATO`, `EMESSA` → `DDT_GIA_FATTURATO`); altrimenti
-  il motivo a rank minimo, mappato per **stringa** — rinumerare non la rompe, e
-  il suo `CASE` ha un `ELSE` che fa cadere i motivi nuovi nel generico. Dà un
-  ramo proprio a `SOLO_TRASPORTO`, `MERCE_IN_VIAGGIO`, `FATTURA_DA_ORDINE`;
-  gli altri finiscono in `DDT_NON_PUSHABILE`.
+Il cliente della riga è uno, quello scritto sulla bolla. Non si va a cercarlo sull'ordine: la bolla nata da un ordine lo ha già preso da lì quando è
+nata. Un cliente che chi legge non vede vale come mancante.
 
 ---
 
-### Come è costruita
+### Quanto mandarne
 
-Il corpo è `BEGIN ATOMIC`: le dipendenze — `fn_partite_merce`,
-`fn_get_stato_push_segment`, le tabelle e i cataloghi — stanno in `pg_depend`,
-quindi una rinomina a monte viene **rifiutata** dal catalogo invece di lasciare
-una funzione morta (il presidio dei riferimenti morti compila solo il plpgsql).
-`SECURITY INVOKER`: la RLS resta di chi legge.
+La quantità è la più piccola fra quella della riga e ciò che la partita ha ancora da fatturare, e non scende sotto zero. Si calcola qui una volta: il
+contatore la giudica, e l'elenco per la commessa la usa così com'è.
 
-Il documento chiesto è un **seme a due rami** (`d.id = p_ddt_id` in `UNION ALL`
-con `p_ddt_id IS NULL`), mai `p IS NULL OR …`: in piano generico — ed è il caso,
-perché lister e capability sono plpgsql — quell'`OR` sarebbe una scansione
-intera di `vendite.ddt` sotto policy, mentre il ramo «tutti» con un predicato
-senza colonne diventa un *One-Time Filter* e non viene nemmeno eseguito. La
-partita si legge da [`fn_partite_merce`](/dbzero/vendite/funzioni/fn_partite_merce)
-con il DDT come seme: la **chiusura** del documento, non le partite di tutti.
-
-Ciò che esclude è un `LEFT JOIN` con una rank sotto: la funzione deve
-**spiegare** l'esclusione, non ripeterla. Il perimetro sono le righe **attive**
-del documento: una riga disattivata non è una riga del documento, per questa
-funzione come per la partita e per il lister.
+Con la risposta escono anche il cliente, la riga d'ordine da cui viene il prezzo (la prima, se ne evade più d'una) e lo stato della riga verso la
+commessa: libera, già assegnata, già emessa.
 
 ---
 
-### Input / Output
+### La riga-onere
 
-- **Input**: `p_ddt_id` (opzionale). Se valorizzato, il solo DDT chiesto (uso
-  della capability e del lister per documento). Se `NULL`, tutte le righe
-  attive dei DDT del sistema (lista push, cockpit).
-- **Output**: una riga per ogni riga attiva considerata — `ddt_id`, `riga_id`,
-  `motivo_rank` (`NULL` se eleggibile), `motivo` (`NULL` se eleggibile),
-  `billing_account_id`, `ordine_riga_id`, `segment`, `quantita_push`.
+Un onere (trasporto, spese) non è merce: non ha una partita. I motivi dal 7 all'11 non lo guardano, e la quantità è quella della riga. Che non vada due
+volte lo garantisce il motivo 4.
 
-⚠️ Una colonna nuova nel `RETURNS TABLE` è `DROP FUNCTION` + rigenera
-(`CREATE OR REPLACE` non cambia il tipo di ritorno): oggi nessuna vista dipende
-da questa funzione, e i chiamanti sono plpgsql.
+Un onere scritto a mano non ha il legame con l'ordine, quindi il momento della fatturazione si legge dall'ordine dietro la **testata**: su una bolla di un
+ordine che fattura alla conferma, quell'onere non andrebbe mai in commessa, e il motivo lo dice. Lo stesso controllo lo fa l'emissione, con la stessa funzione.
 
 ---
 
-### Presidio
+### ⚠️ La forma della lettura
 
-`db/pgtap/script/test-fn-available-actions-ddt-reason-catch-all-v1.sql` (16),
-a casi **costruiti** — non confronta la popolazione: l'eleggibile letto a tre
-voci (diagnosi, lister, capability), `ALLOCATA` ed `EMESSA` sul segmento, la
-precedenza del segmento sul documento annullato, le cause del catch-all, la
-coerenza rank ↔ motivo e delle quattro colonne esposte, il pin di **forma**
-(il lister nomina questa funzione e nessun predicato suo; la capability legge
-solo questa; il corpo è `BEGIN ATOMIC` e non `DEFINER`), lo scope sotto RLS.
+La bolla chiesta e «tutte» sono due rami separati, per non leggere la tabella intera quando se ne chiede una. La partita si chiede per quella bolla, non
+per tutte. Il corpo è registrato nel catalogo con le sue dipendenze, così una rinomina a monte è rifiutata invece di lasciare la funzione rotta. Gira con i
+permessi di chi legge.
 
 ---
 
-> **Brief**: `brief-db-ddt-reason-push-catch-all.md` §3 (Decisione A) — la
-> nascita; `brief-db-partita-merce-per-documento.md` §2-bis.8 e §10 — la
-> fonte unica (D4, forma B2) e la partita per documento (D14).
-> **Changeset**: `20260719-15` (nascita), `20260818-20` (riallineata alla
-> partita), `20260921-24` (la partita come seme), `20260921-32` (fonte unica:
-> `BEGIN ATOMIC`, le quattro colonne, il seme in `UNION ALL`).
+### Test
+
+* `db/pgtap/script/test-fn-available-actions-ddt-reason-catch-all-v1.sql` — la stessa risposta da diagnosi, elenco e pulsante, le precedenze, il perimetro.
+* `db/pgtap/vendite/test-fn-list-ddt-da-pushare-contatore-v1.sql` — la quantità e il contatore.
+* `db/pgtap/vendite/test-fn-ddt-trigger-ordine-testata-v1.sql` — l'ordine dietro la testata.
+
+---
+
+### Note di migrazione
+
+* 2026-07-19 — nasce per dire la ragione vera: prima ogni bolla non inviabile riceveva «dev'essere spedita o consegnata»
+  (brief-db-ddt-reason-push-catch-all).
+* 2026-09-21 — diventa la fonte unica, e l'elenco ne deriva (brief-db-partita-merce-per-documento).
+* 2026-11-03 — la riga-onere ha il suo ramo (brief-db-addebito-trasporto-ordine).
+
+---
+
+{% include-markdown "signature-core.md" %}

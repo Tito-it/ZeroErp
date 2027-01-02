@@ -1,23 +1,38 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_preventivo_proietta_stato_smistamento`
 
-> **Ultimo aggiornamento**: 15 novembre 2026
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
 > 👀 **Vedi anche**
 >
-**Approfondimento funzioni:**
+> Approfondimento tabelle:
 >
-• [vendite.fn_preventivo_ha_residuo_ordine](/dbzero/vendite/funzioni/fn_preventivo_ha_residuo_ordine) — la strada della merce  
-> • [vendite.fn_preventivo_ha_residuo_commessa](/dbzero/vendite/funzioni/fn_preventivo_ha_residuo_commessa) — la strada dei servizi  
-> • [vendite.trgfn_commesse_attivita_proietta_stato_preventivo](/dbzero/vendite/funzioni/trgfn_commesse_attivita_proietta_stato_preventivo) — chi la chiama dalla commessa  
-> • [vendite.fn_ordine_proietta_stato_evasione](/dbzero/vendite/funzioni/fn_ordine_proietta_stato_evasione) — la gemella dell'ordine  
-> • [vendite.fn_preventivo_in_smistamento](/dbzero/vendite/funzioni/fn_preventivo_in_smistamento) — da dove si parte  
+> * [vendite.preventivi](/dbzero/vendite/tabelle/preventivi) — il documento di cui si aggiorna lo stato
+>
+> Approfondimento funzioni:
+>
+> * [vendite.fn_preventivo_ha_residuo_ordine](/dbzero/vendite/funzioni/fn_preventivo_ha_residuo_ordine) — la strada della merce
+> * [vendite.fn_preventivo_ha_residuo_commessa](/dbzero/vendite/funzioni/fn_preventivo_ha_residuo_commessa) — la strada dei servizi
+> * [vendite.fn_preventivo_in_smistamento](/dbzero/vendite/funzioni/fn_preventivo_in_smistamento) — da dove si parte
+> * [vendite.trgfn_commesse_attivita_proietta_stato_preventivo](/dbzero/vendite/funzioni/trgfn_commesse_attivita_proietta_stato_preventivo) — chi la chiama dalla commessa
+> * [vendite.fn_ordine_proietta_stato_evasione](/dbzero/vendite/funzioni/fn_ordine_proietta_stato_evasione) — la gemella dell'ordine
+>
+> Guide:
+>
+> * [Gestione preventivi](/guide/gestione-preventivi) — quando il preventivo diventa evaso
+> * [Gestione commesse](/guide/gestione-commesse) — che cosa riapre l'annullo di una commessa
 
 ---
 
 ### 🎯 Scopo Principale
 
-Lo stato di un preventivo accettato dice **se è stato smistato**. Ogni riga va da
-una parte sola: la merce nell'ordine, i servizi in commessa.
+Porta un preventivo nello stato che il suo smistamento dice: evaso quando tutte le righe sono andate a destinazione, di nuovo accettato
+quando una torna da smistare.
+
+---
+
+### La regola
+
+Ogni riga va da una parte sola: la merce nell'ordine, i servizi in commessa.
 
 | Stato di oggi | Residuo su almeno una strada? | Diventa |
 | --- | --- | --- |
@@ -25,50 +40,64 @@ una parte sola: la merce nell'ordine, i servizi in commessa.
 | `EVASO` | sì | lo stato di accettazione |
 | qualunque altro | — | niente |
 
-Lo **stato di accettazione** è quello che `config.stati_doc_preventivi` marca con la colonna
-`accettazione` (oggi `ACCETTATO`): è lo stesso da cui la capability e
-`vendite.fn_push_preventivo_a_ordine` aprono lo smistamento, quindi la proiezione parte da
-dove il push lavora. `EVASO` invece si nomina col codice: è la destinazione del processo, come
-la nomina la riga della matrice.
-
-Da dove si parte (lo stato di accettazione o `EVASO`) lo dice
-[`vendite.fn_preventivo_in_smistamento`](/dbzero/vendite/funzioni/fn_preventivo_in_smistamento), la stessa
-risposta che la capability del preventivo espone in `in_smistamento`.
-
-La stessa regola vale **all'andata** (lo smistamento svuota le strade) e **al
-ritorno** (annullare l'ordine o la commessa riapre una strada).
+La stessa regola vale **all'andata**, quando lo smistamento svuota le strade, e **al ritorno**, quando annullare l'ordine o la commessa ne
+riapre una. Un preventivo che non esiste non è un errore: non succede niente.
 
 ---
 
-### Chi la chiama
+### Quali stati, e come si riconoscono
 
-| Strada | Chiamante |
+Lo stato di accettazione è quello che il vocabolario marca con la colonna `accettazione`: lo stesso da cui la capability e lo smistamento
+verso l'ordine aprono il lavoro, quindi la proiezione parte da dove lo smistamento lavora.
+
+`EVASO` si nomina col codice: è la destinazione del processo, come la nomina la riga della matrice.
+
+---
+
+### ⭐ Una sede sola
+
+La chiamano tutte le strade che muovono un residuo:
+
+* lo smistamento verso l'ordine;
+* l'annullo dell'ordine, che libera le righe del preventivo;
+* il trigger sulle righe di commessa: invio, ritiro, annullo della commessa.
+
+Chi aggiunge una strada nuova chiama questa funzione, e non riscrive la regola.
+
+---
+
+### È il verbo dei passaggi di processo
+
+L'andata e ritorno fra accettato ed evaso non si chiede a mano: nella matrice sono passaggi di processo, e li scrive solo questa funzione,
+attraverso la porta dei documenti. Il passaggio lo giudica comunque il guard di transizione.
+
+Per passare dalla porta gira coi diritti del proprietario. Non controlla il perimetro: lo stato è la conseguenza dei residui, non una scelta
+di chi chiama, e il perimetro di chi agisce lo controllano i chiamanti.
+
+---
+
+### Codici errore
+
+| Codice | Quando |
 | --- | --- |
-| smistamento verso l'ordine | `vendite.fn_push_preventivo_a_ordine` (sezione 8) |
-| annullo dell'ordine | `vendite.fn_documento_ritira_legami` (§4b) |
-| invio in commessa, ritiro delle righe, annullo della commessa | il trigger sulle righe di commessa |
-
-⭐ **Una sede sola.** Fino al 2026-10-12 la regola stava in tre posti su due
-livelli: le due copie del DB e il passaggio a `EVASO` che il backend faceva dopo
-l'invio in commessa, «se riusciva». D-10 di Tid: o tutto nel DB o tutto nel
-backend, e la metà che c'era e il ritorno stavano già nel DB.
+| `E_VENDITE_CHIAMATA_NON_VALIDA` | identificativo del preventivo assente, zero o negativo |
+| `E_CONFIG_MANCANTE` | lo stato di destinazione non c'è nel vocabolario |
 
 ---
 
-### Note operative
+### Test
 
-* `SECURITY DEFINER`, con `search_path` bloccato: scrive con `script.fn_doc_scrivi_stato`,
-  attraverso la porta del verbo, che vuole il proprietario. Lo stato è la proiezione dei
-  residui, non una scelta di chi chiama; il perimetro di chi agisce lo controllano i
-  consumatori.
-* La transizione passa dalla matrice degli stati del preventivo (oggi `ACCETTATO → EVASO` e
-  `EVASO → ACCETTATO`, entrambi di processo), giudicata da
-  `vendite.trgfn_preventivi_guard_transizione`.
-* Stato di destinazione assente dal vocabolario (`EVASO`, o nessuno stato di accettazione):
-  `E_CONFIG_MANCANTE`.
-* Test: `db/pgtap/vendite/test-annullo-commessa-v1.sql`,
-  `db/pgtap/vendite/test-annullo-documento-con-legami-v1.sql`,
-  `db/pgtap/vendite/test-preventivo-stati-dal-vocabolario-v1.sql` (la marca spostata).
+* `db/pgtap/vendite/test-annullo-commessa-v1.sql`, `db/pgtap/vendite/test-annullo-documento-con-legami-v1.sql` — l'andata e il ritorno, per
+  le due strade.
+* `db/pgtap/vendite/test-fn-push-preventivo-a-ordine-v1.sql` — evaso nella stessa transazione dell'ordine, o niente di tutti e due.
+* `db/pgtap/vendite/test-preventivo-stati-dal-vocabolario-v1.sql` — la marca di accettazione spostata su un altro stato.
+
+---
+
+### Note di migrazione
+
+* 2026-10-12 — la regola stava in tre posti su due livelli: due copie nel database, e il passaggio a evaso che il backend tentava dopo
+  l'invio in commessa (brief-db-annullo-a-valle-riapre-a-monte).
 
 ---
 

@@ -1,6 +1,6 @@
 # Guida — Gestione DDT di vendita
 
-> **Ultimo aggiornamento**: 30 dicembre 2026
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
 > **Destinatari**: analisti funzionali, operatori commerciali/logistici,
 > sviluppatori backend/frontend, DBA.
@@ -10,12 +10,14 @@
 > * [vendite.ddt](/dbzero/vendite/tabelle/ddt) / [vendite.ddt_righe](/dbzero/vendite/tabelle/ddt_righe) / [vendite.ddt_righe_componenti](/dbzero/vendite/tabelle/ddt_righe_componenti)
 > * [vendite.ddt_indirizzi](/dbzero/vendite/tabelle/ddt_indirizzi) / [vendite.ordini_righe_fulfillment](/dbzero/vendite/tabelle/ordini_righe_fulfillment) (evasione)
 > * [vendite.trgfn_ddt_riga_legame_guard](/dbzero/vendite/funzioni/trgfn_ddt_riga_legame_guard) / [vendite.fn_doc_porta_ritiro_ammette](/dbzero/vendite/funzioni/fn_doc_porta_ritiro_ammette) — chi può togliere il legame di una riga (§15.3)
+> * [vendite.ddt_righe_prelievi](/dbzero/vendite/tabelle/ddt_righe_prelievi) — da quale lotto, seriale e ubicazione esce la merce (§3.7)
 > * [config.stati_doc_ddt](/dbzero/config/tabelle/stati_doc_ddt) / [config.transizioni_stati_ddt](/dbzero/config/tabelle/transizioni_stati_ddt)
 > * [vendite.vw_ddt_lista](/dbzero/vendite/manual/vw_ddt_lista) / [vendite.vw_ddt_riepilogo_iva_dettaglio](/dbzero/vendite/manual/vw_ddt_riepilogo_iva_dettaglio)
 >
 > **Vedi anche** — funzioni e trigger DB:
 >
 > * [script.fn_available_actions_ddt](/dbzero/script/funzioni/fn_available_actions_ddt) — azioni disponibili sullo stato corrente
+> * [vendite.fn_cambia_stato_ddt](/dbzero/vendite/funzioni/fn_cambia_stato_ddt) / [script.fn_check_ddt_merce](/dbzero/script/funzioni/fn_check_ddt_merce) — il passaggio di stato che muove la merce, e che cosa la ferma
 > * [anagrafiche.fn_crea_vettore](/dbzero/anagrafiche/funzioni/fn_crea_vettore) — come nasce il vettore che la bolla sceglie
 > * [vendite.trgfn_ddt_guard_transizione](/dbzero/vendite/funzioni/trgfn_ddt_guard_transizione) — enforcement del grafo stati
 > * [vendite.fn_genera_ddt_da_ordine](/dbzero/vendite/funzioni/fn_genera_ddt_da_ordine) — evasione delle righe ordine in un DDT
@@ -42,6 +44,7 @@
 > * [Il modello del documento di vendita](/guide/modello-documento-di-vendita) — **le regole comuni a tutti i documenti**: nascita, cambio di stato, permesso sul passaggio, emissione, annullo
 > * [Gestione Ordini](/guide/gestione-ordini) — la sorgente del DDT (evasione)
 > * [Gestione Commesse](/guide/gestione-commesse) — la destinazione del push
+> * [Gestione magazzino](/guide/gestione-magazzino) — il registro in cui la bolla scrive uscite, arrivi e storni
 > * [Fatturazione end-to-end](/guide/fatturazione) — il push a commessa avvia la pipeline
 > * [Documenti e stampe](/guide/documenti-e-stampe) — generazione del PDF di trasporto
 > * [Gestione Istanze Utility](/guide/gestione-delle-istanze-utility) — cliente, billing account, istanza
@@ -133,8 +136,11 @@ quantità, e ciò che resta da consegnare è il **residuo**. Per questo il legam
 ordine → DDT è **1:N**: dallo stesso ordine possono nascere più DDT (consegne
 parziali/multiple).
 
-Il residuo è tenuto da `vendite.ordini_righe_fulfillment` (append-only): ogni
-evasione **aggiunge** una quantità evasa, non la sottrae. Quando l'ordine è
+Il residuo viene dai legami fra riga d'ordine e riga di bolla
+(`vendite.ordini_righe_fulfillment`): ogni evasione **aggiunge** il suo legame,
+con la quantità evasa, e la riga d'ordine non cambia. Finché la bolla è in bozza
+la quantità del legame si corregge, o il legame si ritira con la riga; dopo, lo
+ritira solo l'annullo della bolla (§15.3). Quando l'ordine è
 completamente evaso, la sua proiezione di stato lo riflette
 (`PARZIALMENTE_EVASO` / `EVASO`).
 
@@ -147,8 +153,10 @@ completamente evaso, la sua proiezione di stato lo riflette
 
 È possibile creare un DDT **da zero**, scegliendo il cliente (billing account) e
 le righe a mano. In questo caso il DDT nasce senza riferimento a un ordine di
-origine (la provenienza `sorgente_*` è vuota). Il cliente è **obbligatorio**
-alla creazione: da lì il sistema deriva destinatario ed emittente.
+origine (la provenienza `sorgente_*` è vuota). Il cliente in bozza **può
+mancare**: una bolla che non va a un cliente ha il solo destinatario. Se c'è, il
+destinatario ne è la copia. All'emissione lo pretende la causale, quando manda
+merce a un cliente (§7.1).
 
 ---
 
@@ -161,7 +169,12 @@ Contiene il contesto del documento e del trasporto:
 * **chi** (`billing_account_id`) — il cliente; **a chi si consegna**
   (`destinatario_soggetto_ruolo_id`) — derivato dal cliente se non indicato.
 * **chi emette** (`emittente_fiscale_id`) — l'emittente fiscale (vedi §7).
-* **per cosa** (`utility_id`) e **valuta** (`valuta_id`) — opzionali.
+* **per cosa** (`utility_id`) — viene dal cliente: con il cliente c'è sempre, senza cliente
+  non c'è; **valuta** (`valuta_id`) — opzionale.
+* **da quale magazzino** (`magazzino_id`) — quello da cui esce la merce; se non si sceglie, è il
+  predefinito dell'azienda. Il magazzino **di arrivo** (`magazzino_arrivo_id`) c'è solo sulla bolla
+  che trasferisce merce fra due depositi, ed è un altro magazzino della stessa azienda. Si scelgono
+  in bozza.
 * **quando** (`data`) — default alla data odierna.
 * **trasporto**: `causale_trasporto_id`, `aspetto_bene_id`,
   `modalita_addebito_trasporto_id`, `mittente_soggetto_ruolo_id`,
@@ -266,6 +279,35 @@ A video e in stampa gli oneri stanno **dopo** gli articoli. Le frecce «su» e �
 riga dentro il suo gruppo: un articolo non scavalca un onere, né il contrario
 ([Le righe del documento di vendita](/guide/righe-del-documento), §3).
 
+### 3.7 I prelievi: da dove esce la merce
+
+Una bolla **muove merce** quando la sua causale di trasporto è collegata al magazzino (vendita,
+omaggio, campionatura, trasferimento) e porta almeno un articolo gestito a magazzino. Le altre (un
+conto visione, per esempio) non lo toccano.
+
+Di ogni articolo che si muove i **prelievi** dicono da quale lotto, con quale matricola e da quale
+ubicazione esce, e quanto. Una riga può averne più d'uno: venti pezzi da un lotto e dieci da un altro,
+senza spezzare la riga e il suo prezzo.
+
+* Se non c'è niente da scegliere (niente lotti, matricole né ubicazioni) l'operatore non scrive
+  niente: il prelievo lo crea l'emissione.
+* Di un **kit** esce il kit, se è gestito a magazzino; altrimenti escono i suoi componenti gestiti.
+  Mai tutti e due.
+* I prelievi si scrivono in bozza. L'ubicazione **di arrivo** di un trasferimento si può indicare
+  anche dopo, fino alla consegna.
+
+Che cosa succede al magazzino:
+
+| Passaggio | Magazzino |
+| --- | --- |
+| emissione | la merce **esce** dal magazzino di partenza, un movimento per prelievo, con la data della bolla |
+| spedizione | niente |
+| consegna | solo per il trasferimento: la merce **entra** nel magazzino di arrivo. Nel mezzo è in viaggio |
+| annullo di una bolla emessa | l'uscita si **storna** |
+
+La consegna di un trasferimento chiede in più il permesso di registrare movimenti di magazzino. Giacenza,
+costo e blocchi sono nella guida [Gestione magazzino](/guide/gestione-magazzino).
+
 ---
 
 ## 4. Ciclo di vita e stati
@@ -279,9 +321,9 @@ Il catalogo `config.stati_doc_ddt` prevede sei stati:
 | Stato        | Significato                                                          | Modificabile?       | Terminale? | In uso oggi         |
 | ------------ | -------------------------------------------------------------------- | ------------------- | ---------- | ------------------- |
 | `DRAFT`      | Bozza in preparazione                                                | Sì: testata e righe | No         | sì                  |
-| `EMESSO`     | Documento emesso: numero assegnato, PDF prodotto                     | No                  | No         | sì                  |
-| `SPEDITO`    | Merce partita (vettore/tracking)                                     | No                  | No         | sì                  |
-| `CONSEGNATO` | Merce consegnata al destinatario                                     | No                  | No         | sì                  |
+| `EMESSO`     | Documento emesso: numero assegnato, PDF prodotto                     | Solo il trasporto   | No         | sì                  |
+| `SPEDITO`    | Merce partita (vettore/tracking)                                     | Solo il trasporto   | No         | sì                  |
+| `CONSEGNATO` | Merce consegnata al destinatario                                     | Solo il trasporto   | No         | sì                  |
 | `RESO`       | Merce resa (totale): flip automatico alla conferma di un reso totale | No                  | —          | sì, motore **resi** |
 | `ANNULLATO`  | Bozza/emesso annullato                                               | No                  | Sì         | sì                  |
 
@@ -365,8 +407,10 @@ In sintesi:
 
 * **In `DRAFT`**: si **modificano** testata e righe, si **emette** o si
   **annulla**.
-* **In `EMESSO`/`SPEDITO`/`CONSEGNATO`**: testata e righe **in sola lettura**;
-  disponibili l'avanzamento logistico e — se ci sono righe eleggibili — il **push
+* **In `EMESSO`/`SPEDITO`/`CONSEGNATO`**: righe **in sola lettura**, e della testata
+  il database accetta solo i **dati del trasporto** (mittente, vettore, aspetto dei beni,
+  addebito, colli, pesi, volume, targa, autista, partenza, consegna prevista,
+  tracking); disponibili l'avanzamento logistico e — se ci sono righe eleggibili — il **push
   a commessa**.
 * **In `RESO`/`ANNULLATO`**: sola lettura.
 
@@ -578,6 +622,19 @@ La vista [`vendite.vw_ddt_vendita_azioni`](/dbzero/vendite/views/vw_ddt_vendita_
 porta, per ogni bolla, se il cliente è sospeso, se la vendita è confermata e il motivo
 per cui il pulsante è spento.
 
+**Precondizione: la merce.** Se la bolla muove merce (§3.7), «Emetti» si spegne anche quando la merce
+non può uscire. I motivi sono questi, e se ne vede uno alla volta:
+
+| Motivo | Che cosa fare |
+| --- | --- |
+| manca il magazzino di partenza o, per un trasferimento, quello di arrivo | sceglierlo sulla testata |
+| i prelievi non coprono tutta la quantità | indicare lotto, matricola o ubicazione per ogni pezzo |
+| un prelievo non va bene: un lotto, una matricola o un'ubicazione che non tornano con l'articolo o col magazzino | correggere il prelievo |
+| il giorno della bolla è chiuso da un inventario già registrato | cambiare la data della bolla |
+| la merce non c'è, o è bloccata per qualcun altro | rifornire, o liberare il blocco |
+
+I blocchi messi **per il destinatario** della bolla non la fermano: sono per lui, e l'uscita li consuma.
+
 Cosa contiene il PDF: numero e data DDT, cliente/destinatario, emittente, dati di
 trasporto (causale, aspetto beni, vettore, colli/pesi), **luogo di consegna**,
 righe con quantità (e prezzi/IVA se valorizzati) e note.
@@ -673,9 +730,16 @@ Come funziona, dal punto di vista del DDT:
   (`TUTTO`) sul reso, lo stesso che chiede l'interfaccia, e solo su un reso della
   propria azienda: un reso di un'altra azienda risponde «reso non trovato», come uno
   che non esiste;
-* **reso a credito** → alimenta la coda "da accreditare" (vista
-  `vw_resi_da_accreditare`) per la futura nota di credito. L'accredito scrive una
-  **rettifica** nella commessa della riga fatturata che corregge;
+* **chiudere la riconsegna** → se la merce resa per ri-consegna non tornerà al cliente, tutta o in
+  parte, si chiude la riconsegna: quella quantità è una **rinuncia**, non si rispedisce più, e l'ordine
+  non la aspetta. Si può **riaprire**, finché la quota non è stata accreditata: la quantità torna da
+  riconsegnare. Ri-consegna e chiusura sono le due uscite della stessa coda;
+* **l'accredito** → la coda "da accreditare" (vista `vw_resi_da_accreditare`) non dipende dal
+  tipo di reso: ci entra ogni riga resa di merce **già fatturata** per più di quanto il cliente
+  tenga. L'etichetta dice se è un obbligo. `DOVUTA`: la merce non torna al cliente (reso a credito, oppure riconsegna
+  chiusa o esaurita). `FACOLTATIVA`: la merce può ancora essere rispedita, e accreditarla è una
+  scelta dell'operatore. Accreditare scrive una **rettifica** nella commessa della riga fatturata
+  che corregge, e la **nota di credito** nasce dal giro di fatturazione ([Fatturazione](/guide/fatturazione));
 * **la commessa della rettifica non si annulla finché l'accredito c'è.** La riga
   fatturata che la rettifica corregge resta emessa: una fattura con un accredito
   registrato non si disfa, e una commessa con righe emesse non si annulla. Per
@@ -685,9 +749,11 @@ Come funziona, dal punto di vista del DDT:
   in cui le due regole sopra cambiassero, ma oggi nessuna strada ci arriva. Dettaglio in
   [Gestione Commesse](/guide/gestione-commesse) §«Annullare una commessa».
 
-> Il modello completo del reso (entità, guard, ri-consegna, note di credito) è
-> nei brief `work-done/2026/brief-db-resi-vendita.md` e
-> `work-done/2026/brief-be-fe-resi-vendita.md`.
+> Le entità e le regole del reso, una per una, sono nelle schede di
+> [vendite.resi](/dbzero/vendite/tabelle/resi),
+> [vendite.fn_chiudi_riconsegna_reso](/dbzero/vendite/funzioni/fn_chiudi_riconsegna_reso),
+> [vendite.fn_riapri_riconsegna_reso](/dbzero/vendite/funzioni/fn_riapri_riconsegna_reso) e
+> [vendite.vw_resi_da_accreditare](/dbzero/vendite/views/vw_resi_da_accreditare).
 
 ---
 
@@ -738,12 +804,13 @@ dettaglio, l'export (CSV/XLSX) e i documenti generati.
 
 ## 14. Errori principali
 
-Codici sollevati dal dominio DDT (registrati in `error_policies`):
+Codici che l'operatore può incontrare lavorando su un DDT (registrati in `error_policies`). Li solleva il
+**database**, per ogni strada, tranne i due segnati *(backend)*, che nascono dal controllo della richiesta:
 
 | Codice                               | Quando                                                                                                       |
 | ------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
 | `E_DDT_NOT_FOUND`                    | DDT (o riga/componente) inesistente o fuori dal proprio scope emittente                                      |
-| `E_DDT_VALIDAZIONE`                  | Payload non valido (campi vuoti, valori non numerici…)                                                       |
+| `E_DDT_VALIDAZIONE`                  | *(backend)* Richiesta non valida (campi vuoti, valori non numerici…)                                         |
 | `E_DDT_CLIENTE_IMMUTABILE`           | Tentativo di cambiare il cliente di un DDT fuori bozza (guard DB)                                            |
 | `E_DDT_CLIENTE_OBBLIGATORIO`         | Emissione senza cliente con una causale che manda merce a un cliente (guard DB)                              |
 | `E_DOC_CLIENTE_DIVERSO_DA_BA`        | Destinatario o utility diversi da quelli del cliente scelto (guard DB)                                       |
@@ -751,7 +818,7 @@ Codici sollevati dal dominio DDT (registrati in `error_policies`):
 | `E_RESO_SORGENTE_NON_DDT`            | Un reso che dichiara come origine un documento diverso dalla bolla di vendita (guard DB)                     |
 | `E_DELETE_DOC_NON_BOZZA`             | Eliminazione di un DDT uscito dalla bozza: si annulla (guard DB) |
 | `E_DELETE_DOC_CON_RIGHE`             | Eliminazione di una bozza con righe attive: si tolgono le righe o si annulla (guard DB) |
-| `E_DDT_NESSUNA_RIGA`                 | Push senza righe eleggibili                                                                                  |
+| `E_DDT_NESSUNA_RIGA`                 | *(backend)* Push senza righe eleggibili                                                                      |
 | `E_DOC_EMITTENTE_BA_INCOERENTE`      | L'azienda che emette non è quella del cliente (stesso codice per i sei documenti di vendita)                 |
 | `E_STATO_DDT_TRANSIZIONE_NON_VALIDA` | Cambio di stato non previsto/attivo nella matrice (guard DB)                                                 |
 | `E_DDT_RIGA_EVASA_FERMA`             | Articolo, unità di misura o quantità cambiati su una riga evasa da un ordine o da un reso (guard DB): la quantità passa da «Correggi quantità evasa» |
@@ -768,6 +835,10 @@ Codici sollevati dal dominio DDT (registrati in `error_policies`):
 | `E_DDT_VENDITA_SI_CONFERMA_SULL_ORDINE` | «Conferma la vendita» su una bolla che evade un ordine: si conferma sull'ordine (§9) |
 | `E_DDT_VENDITA_NON_IN_BOZZA` | «Conferma la vendita» su una bolla già emessa o annullata (§9) |
 | `E_DDT_TRASPORTO_NON_DOVUTO`         | Emissione con un onere di trasporto su una bolla in porto assegnato o con addebito a terzi (§3.6)            |
+| `E_DDT_MAGAZZINO_OBBLIGATORIO`       | Emissione senza il magazzino di partenza o, per un trasferimento, di arrivo (§3.7, §9)                       |
+| `E_DDT_MAGAZZINO_INCOERENTE`         | Magazzino di un'altra azienda, arrivo su una bolla che non è un trasferimento, arrivo uguale alla partenza   |
+| `E_DDT_PRELIEVI_INCOMPLETI`          | Emissione con prelievi che non coprono la quantità (§3.7, §9)                                                |
+| `E_DDT_PRELIEVO_INCOERENTE`          | Prelievo di un articolo che il magazzino non gestisce, o del componente sbagliato di un kit (§3.7)           |
 | `E_DOCUMENTI_*`                      | Stampa: template/versione non risolti, input invalido o render fallito                                       |
 
 ---
@@ -787,11 +858,11 @@ L'ordine nasce numerato; il DDT no. Il DDT riceve il numero solo quando **esce
 davvero** (emissione), coerentemente con la sua natura fiscale. Prima è una bozza
 senza identità documentale.
 
-### 15.3 Evasione append-only + residuo
+### 15.3 L'evasione è un legame, e il residuo si calcola
 
 L'evasione non "consuma" la riga d'ordine: **aggiunge** una quantità evasa
-(`ordini_righe_fulfillment`), lasciando lo storico intatto e il residuo
-calcolabile. È l'invariante su cui si innesta anche il motore **resi** (che
+(`ordini_righe_fulfillment`), e il residuo si calcola dalla somma dei legami. È
+l'invariante su cui si innesta anche il motore **resi** (che
 riapre il residuo per la ri-consegna).
 
 La quantità evasa fotografa ciò che è **spedito**: finché la bolla è in bozza
@@ -834,7 +905,7 @@ per dare messaggi chiari prima del giro al database.
 | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
 | **DDT**                           | Documento di trasporto: accompagna la merce. Stati: `DRAFT` → `EMESSO` → `SPEDITO` → `CONSEGNATO` (→ `RESO`), oppure `ANNULLATO` |
 | **Evasione**                      | Consegna delle righe di un ordine confermato in uno o più DDT (1:N, per quantità, con residuo)                                   |
-| **Residuo**                       | Quantità di riga d'ordine non ancora evasa (`quantità − Σ evaso`), append-only                                                   |
+| **Residuo**                       | Quantità di riga d'ordine non ancora evasa (`quantità − Σ evaso`, più ciò che è tornato per la ri-consegna)                                                |
 | **Emetti**                        | Assegnazione numero + generazione PDF, in un'unica operazione (richiede l'indirizzo di consegna)                                 |
 | **DDT di solo trasporto**         | DDT con righe senza prezzo: documenta il movimento merce, nessun riepilogo IVA                                                   |
 | **Indirizzo di consegna (`CON`)** | Ancora del DDT, obbligatoria all'emissione; snapshot congelato sul documento                                                     |
@@ -845,11 +916,6 @@ per dare messaggi chiari prima del giro al database.
 ---
 
 *Per il dettaglio tecnico delle API REST, formati payload e codici errore vedi la
-[documentazione API DDT](/backend/vendite/manual/api_ddt). Le decisioni di
-modello sono raccolte negli addendum di sviluppo
-(`dev/work-done/2026/brief-db-ddt-vendita-evasione-e-stati.md`,
-`brief-db-ddt-emittente-user-e-etichetta-soggetto.md`) e, per il reso, nei brief
-della slice resi (`dev/work-done/2026/brief-db-resi-vendita.md`,
-`dev/work-done/2026/brief-be-fe-resi-vendita.md`).*
+[documentazione API DDT](/backend/vendite/manual/api_ddt).*
 
 {% include-markdown "signature-core.md" %}

@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/vendite/manual/trgfn_riga_documento_provenienza_prezzo.md" %}
 # ⚙️ Funzione `trgfn_riga_documento_provenienza_prezzo`
 
 ```sql

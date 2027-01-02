@@ -1,281 +1,192 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_genera_ddt_riconsegna`
 
-> **Ultimo aggiornamento**: 27 novembre 2026
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
 > 👀 **Vedi anche**
 >
 > Approfondimento tabelle:
 >
-> * [vendite.resi_righe_riconsegne](/dbzero/vendite/tabelle/resi_righe_riconsegne) — il ponte che chiude la voce di coda
 > * [vendite.resi](/dbzero/vendite/tabelle/resi) — il reso, da cui la bolla nasce
+> * [vendite.resi_righe_riconsegne](/dbzero/vendite/tabelle/resi_righe_riconsegne) — il legame che chiude la voce di coda
+> * [vendite.ddt](/dbzero/vendite/tabelle/ddt) — la bolla generata
 >
 > Approfondimento viste:
 >
-> * [vendite.vw_resi_da_riconsegnare](/dbzero/vendite/views/vw_resi_da_riconsegnare) — la coda di ri-consegna
-> * [vendite.vw_partite_merce](/dbzero/vendite/views/vw_partite_merce) — perché la ri-consegna non si rifattura
+> * [vendite.vw_resi_da_riconsegnare](/dbzero/vendite/views/vw_resi_da_riconsegnare) — la coda delle riconsegne
+> * [vendite.vw_partite_merce](/dbzero/vendite/views/vw_partite_merce) — perché la riconsegna non si rifattura
 >
 > Approfondimento funzioni:
 >
-> * [vendite.fn_genera_ddt_da_ordine](/dbzero/vendite/funzioni/fn_genera_ddt_da_ordine) — il gemello, sullo stesso stile
+> * [vendite.fn_genera_ddt_da_ordine](/dbzero/vendite/funzioni/fn_genera_ddt_da_ordine) — la gemella, da un ordine
 > * [vendite.fn_conferma_reso](/dbzero/vendite/funzioni/fn_conferma_reso) — la conferma del reso
-> * [vendite.fn_ddt_trigger_ordine_testata](/dbzero/vendite/funzioni/fn_ddt_trigger_ordine_testata) — l'ordine e la sua corsia, ritrovati dal fulfillment
-> * [script.fn_sorgente_provenienza](/dbzero/script/funzioni/fn_sorgente_provenienza) — la provenienza da scrivere, dal reso
-> * [script.fn_guard_livello](/dbzero/script/funzioni/fn_guard_livello) — il permesso: il livello sull'oggetto `vendite.reso`
-> * [script.trgfn_righe_guard_articolo_ammesso](/dbzero/script/manual/trgfn_righe_guard_articolo_ammesso) — il guard che la porta della riconsegna apre
+> * [vendite.fn_resi_riga_residuo_riconsegna](/dbzero/vendite/funzioni/fn_resi_riga_residuo_riconsegna) — quanto resta da riconsegnare
+> * [vendite.fn_chiudi_riconsegna_reso](/dbzero/vendite/funzioni/fn_chiudi_riconsegna_reso) — l'altra uscita: la merce che non torna al cliente
+> * [vendite.fn_ddt_trigger_ordine_testata](/dbzero/vendite/funzioni/fn_ddt_trigger_ordine_testata) — la corsia di fatturazione dell'ordine dietro il reso
+> * [script.fn_sorgente_provenienza](/dbzero/script/funzioni/fn_sorgente_provenienza) — la provenienza da scrivere
+> * [script.fn_guard_livello](/dbzero/script/funzioni/fn_guard_livello) — il permesso
+> * [script.trgfn_righe_guard_articolo_ammesso](/dbzero/script/funzioni/trgfn_righe_guard_articolo_ammesso) — il controllo che la porta della riconsegna apre
 >
 > Guide:
 >
-> * [Sorgente polimorfa](/guide/sorgente-polimorfa) — il modello della provenienza
 > * [Gestione DDT](/guide/gestione-ddt) — il reso e la riconsegna
-> * [Architettura permessi](/guide/architettura-permessi-e-autorizzazioni) §7.4 — il verbo e la porta
+> * [Sorgente polimorfa](/guide/sorgente-polimorfa) — il modello della provenienza
+> * [Architettura permessi](/guide/architettura-permessi-e-autorizzazioni) — il verbo e la porta
 
 ---
 
 ### 🎯 Scopo Principale
 
-**Funzione madre atomica** (`SECURITY DEFINER`) che genera il **DDT di ri-spedizione** per un reso
-emesso (confermato) e chiude l'aggancio duro con la coda di ri-consegna.
+Genera la bolla che rispedisce al cliente la merce di un reso confermato, e chiude quella parte della coda delle riconsegne.
 
-Restituisce l'id della bolla. `p_righe` dice, per riga di reso, la quantità per una ri-spedizione
-**parziale**; vuoto = tutta la copertura residua. `p_data` vuota = la data operativa.
+Restituisce l'id della bolla, in bozza. Si può chiedere, per riga di reso, la quantità di una riconsegna parziale; senza richiesta si riconsegna tutto ciò che resta. Senza una data vale quella operativa.
+
+È una transazione sola.
 
 ---
 
 ### Chi la chiama, e su quale reso
 
-È il verbo dell'endpoint «Genera DDT di ri-consegna». Gira come proprietario, fuori dalla row
-security, quindi il permesso e il perimetro li controlla lei, all'ingresso:
+Gira con i permessi del proprietario, fuori dalla policy di riga. Permesso e perimetro li controlla quindi lei, all'ingresso:
 
-* **il permesso**, in prima riga: il livello `TUTTO` sull'oggetto `vendite.reso`, con la ricaduta
-  sull'area `vendite` se l'oggetto non ha un livello suo
-  ([`script.fn_guard_livello`](/dbzero/script/funzioni/fn_guard_livello), la stessa risoluzione del
-  backend). È ciò che l'endpoint controlla già: chi arriva dall'interfaccia non riceve un rifiuto
-  nuovo. Sotto il livello: `E_PERMESSO_NEGATO`. Il SUPER_ADMIN passa;
-* **il perimetro**, una volta, sul reso: il reso dev'essere di un'azienda di chi agisce. Fuori dal
-  perimetro il reso «non c'è» (`E_RESO_NOT_FOUND`, la stessa risposta di un reso inesistente),
-  prima di dire il suo stato. Tutto il resto discende dal reso (le sue righe, le righe della bolla
-  d'origine, gli ordini); la bolla nuova prende l'azienda dalla bolla d'origine, e la giudica anche
-  il guard di scope di `vendite.ddt`, che legge l'utente di sessione.
+* **il permesso**, prima di tutto: il livello `TUTTO` sull'oggetto `vendite.reso`, o sull'area vendite se l'oggetto non ha un livello suo. È ciò che l'endpoint controlla già, quindi chi arriva dall'interfaccia non riceve un rifiuto nuovo;
+* **il perimetro**, una volta, sul reso. Un reso di un'altra azienda risponde come uno che non c'è, prima di dire il suo stato. Il resto discende dal reso, e la bolla nuova la giudica anche il guard di perimetro della tabella.
 
-**La porta della riconsegna.** Mentre scrive le righe accende `zeroerp.ddt_riconsegna` con l'id
-del reso: il guard delle regole sull'articolo esenta così gli articoli del reso, anche se nel
-frattempo sono diventati «solo componente». La porta si apre solo al proprietario della tabella,
-cioè dentro questa funzione: l'applicazione che accende la GUC e scrive una riga di bolla diretta
-viene rifiutata. La funzione la spegne all'ingresso e la richiude subito dopo le righe; in errore
-la riporta indietro l'annullamento della transazione.
+Il reso dev'essere **emesso**, cioè nello stato che il vocabolario marca così: la conferma.
 
 ---
 
-### Logica
+### La porta della riconsegna
 
-1. Guard: reso nel lo stato di **emissione** del vocabolario (la colonna `emissione` di [config.stati_doc_reso](/dbzero/config/tabelle/stati_doc_reso): la conferma, CONFERMATO nel seed), altrimenti
-   `E_RESO_NON_CONFERMATO`. È la porta delle sorelle (chiusura e riapertura) e di
-   `can_riconsegna` nella [capability del reso](/dbzero/script/funzioni/fn_available_actions_reso).
-2. Nuovo **DDT DRAFT** che **eredita la testata** del DDT d'origine (sezione «L'eredità» qui
-   sotto): destinatario, billing/utility/valuta/emittente, e il blocco
-   **relazione** — causale di trasporto, aspetto dei beni, modalità di addebito, mittente,
-   vettore, `fatturazione_immediata`.
-   ⭐ **La bolla nasce dal reso**, sempre: la provenienza è `RESO_VENDITA` con la chiave del reso
-   (calcolata una volta da `script.fn_sorgente_provenienza`), e ogni riga porta il reso e la sua
-   riga (`sorgente_riga`). Vale anche per il reso **order-backed** (righe con `ordine_riga_id`):
-   il legame con l'ordine da cui la merce era partita resta nel fulfillment, e la sua corsia di
-   fatturazione la ritrova `vendite.fn_ddt_trigger_ordine_testata`.
-3. **Cascata indirizzi**: copia 1:1 gli snapshot di ambito `DDT` dal documento d'origine, con
-   gli `origine_*` propagati — modellata sul passo 4-bis del gemello
-   [`fn_genera_ddt_da_ordine`](/dbzero/vendite/funzioni/fn_genera_ddt_da_ordine). Senza indirizzi
-   il guard alzerebbe `E_INDIRIZZO_DOC_OBBLIGATORIO` su un documento che il database ha generato da sé.
-4. Per ogni riga *ri-consegna* con copertura residua — letta dall'helper unico
-   [`fn_resi_riga_residuo_riconsegna`](/dbzero/vendite/funzioni/fn_resi_riga_residuo_riconsegna),
-   cioè `quantità resa − Σ ri-spedito − Σ rinunciato`: crea la `ddt_righe` (articolo, descrizione,
-   UoM, quantità — e nel **solo ramo standalone** anche prezzo, sconto e aliquota, vedi sotto) e
-   inserisce la riga-ponte `resi_righe_riconsegne` → **chiude la voce di coda**.
-5. Se la riga reso ha `ordine_riga_id`: inserisce anche `ordini_righe_fulfillment` → **richiude il
-   residuo** dell'ordine (il guard fulfillment è reso-aware, non blocca).
-6. **Ri-proietta lo stato ordine** (come `fn_genera_ddt_da_ordine`): dopo la ri-spedizione l'ordine
-   torna `EVASO`/`PARZIALMENTE_EVASO` coerente.
+Mentre scrive le righe apre una porta che nomina quel reso. Il controllo degli articoli esenta allora i suoi: si restituisce ciò che è uscito, anche se l'articolo nel frattempo è diventato «solo componente».
 
-Idempotenza per copertura (righe già coperte saltate); niente ri-consegna pendente →
-`E_RESO_NESSUNA_RICONSEGNA_PENDENTE` (rollback della testata DDT orfana). Funziona anche per lo
-standalone: la coda è agganciata al DDT, non all'ordine.
+La porta vale solo per il proprietario della tabella, cioè qui dentro: un'applicazione che la aprisse e scrivesse una riga di bolla sarebbe rifiutata. La funzione la spegne all'ingresso e la richiude subito dopo le righe; in errore la riporta indietro
+l'annullamento della transazione.
 
 ---
 
-### Non ri-spedisce la quota dichiarata definitiva
+### Che cosa nasce
 
-Con la chiusura ri-consegna
-([`fn_chiudi_riconsegna_reso`](/dbzero/vendite/funzioni/fn_chiudi_riconsegna_reso)), il
-residuo che questa funzione legge è **al netto delle rinunce**. Su una riga da 10 con 7
-dichiarati definitivi, una richiesta di 10 viene troncata a 3; se tutto è rinunciato la riga
-viene saltata fino a `E_RESO_NESSUNA_RICONSEGNA_PENDENTE`.
+1. **La testata**, in bozza, che eredita dalla bolla d'origine ciò che è una scelta (sotto). Dichiara il **reso** come documento d'origine, sempre, anche quando dietro c'è un ordine: quello si ritrova dai legami.
+2. **Gli indirizzi** della bolla d'origine, dei tipi che la bolla ammette oggi. Senza, il database avrebbe generato una bolla che non si può emettere.
+3. **Le righe**, una per riga di reso con qualcosa da riconsegnare, con la natura di vendita della riga che era uscita.
+4. **Il legame col reso**, che chiude la voce di coda, e quello **con l'ordine**, se c'è, che richiude il suo residuo.
+5. **Le note di riga** del reso, con la loro scelta di stampa.
 
-Il guard del ponte bloccherebbe comunque l'INSERT: la differenza è che la
-**quantità è corretta in partenza**, invece di essere una proposta che il guard rifiuta a
-valle di un DDT già creato. Difesa in profondità che resta, più correttezza a monte.
+Infine lo stato degli ordini coinvolti si ricalcola.
 
-Le due funzioni sono le **due uscite della stessa attività**: la merce torna al cliente,
-oppure no.
+Chiamarla due volte non riconsegna due volte: le righe già coperte si saltano. Se non resta niente è un errore (`E_RESO_NESSUNA_RICONSEGNA_PENDENTE`), e la testata già creata sparisce.
 
 ---
 
-### ⭐ L'eredità: cosa il documento porta con sé, e cosa no
+### Quanto si riconsegna
 
-La regola — *«il documento figlio eredita la testata del padre»* — è la stessa del gemello che
-parte da un ordine: il generatore che parte dalla sorgente **più ricca**, un DDT, non copia meno
-di quello che parte dalla più povera.
+Ciò che resta è la quantità resa, meno quella già rispedita, meno quella a cui si è **rinunciato** chiudendo la riconsegna.
 
-#### Il criterio, in una riga
+Una richiesta più grande **si riduce** a ciò che resta: chiesti dieci pezzi con sette rinunciati, ne partono tre. È diverso dall'evasione di un ordine, dove è un errore, ed è voluto: la quantità è giusta in partenza, invece di essere rifiutata dopo che la bolla è nata.
 
-> **Eredita ciò che è una SCELTA; non ereditare ciò che è una MISURA.**
-> Una scelta vale finché non la si cambia; una misura vale per il viaggio in cui è stata presa.
-
-#### ✅ Eredita — «la relazione»
-
-Descrivono **con chi e perché** la merce si muove, e sono le stesse per il viaggio di andata e
-per la ri-consegna: è la stessa relazione commerciale eseguita una seconda volta.
-
-| Colonna | Perché eredita |
-|---|---|
-| `causale_trasporto_id` | il *perché* del movimento non cambia. È obbligatoria all'emissione e **immutabile** dopo: lasciarla vuota non rimandava una scelta, la spostava su un operatore che non ha il contesto |
-| `aspetto_bene_id` | la merce è **la stessa merce**, tornata indietro |
-| `modalita_addebito_trasporto_id` | patto sulle spese, non fatto del viaggio |
-| `mittente_soggetto_ruolo_id` | spedisce lo stesso soggetto |
-| `vettore_soggetto_ruolo_id` | ⭐ vedi il riquadro qui sotto |
-| `fatturazione_immediata` | **corsia di instradamento**, non un cancello: la doppia fatturazione è impedita altrove (`vw_partite_merce` / `fn_list_ddt_da_pushare`), quindi è un patto commerciale come gli altri |
-| **indirizzi** (ambito `DDT`) | cascata 1:1 dal documento d'origine |
-
-> **⭐ Il vettore: un campo vuoto che il documento AFFERMA**
->
-> Sembrava il caso di confine — il vettore è insieme una scelta (l'accordo con quel corriere) e
-> un fatto del viaggio — finché non si è guardato **come la stampa rende il vuoto**:
-> `template-ddt-vendita.html` scrive `{{ vettore_denominazione or "Mezzo proprio" }}`.
->
-> ⛔ Un `NULL` quindi **non tace**: stampa **«Mezzo proprio»**, cioè afferma che la merce
-> viaggia col mezzo del venditore, con sotto il riquadro «Firma vettore». È l'unica colonna del
-> blocco dove **non decidere produce comunque una frase** — targa, autista e tracking, se vuoti,
-> semplicemente non si stampano.
->
-> Il confronto vero non era «campo pieno contro campo vuoto», era **«corriere dell'andata
-> contro Mezzo proprio»**: fra due affermazioni non verificate vince quella che nel caso
-> ordinario è vera. ⚠️ E il campo si corregge finché la bolla è in bozza: un corriere ereditato
-> e sbagliato si cambia lì; dall'emissione in poi lo blocca il lucchetto della testata.
->
-> ⚠️ **Il vettore spento non si eredita.** Il vettore passa, come causale, aspetto e modalità di
-> addebito, da un `LEFT JOIN` filtrato su `attivo` (`anagrafiche.vettori`): se il corriere
-> dell'andata è stato spento, la riconsegna nasce in bozza col vettore vuoto, e l'operatore lo
-> sceglie lì. Senza, la generazione sarebbe rifiutata (`E_DDT_VETTORE_NON_ATTIVO`: una bolla non
-> sceglie un vettore spento). Il vuoto, qui, torna a stampare «Mezzo proprio» se l'operatore
-> emette senza sceglierlo.
-
-#### ⛔ NON eredita — «il viaggio»
-
-Copiarle scriverebbe **fatti falsi** su un documento fiscale di trasporto.
-
-| Colonna | Perché **non** eredita |
-|---|---|
-| `num_colli`, `peso_lordo`, `peso_netto`, `volume` | ⛔ **sbagliati per costruzione, non «stantii»**: la ri-consegna porta un **sottoinsieme** delle righe e su quelle una **frazione** della quantità. Un peso copiato è il peso di un collo che non è quello che parte |
-| `targa`, `autista` | il mezzo e la persona di un viaggio **già avvenuto** |
-| `data_ora_partenza`, `data_ora_consegna_prev` | date di un viaggio concluso, su un documento che nasce in bozza |
-| `tracking_code` | ⛔ il peggiore: punterebbe il cliente al **collo precedente**. Un codice di tracciamento copiato non è un campo vuoto, è un'informazione sbagliata data a un terzo |
-
-⚠️ Il presidio è nel pgTAP (`test-fn-genera-ddt-riconsegna-eredita-v1.sql`, asserzione 7): la
-testata generata ha quelle colonne a `NULL` **anche quando l'origine le ha valorizzate**. Senza,
-«non copiare» è un commento, e il primo che allarga la `INSERT` le porta dentro senza che niente
-si accenda.
+Riconsegna e chiusura sono le due uscite della stessa attività: la merce torna al cliente, oppure no.
 
 ---
 
-### ⭐ Il valore della riga: standalone sì, order-backed no
+### ⭐ Eredita ciò che è una scelta, non ciò che è una misura
 
-La domanda — *«il prezzo della riga dovrebbe essere ereditato?»* — ha **due risposte diverse**,
-e la differenza è dove sta la sorgente del numero.
+Una scelta vale finché non la si cambia; una misura vale per il viaggio in cui è stata presa.
 
-| Ramo | Prezzo / sconto / aliquota | Perché |
-|---|---|---|
-| **order-backed** | ⛔ **non si copiano**, restano `NULL` | il prezzo si risale a `ordini_righe_fulfillment` **al momento della lettura** (il `COALESCE` di `fn_list_ddt_da_pushare`, lo stesso che fa `fn_check_ddt_emittibile`). Copiarlo creerebbe una **seconda copia di un numero che ha già una sorgente**, e le due divergono al primo cambio di prezzo sull'ordine |
-| **standalone** | ✅ **si copiano** dalla riga di DDT d'origine | lì quel secondo termine **non esiste**: la funzione non scrive nessun fulfillment, quindi senza la copia la riga non ha niente da cui ereditare |
+**Si eredita la relazione**: con chi e perché la merce si muove. È la stessa relazione commerciale eseguita una seconda volta.
 
-⭐ **La sorgente è a un salto solo**: `vendite.resi_righe.ddt_riga_id` è `NOT NULL`, quindi ogni
-riga di reso punta alla riga di DDT d'origine — che il prezzo, lo sconto e l'aliquota ce li ha.
-È la stessa relazione da cui già arrivano articolo, descrizione e unità di misura.
+| Che cosa | Perché |
+| --- | --- |
+| cliente, destinatario, utility, valuta, azienda | sono gli stessi |
+| causale di trasporto | il perché del movimento non cambia, ed è obbligatoria per emettere |
+| aspetto dei beni | è la stessa merce, tornata indietro |
+| modalità di addebito del trasporto | è un patto sulle spese |
+| mittente e vettore | spedisce lo stesso soggetto, di solito con lo stesso corriere |
+| corsia di fatturazione | è un patto commerciale; che non si fatturi due volte lo garantisce la partita |
 
-> ⚠️ **Non è `resi_righe` la sorgente del valore.** Quella tabella il prezzo **non ce l'ha**
-> (articolo, descrizione, quantità, UoM, tipo, motivo — nessuna colonna di valore): il reso è
-> uno snapshot di **quantità**, non di **valore**. Chi cercasse il prezzo lì concluderebbe che
-> «non c'è», mentre sta sulla riga a monte.
+⛔ **Non si eredita il viaggio.** Copiarlo scriverebbe fatti falsi su un documento di trasporto.
 
-⚠️ **L'aliquota è una misura di attesa, non la sede.** Con il risolutore IVA la riga prenderà
-l'aliquota **da lì**, come ogni altra riga — il documento a monte proietta, la fattura decide —
-e **questa copia va tolta**, o saranno due meccanismi per lo stesso campo. Finché il risolutore
-non c'è, copiarla è meglio del `NULL`: una riga con prezzo e senza aliquota entra nel riepilogo
-IVA del documento con **imponibile pieno e imposta zero**
-([`fn_check_ddt_emittibile`](/dbzero/script/funzioni/fn_check_ddt_emittibile), condizione 3-bis).
+| Che cosa | Perché no |
+| --- | --- |
+| colli, pesi, volume | sbagliati per costruzione: parte una parte delle righe, e una parte della quantità |
+| targa, autista | sono di un viaggio già fatto |
+| partenza, consegna prevista | date di un viaggio concluso |
+| codice di tracciamento | punterebbe il cliente al collo **precedente**: non un campo vuoto, un'informazione sbagliata |
 
 ---
 
-### ⚠️ Due trappole da conoscere prima di toccare questa funzione
+### ⚠️ Il vettore vuoto dice qualcosa
 
-**1. L'eredità di catalogo è filtrata su `attivo`, e non è prudenza generica.**
-`vendite.ddt` ha tre trigger `require_active_parent` (causale, aspetto, modalità addebito) e
-`vendite.ddt_righe` ne ha uno sull'IVA. Ereditare alla cieca da un DDT vecchio che cita un
-elemento **ritirato dopo** farebbe **fallire la generazione della ri-consegna** — un errore duro
-al posto di un campo vuoto. Con il filtro, la colonna resta `NULL` e il documento si genera lo
-stesso.
+Gli altri dati di trasporto vuoti non si stampano. Il vettore sì: senza, la stampa scrive «Mezzo proprio», cioè afferma che la merce viaggia col mezzo di chi vende. Fra due affermazioni non verificate, il corriere dell'andata è quella che di solito è vera. Se è sbagliato si cambia, in bozza o anche
+dopo, finché la bolla non è chiusa.
 
-> ⭐ *Un'eredità che può impedire la generazione non è una comodità: è un guasto nuovo.*
-
-Vale identico per gli indirizzi: il filtro su `config.tipi_indirizzi_allowed` **sembra**
-ridondante — le righe d'origine sono già passate dallo stesso controllo — e non lo è, perché un
-tipo ritirato dopo resterebbe sulle righe vecchie e farebbe fallire la copia.
-
-**2. La testata d'origine può mancare, e non si solleva.**
-Il documento di partenza si legge con un `LEFT JOIN` sulla provenienza del reso: la bolla ha
-chiave `id`, e il reso la porta in `sorgente_id` (`chk_resi_sorgente_forma` vuole `sorgente_uid`
-vuota; il tipo `DDT_VENDITA` lo fa valere
-[vendite.trgfn_resi_guard_cliente_ddt](/dbzero/vendite/funzioni/trgfn_resi_guard_cliente_ddt)).
-Il join resta `LEFT`: una bolla che manca lascia le colonne di testata `NULL`, e i
-guard dell'emissione fanno il loro mestiere. Sollevare lì romperebbe un percorso che funziona.
-
-⭐ L'eredità di **riga** invece non ne è toccata: passa da `resi_righe.ddt_riga_id`, che è
-`NOT NULL`. ⚠️ E le due possono puntare a **DDT diversi**: nessun guard impone che la riga di
-reso appartenga al DDT citato dalla testata del reso. È il motivo per cui il prezzo si legge
-dalla riga e non dalla testata — una scorciatoia che funzionerebbe finché nessuno costruisce il
-caso che il modello permette.
+Se il corriere dell'andata è stato **spento** non si eredita, e il campo nasce vuoto: lo sceglie l'operatore. Se non lo fa, la stampa dice «Mezzo proprio».
 
 ---
 
-### Il freno della fatturazione non si è allentato
+### ⚠️ Ereditare non deve impedire di generare
 
-⚠️ Ora che la riga standalone **un prezzo ce l'ha**, vale la pena dirlo esplicitamente: una
-ri-consegna **non** viene rifatturata. La riga risulta `stato = 'RICONSEGNA'` con
-`differenza IS NULL` in [`vw_partite_merce`](/dbzero/vendite/views/vw_partite_merce), e
-`fn_list_ddt_da_pushare` la esclude con un predicato esplicito — **a prescindere** dal prezzo,
-dallo stato del DDT e da `fatturazione_immediata`.
+Causale, aspetto, modalità di addebito, aliquota, vettore e tipi di indirizzo passano **solo se sono ancora accesi**. Una bolla non accetta un elemento ritirato, e copiarlo da una bolla vecchia farebbe fallire la generazione: un errore duro al posto di un campo vuoto.
 
-L'unico caso in cui una ri-consegna **si** fattura è quello giusto: quando una **nota di
-credito** ha accreditato la quantità sulla partita d'origine (`riconsegna_quota_nuova > 0`), cioè
-quando la merce è uscita dal fatturato e ri-consegnarla è una vendita nuova.
+Il controllo sui tipi di indirizzo sembra ridondante, perché la bolla d'origine li ha già passati. Serve per un tipo ritirato dopo.
 
-> ⭐ La non-regressione è presidiata (asserzioni 11 e 12 del pgTAP): un prezzo assente
-> nasconderebbe l'esito.
+Per la stessa ragione, se la bolla d'origine non si trova la funzione non si ferma: la testata nasce coi campi vuoti, e i controlli dell'emissione fanno il loro mestiere.
+
+---
+
+### ⭐ Il prezzo: con un ordine no, senza ordine sì
+
+| Il reso | Prezzo, sconto, aliquota | Perché |
+| --- | --- | --- |
+| ha un ordine dietro | restano vuoti | il prezzo si legge dalla riga d'ordine, attraverso il legame. Una copia sarebbe un secondo numero, che diverge al primo cambio di prezzo |
+| non ha un ordine | si copiano dalla riga di bolla d'origine, con la provenienza del prezzo | non c'è un altro posto da cui leggerli, e senza la bolla non si emette |
+
+⚠️ Il prezzo sta sulla riga di **bolla** d'origine, non su quella di reso: il reso fotografa quantità, non valore.
+
+⚠️ L'**aliquota** copiata è una misura di attesa. È stata scritta quando non c'era ancora il risolutore dell'aliquota di riga, per non avere una riga con un prezzo e imposta zero. Il risolutore oggi c'è, e questa funzione continua a copiare.
+
+---
+
+### Non si fattura due volte
+
+Una riconsegna non si rifattura, nemmeno quando la riga ha un prezzo: quella merce è già contata sulla bolla d'origine, e la riga nuova non ha un conto suo.
+
+L'eccezione è giusta: i pezzi **accreditati** con una nota di credito sono usciti dal fatturato, e riconsegnarli è una vendita nuova. Lo racconta la partita di merce.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+* **Il kit rinasce senza componenti.** La funzione copia le righe e non i loro componenti. Se il kit si muove a magazzino per componenti, la merce rientrata col reso riparte e nessuno la scarica: la giacenza resta più alta del vero, e un secondo reso di quella bolla non farebbe rientrare niente. La vista di controllo `dbops.vw_ddt_emessi_senza_scarico`
+  non lo vede, perché conta i prelievi, e non ce ne sono. (DD-1)
+* **La riga di reso e la bolla citata dal reso possono non corrispondere.** Nessun controllo impone che la riga resa sia di quella bolla. La testata si eredita dalla bolla citata dal reso, il prezzo dalla riga resa: è il motivo per cui il prezzo si legge dalla riga. (RE-1)
+
+---
+
+### Codici errore
+
+* `E_PERMESSO_NEGATO` — manca il livello sul reso.
+* `E_VALIDAZIONE` — reso mancante.
+* `E_RESO_NOT_FOUND` — il reso non c'è, o è fuori dal perimetro.
+* `E_RESO_NON_CONFERMATO` — il reso non è confermato. È la stessa porta di chi chiude e riapre la riconsegna.
+* `E_RESO_NESSUNA_RICONSEGNA_PENDENTE` — non resta niente da riconsegnare.
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-fn-genera-ddt-riconsegna-eredita-v1.sql` — che cosa si eredita e che cosa no, il prezzo, la bolla che si emette, la partita. ⚠️ Le misure del viaggio devono restare vuote **anche quando l'origine le ha**: è ciò che impedisce a chi allarga la copia di portarsele dietro.
+* `db/pgtap/vendite/test-porta-ddt-riconsegna-v1.sql` — il permesso, il perimetro e la porta.
+* `db/pgtap/vendite/test-ponte-riconsegna-copre-riga-v1.sql` — il legame col reso.
 
 ---
 
 ### Note di migrazione
 
-* 2026-07-26 — il residuo si legge da `fn_resi_riga_residuo_riconsegna`, al netto delle rinunce.
-* 2026-08-28 — la bolla eredita la testata del DDT d'origine (relazione, indirizzi) e, nel ramo
-  standalone, il valore della riga: prima nasceva senza causale, indirizzi e blocco trasporto, e
-  non si emetteva (brief-db-ddt-riconsegna-eredita-testata).
-* 2026-11-06 — la bolla nasce sempre dal reso (`RESO_VENDITA`, con la riga del reso in
-  `sorgente_riga`); prima il reso order-backed dichiarava come origine l'ordine, con il suo `uid`
-  in testo. La testata d'origine si legge con la regola d'incontro sulla provenienza tipizzata del
-  reso (brief-db-sorgente-documento-e-riga).
-* 2026-11-08 — la bolla d'origine si legge per `sorgente_id` soltanto: la provenienza del reso è
-  solo la bolla (brief-db-sorgente-documento-e-riga, G-3).
-* 2026-11-25 — `SECURITY DEFINER`: il livello sul reso in prima riga, il perimetro del reso
-  all'ingresso (prima lo dava la row security), la porta della riconsegna aperta solo al
-  proprietario (brief-db-porte-aperte-dalla-sola-guc, giro 11). Prova:
-  `test-porta-ddt-riconsegna-v1.sql`.
+* 2026-07-26 — ciò che resta si legge al netto delle rinunce.
+* 2026-08-28 — la bolla eredita la testata e gli indirizzi dalla bolla d'origine e, senza ordine, il valore della riga: prima non si emetteva. Lo stesso giorno si decide di non copiare i componenti del kit, quando la bolla non muoveva ancora il magazzino (brief-db-ddt-riconsegna-eredita-testata).
+* 2026-11-06 — la bolla nasce sempre dal reso; prima, con un ordine dietro, dichiarava l'ordine (brief-db-sorgente-documento-e-riga).
+* 2026-11-25 — gira coi permessi del proprietario, e controlla da sé permesso e perimetro (brief-db-porte-aperte-dalla-sola-guc).
+* 2026-11-27 — il vettore spento non si eredita (brief-db-revisione-anagrafiche).
 
 ---
 

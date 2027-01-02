@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/vendite/manual/fn_provenienza_prezzo_coerente.md" %}
 # ⚙️ Funzione `fn_provenienza_prezzo_coerente`
 
 ```sql

@@ -1,150 +1,164 @@
 ## 📘 Documentazione Concettuale – Tabella `vendite.listini_versioni`
 
-> **Ultimo aggiornamento**: 21 dicembre 2026
-
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-**Approfondimento tabelle:**
+> Approfondimento tabelle:
 >
-• [vendite.listini](/dbzero/vendite/tabelle/listini)  
-> • [vendite.listini_righe](/dbzero/vendite/tabelle/listini_righe)  
+> * [vendite.listini](/dbzero/vendite/tabelle/listini) — la testata, da cui viene il perimetro
+> * [vendite.listini_righe](/dbzero/vendite/tabelle/listini_righe) — i prezzi degli articoli semplici
+> * [vendite.listini_righe_componenti](/dbzero/vendite/tabelle/listini_righe_componenti) — i prezzi dei componenti dei kit
+> * [vendite.listini_kit](/dbzero/vendite/tabelle/listini_kit) — la periodicità dei kit
+> * [config.stati_doc_listino_versioni](/dbzero/config/tabelle/stati_doc_listino_versioni) — il vocabolario degli stati
+> * [config.transizioni_stati_listino_versioni](/dbzero/config/tabelle/transizioni_stati_listino_versioni) — i passaggi ammessi
 >
-### ⛔ Rev 2026-09-05 — il perimetro arriva dal LISTINO PADRE
-
-La tabella non porta l'emittente, e **non deve portarlo**: una versione non può
-appartenere a un'azienda diversa dal proprio listino, quindi una colonna qui sarebbe
-una **seconda scrittura dello stesso fatto** — e due scritture prima o poi dissentono.
-
-⇒ Il percorso è `listino_id → listini.emittente_soggetto_ruolo_id`, ed è applicato da:
-
-| | |
-| --- | --- |
-| `rls_listini_versioni_ef_whitelist` | policy, con l'emittente di [fn_resolve_emittente_fiscale_id](/dbzero/script/funzioni/fn_resolve_emittente_fiscale_id), modo `listino` |
-| `trg_listini_versioni_a10_guard_emittente_scope_ins_upd` | guard di scrittura, modo `listino` |
-
-⭐ `listino_id` è `NOT NULL`: non esiste una versione orfana, quindi il percorso non ha
-il buco tipico delle figlie facoltative — dove «padre assente» diventa «nessun
-perimetro» e la policy si spegne da sola.
-
-⚠️ **Su UPDATE il guard esce se `listino_id` non è cambiato.** Copre il caso peggiore —
-spostare una versione sotto il listino di un altro — mentre le modifiche di merito (il
-prezzo) le ferma la policy, che valuta ogni riga. Non è una svista: sono due presidi
-con due compiti.
-
----
-
-### ⛔ La trappola: padre e figlia nella STESSA istruzione
-
-```sql
--- ⛔ Non funziona più
-WITH lst AS (INSERT INTO vendite.listini (...) RETURNING id),
-     v   AS (INSERT INTO vendite.listini_versioni (listino_id, ...)
-             SELECT id FROM lst RETURNING id)
-SELECT ...;
-```
-
-La policy legge il listino padre con **lo snapshot dell'istruzione**, che non contiene
-la riga appena scritta dalla CTE sorella. ⇒ Padre invisibile, perimetro `NULL`, e la
-scrittura viene rifiutata.
-
-**Due istruzioni separate**: il padre prima, la figlia poi.
-
-⚠️ E un secondo caso, più insidioso: i **vincoli differiti** — in testa
-`trgfn_child_requires_active_parent` — non scattano all'`INSERT` ma alla verifica dei
-vincoli, e lì leggono **col contesto attivo in quel momento**. Chi cambia utente fra la
-scrittura e il commit si vede alzare *«Padre non attivo»* su un listino perfettamente
-attivo. ⇒ I vincoli differiti si chiudono **nei panni di chi ha scritto**.
+> Approfondimento viste:
+>
+> * [vendite.vw_listini_versioni_azioni](/dbzero/vendite/views/vw_listini_versioni_azioni) — perché un'azione della versione è spenta
+>
+> Approfondimento funzioni:
+>
+> * [vendite.fn_listino_versione_in_vigore](/dbzero/vendite/funzioni/fn_listino_versione_in_vigore) — quale versione vale in un giorno
+> * [vendite.fn_attiva_versione_listino](/dbzero/vendite/funzioni/fn_attiva_versione_listino) — «Attiva»
+> * [vendite.fn_programma_chiusura_versione_listino](/dbzero/vendite/funzioni/fn_programma_chiusura_versione_listino) — «Chiudi», e la riapertura
+> * [vendite.fn_clona_versione_listino](/dbzero/vendite/funzioni/fn_clona_versione_listino) — «Clona»
+> * [vendite.fn_elimina_versione_listino](/dbzero/vendite/funzioni/fn_elimina_versione_listino) — «Elimina»
+> * [vendite.trgfn_listini_versioni_guard_per_stato](/dbzero/vendite/funzioni/trgfn_listini_versioni_guard_per_stato) — che cosa si cambia in ogni stato
+> * [vendite.trgfn_listini_versioni_guard_transizione_stato](/dbzero/vendite/funzioni/trgfn_listini_versioni_guard_transizione_stato) — i passaggi di stato
+> * [vendite.trgfn_listini_versioni_guard_uom_periodo](/dbzero/vendite/funzioni/trgfn_listini_versioni_guard_uom_periodo) — il periodo e le unità di misura
+> * [script.fn_resolve_emittente_fiscale_id](/dbzero/script/funzioni/fn_resolve_emittente_fiscale_id) — dal listino alla sua azienda
+>
+> Guide:
+>
+> * [Gestione listini](/guide/gestione-listini) — la vita di una versione
+> * [Il modello del documento di vendita](/guide/modello-documento-di-vendita) — stati, passaggi e verbi
 
 ---
 
 ### 🎯 Scopo Principale
-(ultima revisione 28-10-2026 — brief `brief-modello-documento-vendita` §16)
 
-La tabella `vendite.listini_versioni` gestisce il versionamento temporale dei listini.
-Ogni versione definisce una **finestra di validità atomica** dei prezzi: tutte le righe
-prezzo (`vendite.listini_righe`) ereditano l'intervallo dalla versione che le contiene —
-le righe **non hanno date proprie**. Per cambiare i prezzi in un nuovo periodo si crea una
-**nuova versione** (anche clonando) e la si attiva.
+Una riga di `vendite.listini_versioni` è un periodo di prezzi di un listino: dice da quando a quando valgono tutti i prezzi che contiene.
+
+Le righe prezzo **non hanno date proprie**: prendono il periodo dalla versione. Per cambiare i prezzi in un nuovo periodo si crea una versione nuova,
+di solito clonando quella in uso, e la si attiva.
 
 ---
 
-### Regole principali
+### ⭐ Per ogni giorno al più una versione
 
-* univocità per `listino_id + codice_versione`;
-* `valido_al` maggiore o uguale a `valido_dal` se valorizzato;
-* per ogni data **al più una versione in vigore** dello stesso listino: le versioni fuori
-  dalla bozza non si sovrappongono (`ex_listini_versioni_no_overlap`). Le BOZZE
-  restano fuori: si preparano in anticipo accanto alla versione in uso. La domanda «quale
-  versione vale in questa data» ha una sede sola:
-  [vendite.fn_listino_versione_in_vigore](/dbzero/vendite/funzioni/fn_listino_versione_in_vigore).
-* il periodo non si allunga né si sposta su giorni in cui l'unità di un suo prezzo attivo non si
-  converte per l'articolo (rev 2026-11-10): lo controlla
-  [vendite.trgfn_listini_versioni_guard_uom_periodo](/dbzero/vendite/funzioni/trgfn_listini_versioni_guard_uom_periodo)
-  a ogni cambio di `valido_dal` o `valido_al`, anche dai verbi, con
-  `E_LISTINO_UOM_NON_CONVERTIBILE` sul campo cambiato. Accorciare non scopre niente e passa. La
-  regola intera sta in [vendite.listini_righe](/dbzero/vendite/tabelle/listini_righe).
+Le versioni attivate dello stesso listino non si sovrappongono, nemmeno se sono finite (`ex_listini_versioni_no_overlap`). Le bozze restano fuori: si
+preparano in anticipo accanto alla versione in uso. La domanda «quale versione vale in questa data» ha una sede sola,
+`vendite.fn_listino_versione_in_vigore`.
+
+⚠️ L'id dello stato «attivata» è scritto nel predicato del vincolo, perché un vincolo non può leggere un'altra tabella. Un test lo confronta col
+codice del vocabolario.
+
+Nello stesso listino il codice della versione è unico.
 
 ---
 
-### Finita, futura, in vigore: lo dicono le date
+### Lo stato scritto: in bozza o attivata
 
-Una versione attivata è in vigore, futura o finita **per le sue date**, non per uno stato scritto. Le sedi sono tre:
+Lo stato segue il modello del documento: una versione nasce sempre in bozza, il passaggio sta nella matrice, e lo scrive solo il verbo
+dell'attivazione, che nella stessa operazione chiude le versioni precedenti.
+
+L'attivazione si ferma se la versione è spenta, se non ha prezzi, se una quota fissa a canone non ha la periodicità, o se un prezzo è in un'unità che
+in un giorno del periodo non si converte.
+
+---
+
+### ⭐ Futura, in vigore, finita: lo dicono le date
+
+Nessuno scrive che una versione è finita: lo è dal giorno dopo la sua fine. Le domande sono tre, ognuna con la sua sede:
 
 | Domanda | Dove |
 | --- | --- |
-| la fine è passata? | [`script.fn_validita_finita`](/dbzero/script/funzioni/fn_validita_finita): la fine è prima della data operativa |
-| che cosa vede l'operatore? | [`vendite.fn_listino_versione_stato_visibile`](/dbzero/vendite/funzioni/fn_listino_versione_stato_visibile): `IN_BOZZA`, `FUTURA`, `IN_VIGORE`, `FINITA`, con l'ordine per una lista |
-| la versione è ferma, anche nella fine? | [`vendite.fn_listino_versione_ferma`](/dbzero/vendite/funzioni/fn_listino_versione_ferma): è finita e il listino ha una versione attivata successiva |
+| la fine è passata? | [script.fn_validita_finita](/dbzero/script/funzioni/fn_validita_finita) |
+| che cosa vede l'operatore? | [vendite.fn_listino_versione_stato_visibile](/dbzero/vendite/funzioni/fn_listino_versione_stato_visibile): in bozza, futura, in vigore, finita |
+| la versione è ferma, anche nella fine? | [vendite.fn_listino_versione_ferma](/dbzero/vendite/funzioni/fn_listino_versione_ferma): è finita, e il listino ha una versione attivata successiva |
 
-Una versione finita che è l'**ultima** del listino si può riaprire, con «Chiudi»: la fine si sposta da oggi in
-avanti, o si toglie. I prezzi restano fermi finché è finita. Una bozza preparata dopo non conta come successiva,
-una versione futura sì.
-
----
-
-### Lo stato, sul modello del documento
-
-Lo stato è `stato_doc_listino_versione_id`, id del vocabolario
-[config.stati_doc_listino_versioni](/dbzero/config/tabelle/stati_doc_listino_versioni)
-(BOZZA, ATTIVA); il passaggio è nella matrice
-[config.transizioni_stati_listino_versioni](/dbzero/config/tabelle/transizioni_stati_listino_versioni).
-Le regole comuni stanno nella [guida del modello](/guide/modello-documento-di-vendita).
-
-| Pezzo | Oggetto |
-| --- | --- |
-| nascita in BOZZA | `trg_listini_versioni_a05_stato_iniziale_ins` (BB `script.trgfn_doc_stato_iniziale`) |
-| porta: lo stato solo dal verbo | `trg_listini_versioni_a05_stato_solo_dal_verbo_upd` (BB `script.trgfn_doc_stato_solo_dal_verbo`) |
-| passaggi dalla matrice; verso ATTIVA i motivi dell'attivazione | [trgfn_listini_versioni_guard_transizione_stato](/dbzero/vendite/funzioni/trgfn_listini_versioni_guard_transizione_stato) |
-| che cosa si cambia e si cancella, stato per stato | [trgfn_listini_versioni_guard_per_stato](/dbzero/vendite/funzioni/trgfn_listini_versioni_guard_per_stato) |
-| «Attiva» (BOZZA → ATTIVA), con la chiusura delle precedenti | [fn_attiva_versione_listino](/dbzero/vendite/funzioni/fn_attiva_versione_listino), azione `attiva_listino` |
-| le precedenti che l'attivazione chiude (anche l'anteprima) | [fn_versioni_listino_da_chiudere](/dbzero/vendite/funzioni/fn_versioni_listino_da_chiudere) |
-| perché «Attiva» è spento (spenta, senza prezzi) | [script.fn_check_versione_listino_attivabile](/dbzero/script/funzioni/fn_check_versione_listino_attivabile), superficie [vw_listini_versioni_azioni](/dbzero/vendite/views/vw_listini_versioni_azioni) |
-
-Che cosa si cambia: in **bozza** tutto, e la versione si elimina; di una versione attivata solo
-`valido_al` (la chiusura programmata, la riapertura, o la chiusura delle precedenti all'attivazione di
-una nuova); di una versione **ferma** niente.
-
-⚠️ L'id di ATTIVA (2) è scritto nel predicato dell'esclusione
-(un vincolo non legge un'altra tabella); il pgTAP
-`vendite/test-listino-versione-al-modello-v1` lo confronta col codice del vocabolario.
+Una versione finita che è l'**ultima** del listino si può riaprire: la fine si sposta da oggi in avanti, o si toglie. Finché è finita i suoi prezzi
+restano fermi. Una bozza preparata dopo non conta come successiva, una versione futura sì.
 
 ---
 
-### Utilizzo previsto
+### Che cosa si cambia
 
-* garantire coerenza storica prezzi per data di riferimento;
-* supportare publish controllata di nuove versioni;
-* finestre temporali "atomiche" per i prezzi: ogni versione è una *fotografia*
-  immutabile dei prezzi validi nel suo intervallo.
+| La versione è | Si cambia | Si elimina |
+| --- | --- | --- |
+| in bozza | tutto | sì, se nessun documento la usa |
+| attivata | la sola fine, dai verbi | no |
+| ferma | niente | no |
 
-### Asimmetrie del modello (note operative)
+Anche i prezzi si scrivono solo in bozza, con una sola eccezione: la **rettifica**, che corregge col motivo un prezzo sbagliato della versione in
+vigore, finché nessun documento l'ha usato. Una versione attivata non è quindi del tutto immutabile, ma ogni correzione lascia la sua traccia.
 
-* **Le righe non hanno date proprie**: per cambiare un prezzo a metà intervallo
-  bisogna creare una nuova versione e ricopiare *tutte* le righe (anche quelle
-  invariate).
-* **Una versione = una sola valuta**: il modello è implicitamente monovaluta
-  (nessuna colonna `valuta_id` su `listini_versioni`).
-* **`pricing_mode` non ancora esplicito**: le righe hanno un prezzo unitario costante.
+---
+
+### Il periodo e le unità di misura
+
+Il periodo non si allunga né si sposta su giorni in cui l'unità di un suo prezzo non si converte per l'articolo. Vale anche per i verbi. Accorciare non
+scopre niente, e passa. La regola intera sta nella pagina di [vendite.listini_righe](/dbzero/vendite/tabelle/listini_righe).
+
+---
+
+### ⛔ Il perimetro arriva dal listino
+
+La tabella non porta l'azienda, e **non deve portarla**: una versione non può essere di un'azienda diversa da quella del suo listino, quindi una
+colonna qui sarebbe una seconda scrittura dello stesso fatto, e due scritture prima o poi dissentono. Il listino è obbligatorio: una versione senza
+perimetro non esiste.
+
+Le difese sono due, come sul listino: la policy `rls_listini_versioni_ef_whitelist`, che nasconde, e il guard dell'emittente, che rifiuta e spiega.
+
+⚠️ In modifica il guard parla solo se cambia il **listino** della versione: è il caso peggiore, spostarla sotto il listino di un altro. Le altre
+modifiche le ferma la policy, che valuta ogni riga. Sono due presidi con due compiti.
+
+---
+
+### ⛔ Listino e versione non si scrivono nella stessa istruzione
+
+La policy della versione legge il listino com'era all'inizio dell'istruzione. Se il listino nasce nella stessa istruzione, da una parte sorella, per la
+policy non esiste, e la scrittura è rifiutata. Servono due istruzioni: prima il listino, poi la versione.
+
+⚠️ C'è un secondo caso, più insidioso. Alcuni controlli sul padre sono **differiti**: non scattano all'inserimento ma alla verifica finale, e leggono
+con l'utente attivo in quel momento. Chi cambia utente fra la scrittura e la conferma riceve «padre non attivo» su un listino perfettamente attivo. I
+vincoli differiti si chiudono nei panni di chi ha scritto.
+
+---
+
+### Che cosa il modello non fa
+
+* **Un prezzo solo a metà periodo non si cambia**: si crea una versione nuova, che porta con sé anche tutte le righe invariate.
+* **Non c'è una valuta**: una versione, e quindi un listino, è in una valuta sola.
+* **Il prezzo è unitario e costante**: niente scaglioni né formule.
+
+---
+
+### Codici errore
+
+* `E_LISTINO_VERSIONE_CAMPO_NON_MODIFICABILE`, `E_LISTINO_VERSIONE_FINE_SOLO_DAL_VERBO` — una modifica che lo stato non ammette.
+* `E_LISTINO_VERSIONE_NON_ELIMINABILE`, `E_LISTINO_VERSIONE_CITATA` — un'eliminazione che non si fa.
+* `E_VERSIONE_STATO_TRANSIZIONE_INVALIDA` — un passaggio fuori dalla matrice.
+* `E_VENDITE_LISTINO_VERSIONE_OVERLAP` — due versioni attivate nello stesso periodo.
+* `E_LISTINO_UOM_NON_CONVERTIBILE` — il periodo copre un giorno in cui l'unità di un prezzo non si converte.
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-listino-versione-al-modello-v1.sql` — stati, passaggi, verbi, la porta.
+* `db/pgtap/vendite/test-listino-versione-finita-dalle-date-v1.sql` — la versione finita e la riapertura.
+* `db/pgtap/vendite/test-listino-versione-in-vigore-v1.sql` — al più una versione per giorno.
+* `db/pgtap/vendite/test-listino-uom-periodo-v1.sql` — il periodo e le unità.
+
+---
+
+### Note di migrazione
+
+* 2026-09-05 — arrivano la policy e il guard del perimetro.
+* 2026-10-28 — lo stato passa sul modello del documento: vocabolario, matrice, verbo.
+* 2026-12-16 — lo stato «chiusa» è ritirato, e con lui il lavoro notturno che lo scriveva: che una versione sia finita lo dicono le date.
 
 ---
 

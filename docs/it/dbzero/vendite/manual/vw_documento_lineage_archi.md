@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Vista `vendite.vw_documento_lineage_archi`
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
 > 👀 **Vedi anche**
 >
@@ -31,8 +31,11 @@
 
 È la **proiezione** di `vendite.fn_documento_lineage_archi` senza seme: un corpo solo, che
 chi vuole una parte del grafo chiama con il seme dei documenti che gli servono; la vista ha le
-stesse colonne e gli stessi tipi. È la base della sintesi (`fn_documento_lineage_sintesi`) e
-del traversal (`fn_documento_lineage`).
+stesse colonne e gli stessi tipi.
+
+⚠️ La sintesi (`fn_documento_lineage_sintesi`) e il traversal (`fn_documento_lineage`) chiamano la
+funzione, non questa vista. Oggi la vista la leggono solo i test, che ci confrontano il grafo intero
+con quello per documento (TR-19).
 
 Nessun dato nuovo: tutti gli archi sono **ricostruiti** dal modello esistente. Il nodo di
 arrivo è decorato (stato, fase, abortito) da `vw_documento_lineage_nodi`.

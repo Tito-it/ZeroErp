@@ -1,41 +1,50 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_list_fatturazione_pipeline_steps`
 
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-**Approfondimento tabelle:**
+> Approfondimento tabelle:
 >
-• [vendite.fatturazione_pipeline](/dbzero/vendite/tabelle/fatturazione_pipeline)  
+> * [vendite.fatturazione_pipeline](/dbzero/vendite/tabelle/fatturazione_pipeline) — gli step configurati
+> * [config.stati_doc_fiscale](/dbzero/config/tabelle/stati_doc_fiscale) — quali stati valgono per un lotto, e in che ordine
 >
-**Approfondimento funzioni:**
+> Approfondimento funzioni:
 >
-• [vendite.fn_resolve_fatturazione_pipeline_step](/dbzero/vendite/funzioni/fn_resolve_fatturazione_pipeline_step)  
+> * [vendite.fn_resolve_fatturazione_pipeline_step](/dbzero/vendite/funzioni/fn_resolve_fatturazione_pipeline_step) — quale configurazione vale per uno step
 >
+> Guide:
+>
+> * [Fatturazione](/guide/fatturazione) — la pipeline a lotti
+
+---
+
 ### 🎯 Scopo Principale
-(latest review 08-02-2026)  
-La funzione restituisce la lista step pipeline risolti per `tipo_lotto`,
-`utility_id` e `tipo_doc_fiscale_id`, delegando la precedenza a
-`fn_resolve_fatturazione_pipeline_step`.
+
+Elenca gli step che la pipeline deve percorrere per un tipo di lotto, nell'ordine giusto. Il runner la legge per sapere dove
+andare dopo.
 
 ---
 
-### Regole principali
+### Uno step per stato, il più specifico
 
-* Filtra solo stati lotto (`config.stati_doc_fiscale.applica_lotto = true`).
-* Per ogni stato restituisce al massimo una configurazione risolta.
-* Ordina per `config.stati_doc_fiscale.ordine`.
+Parte dagli stati del vocabolario che si applicano a un lotto, nell'ordine del vocabolario. Per ognuno la precedenza fra utility e tipo
+di documento la decide `vendite.fn_resolve_fatturazione_pipeline_step`: qui non si riscrive.
+
+Uno stato senza una configurazione attiva non compare: per quel lotto quello step non c'è. La descrizione è quella dello step; se
+manca, quella dello stato.
 
 ---
 
-### Esempio
+### Codici errore
 
-```sql
-SELECT *
-FROM vendite.fn_list_fatturazione_pipeline_steps(
-  p_tipo_lotto => 'GIORNALIERO',
-  p_utility_id => 1,
-  p_tipo_doc_fiscale_id => 2
-);
-```
+* `E_PARAMETRO_INVALIDO` — manca il tipo di lotto, oppure utility o tipo di documento non sono positivi.
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-fatturazione-pipeline-fallback.sql` — l'elenco usa la configurazione più specifica.
 
 ---
 

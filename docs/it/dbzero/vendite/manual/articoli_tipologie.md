@@ -1,48 +1,50 @@
 ## 📘 Documentazione Concettuale – Tabella `vendite.articoli_tipologie`
 
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-Approfondimenti tabelle:
+> Approfondimento tabelle:
 >
-[catalogo.articoli](/dbzero/catalogo/tabelle/articoli)
-> [vendite.articoli_gruppi](/dbzero/vendite/tabelle/articoli_gruppi)
-> [vendite.articoli_spesa](/dbzero/vendite/tabelle/articoli_spesa)
+> * [catalogo.articoli](/dbzero/catalogo/tabelle/articoli) — gli articoli, ognuno col suo tipo di voce
+> * [vendite.articoli_gruppi](/dbzero/vendite/tabelle/articoli_gruppi) — il gruppo di voce
+> * [vendite.articoli_spesa](/dbzero/vendite/tabelle/articoli_spesa) — la voce di spesa
+> * [anagrafiche.soggetti_titoli_iva_ambiti](/dbzero/anagrafiche/tabelle/soggetti_titoli_iva_ambiti) — a quali articoli si applica un titolo IVA
 >
-
-La tabella **`vendite.articoli_tipologie`** definisce le categorie di appartenenza degli articoli, utili per raggruppamenti omogenei, analisi statistiche e applicazione di regole di fatturazione.
+> Guide:
+>
+> * [Il risolutore IVA di riga](/guide/iva-risolutore-di-riga) — dove il tipo di voce decide il codice IVA
 
 ---
+
 ### 🎯 Scopo Principale
-(latest review 14-01-26)
-* Classificare gli articoli secondo **tipologie funzionali** (es. materia prima, servizi, accessori).
-* Distinguere tra **descrizione estesa** e **descrizione breve**, per gestire contesti documentali differenti.
-* Fornire uno strumento di aggregazione per reportistica e controlli gestionali.
 
-**Rappresenta un modo diverso di raggruppare articoli rispetto a articoli_gruppi/spesa.**
+Il catalogo dei tipi di voce: dice di che genere è un articolo, per esempio materia prima o servizi. È un modo di raggruppare diverso dal
+gruppo e dalla voce di spesa, e indipendente da loro.
 
 ---
 
-### Vincoli e Logiche Aziendali
+### ⭐ Dove il tipo di voce decide qualcosa
 
-* **Unicità**: `codice` deve essere univoco e identificare in modo chiaro la tipologia.
-* **Obbligatorietà**: `descrizione` deve sempre essere valorizzata.
-* **Descrizione breve**: opzionale, utilizzata nei documenti con spazio limitato (es. righe fattura sintetiche).
-* **Attivazione/disattivazione**: il flag `attivo` consente di rendere obsoleta una tipologia senza cancellarla.
+Un titolo IVA di un cliente può valere solo per una parte degli articoli, e il tipo di voce è uno dei modi di delimitarlo. Cambiare il
+tipo di un articolo può quindi **cambiare il codice IVA** delle sue righe per i clienti che hanno quel titolo.
 
----
-
-### Relazioni e Indici
-
-* **FK**: può essere referenziata da `vendite.articoli` per classificare ogni articolo in una tipologia.
+Per il resto è una classificazione: nessuna stampa o fattura raggruppa per tipo di voce.
 
 ---
 
-### Vantaggi Operativi
+### ⚠️ Non è la tipologia di listino
 
-* **Omogeneità**: gli articoli sono classificati in modo coerente e confrontabile.
-* **Flessibilità documentale**: gestione della descrizione breve semplifica la comunicazione sui documenti.
-* **Governance**: possibilità di disattivare tipologie obsolete mantenendo lo storico.
+Il nome inganna. Come un articolo si vende e si eroga su un contratto lo dice la **tipologia di listino**, che è un'altra colonna
+dell'articolo e un altro catalogo. Il tipo di voce non ha effetto sui prezzi né sull'erogazione.
 
 ---
 
-> **“La categorizzazione degli articoli tramite tipologie garantisce uniformità nei processi di vendita e facilita analisi gestionali.”**
+### Un tipo in uso non si spegne
+
+Si spegne un tipo che non serve più, senza cancellarlo. Finché un articolo attivo o l'ambito di un titolo IVA lo usa, lo spegnimento è
+rifiutato. Il codice è unico, e si scrive in maiuscolo. La descrizione breve è facoltativa.
+
+---
+
+{% include-markdown "signature-core.md" %}

@@ -1,42 +1,58 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_set_arrotondamento_scope`
 
-> **Ultimo aggiornamento**: 27 dicembre 2026
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
 > 👀 **Vedi anche**
 >
-**Approfondimento tabelle:**
+> Approfondimento tabelle:
 >
-• [vendite.fatture_arrotondamenti_scope](/dbzero/vendite/tabelle/fatture_arrotondamenti_scope)  
-> • [vendite.fatture](/dbzero/vendite/tabelle/fatture)  
+> * [vendite.fatture_arrotondamenti_scope](/dbzero/vendite/tabelle/fatture_arrotondamenti_scope) — il saldo, uno per ambito
+> * [vendite.fatture](/dbzero/vendite/tabelle/fatture) — le fatture che formano il saldo
 >
+> Approfondimento funzioni:
+>
+> * [vendite.fn_ricalcola_totali_fattura](/dbzero/vendite/funzioni/fn_ricalcola_totali_fattura) — il ricalcolo, che la chiama
+> * [vendite.fn_get_arrotondamento_scope](/dbzero/vendite/funzioni/fn_get_arrotondamento_scope) — la lettura del saldo
+>
+> Guide:
+>
+> * [Fatturazione](/guide/fatturazione) — il riporto dell'arrotondamento
+
+---
+
 ### 🎯 Scopo Principale
-La funzione **`vendite.fn_set_arrotondamento_scope()`** imposta (upsert)
-il **saldo tecnico** degli arrotondamenti per l'ambito di fatturazione.
+
+Scrive il saldo tecnico degli arrotondamenti di un ambito di fatturazione: se l'ambito non ha ancora una riga la
+crea, altrimenti la aggiorna.
 
 ---
 
-### Regole principali
+### Scrive il saldo per intero
 
-* Parametri obbligatori (ID > 0).
-* `p_saldo` obbligatorio.
-* Se l'ambito non esiste, viene creato.
-* Non ritorna valori.
-* Scrive il saldo **per intero**: chi la chiama ha già bloccato la riga d'ambito.
+Il valore passato **sostituisce** quello che c'era: non si somma. Chi la chiama ha già bloccato la riga d'ambito e
+ha calcolato il saldo nuovo a partire da quello letto.
 
 ---
 
-### Esempio d’uso
+### ⭐ Due ambiti senza termine sono lo stesso ambito
 
-```sql
-SELECT vendite.fn_set_arrotondamento_scope(
-  p_billing_account_id => 100,
-  p_utility_id => 1,
-  p_tipo_doc_fiscale_id => 10,
-  p_emittente_soggetto_ruolo_id => 7,
-  p_valuta_id => 1,
-  p_saldo => 0.03
-);
-```
+La scrittura poggia sul vincolo univoco della tabella, che tratta i vuoti come uguali. Senza, due ambiti con il
+termine vuoto non si riconoscerebbero, e il saldo si sdoppierebbe.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+* **Un saldo vuoto azzera l'ambito.** La funzione non controlla nessun parametro, e un saldo nullo si scrive come
+  zero, senza errore (LF-5).
+* **Un identificativo mancante esce come errore grezzo.** Conto, utility, tipo di documento, emittente e valuta
+  vuoti li ferma il vincolo della tabella, non un codice della funzione (LF-5).
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-fatture-arrotondamenti-scope.sql` — creazione e aggiornamento del saldo.
 
 ---
 

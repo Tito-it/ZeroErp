@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `vendite.fatture`
 
-> **Ultimo aggiornamento**: 27 dicembre 2026
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
 > 👀 **Vedi anche**
 >
@@ -9,243 +9,213 @@
 > * [vendite.registri_fatturazione](/dbzero/vendite/tabelle/registri_fatturazione) — i criteri di numerazione
 > * [vendite.fatture_righe](/dbzero/vendite/tabelle/fatture_righe) — le righe, ognuna con le attività che aggrega
 > * [vendite.fatture_riepiloghi_iva](/dbzero/vendite/tabelle/fatture_riepiloghi_iva) — i riepiloghi IVA
+> * [vendite.fatture_scadenze](/dbzero/vendite/tabelle/fatture_scadenze) — il piano rate
+> * [vendite.fatture_sdi](/dbzero/vendite/tabelle/fatture_sdi) — i tentativi di invio
+> * [vendite.fatture_rettifiche](/dbzero/vendite/tabelle/fatture_rettifiche) — quale fattura corregge una nota di credito
+> * [vendite.fatture_arrotondamenti_scope](/dbzero/vendite/tabelle/fatture_arrotondamenti_scope) — il saldo degli arrotondamenti
 > * [config.stati_doc_fiscale](/dbzero/config/tabelle/stati_doc_fiscale) — il vocabolario degli stati
+> * [config.nature_doc_fiscale](/dbzero/config/tabelle/nature_doc_fiscale) — fattura, nota di credito, nota di debito
 > * [config.tipi_doc_fiscale](/dbzero/config/tabelle/tipi_doc_fiscale) — il canale
-> * [config.modalita_pagamento](/dbzero/config/tabelle/modalita_pagamento) — le modalità di pagamento
-> * [config.valute](/dbzero/config/tabelle/valute) — la valuta
+> * [config.modalita_pagamento](/dbzero/config/tabelle/modalita_pagamento) · [config.termini_pagamento](/dbzero/config/tabelle/termini_pagamento) — come e quando si paga
 > * [config.sorgenti](/dbzero/config/tabelle/sorgenti) — il catalogo dei tipi di documento d'origine
 > * [anagrafiche.billing_account](/dbzero/anagrafiche/tabelle/billing_account) — il pagante
-> * [anagrafiche.soggetti_ruoli](/dbzero/anagrafiche/tabelle/soggetti_ruoli) — l'emittente
 > * [anagrafiche.resellers](/dbzero/anagrafiche/tabelle/resellers) — il reseller
 > * [anagrafiche.emittenti_fiscali_billing_account](/dbzero/anagrafiche/tabelle/emittenti_fiscali_billing_account) — l'azienda del billing account, che emette la fattura
 >
+> Approfondimento viste:
+>
+> * [vendite.vw_fatture_lista](/dbzero/vendite/views/vw_fatture_lista) — la lista delle fatture
+>
 > Approfondimento funzioni:
 >
+> * [vendite.fn_get_or_create_fattura_header](/dbzero/vendite/funzioni/fn_get_or_create_fattura_header) — crea la testata
+> * [vendite.fn_ricalcola_totali_fattura](/dbzero/vendite/funzioni/fn_ricalcola_totali_fattura) — i totali, l'arrotondamento, la fattura di minimo
+> * [vendite.fn_assign_numero_fattura](/dbzero/vendite/funzioni/fn_assign_numero_fattura) — assegna il numero
+> * [vendite.fn_imposta_data_documento_lotto](/dbzero/vendite/funzioni/fn_imposta_data_documento_lotto) — cambia la data, e rifà il piano rate
+> * [vendite.trgfn_fatture_guard_numero_fiscale](/dbzero/vendite/funzioni/trgfn_fatture_guard_numero_fiscale) · [vendite.trgfn_fatture_guard_data_numerata](/dbzero/vendite/funzioni/trgfn_fatture_guard_data_numerata) · [vendite.trgfn_fatture_numerata_non_annulabile](/dbzero/vendite/funzioni/trgfn_fatture_numerata_non_annulabile) — che cosa si ferma quando c'è un numero
 > * [script.trgfn_doc_guard_emittente_ba](/dbzero/script/funzioni/trgfn_doc_guard_emittente_ba) — la fattura è emessa dall'azienda del suo cliente
 >
 > Guide:
 >
+> * [Fatturazione](/guide/fatturazione) — il processo, dalla commessa al documento
+> * [Legami della fattura](/guide/legami-della-fattura) — che cosa può stare attaccato a una fattura
 > * [Sorgente polimorfa](/guide/sorgente-polimorfa) — il modello della provenienza
+> * [Architettura Multi-Face Auth](/guide/architettura-multi-face-auth) — il canale d'origine e le vesti di chi legge
 
 ---
 
 ### 🎯 Scopo Principale
 
-`vendite.fatture` rappresenta la **testata del documento fiscale di vendita**. Gestisce **identità fiscale (registro/anno/serie/numero)**, **stato e tipo documento**, **intestatari economici** (BA, emittente, reseller), **valuta e pagamento**, **totali** e **metadati**. È il **punto di aggregazione** delle righe (`vendite.fatture_righe`) e dei riepiloghi IVA.
+La **testata del documento fiscale di vendita**: fattura, nota di credito o nota di debito. Porta l'identità fiscale (registro, anno, serie,
+numero), lo stato, chi emette e chi paga, le condizioni di pagamento e i totali, e raccoglie righe, riepiloghi IVA, rate e indirizzi.
 
-Obiettivi principali:
-
-* Garantire **numerazione univoca** per *(registro, anno, serie, numero)* quando la fattura è numerata.
-* Tracciare **stato e tipo fiscale** senza vincoli di specifico ordinamento nazionale (modello neutro, estendibile).
-* Gestire **multi‑valuta** e **termini di pagamento**.
-* Conservare **totali** e **correzioni** (bollo, arrotondamenti), incluso il flag **"fattura di minimo"** (utilities).
-  ⚠️ Non è un'opzione che qualcuno accende: `minimo` è **calcolato** da
-  `fn_ricalcola_totali_fattura` confrontando `totale_a_pagare` con le due soglie
-  di `anagrafiche.emittenti_fiscali_utilities`. È la banda che decide quali
-  documenti si riportano sulla fattura successiva
-  ([fondo fattura](/dbzero/vendite/tabelle/fatture_fondi_fattura_source)) — e
-  contiene lo zero, quindi ci rientrano **anche i piccoli crediti**.
-* Consentire **idempotenza** d’import tramite **`uid`**.
-* Segnalare **anomalie bloccanti** tramite `critical`.
+`uid` è l'identificativo applicativo del documento, univoco.
 
 ---
 
-### Canale di origine
+### Come nasce e come avanza
 
-Colonna `canale_origine` di tipo `config.canale_origine` (ENUM
-`ADMIN` / `PORTALE` / `SHOP`), `NOT NULL DEFAULT 'ADMIN'`. Nella pratica
-`vendite.fatture` accetta solo `ADMIN` o `PORTALE` — lo shop emette
-**ricevute** (non fatture elettroniche) su tabella dedicata
-[shop.ricevute](/dbzero/shop/tabelle/ricevute).
+1. **Nasce in bozza**, dalla pipeline a lotti, una per chiave di documento: la crea solo
+   `vendite.fn_get_or_create_fattura_header`. Lo stato iniziale lo mette un trigger, letto dal vocabolario.
+2. **Si riempie**: righe, riepiloghi IVA, totali, rate, e le fotografie di indirizzi e intestazione.
+3. **Prende il numero**, se il documento è coerente.
+4. **Esce**: i tentativi di invio dicono se è partita e se è inviata.
 
-* **Immutabile post-INSERT** via trigger
-  `trg_fatture_a03_canale_origine_immutable_upd` (codice errore
-  `E_CANALE_ORIGINE_IMMUTABILE` id 385).
-* Usato dalla **policy RLS `rls_fatture_ba_ownership`**: ammette solo
-  `CLIENTE_PORTALE` (non `SHOP_CUSTOMER`). Lo shop customer non vede mai
-  fatture B2B, anche se il soggetto sottostante ha anche veste portale.
-* Default `ADMIN`: le fatture generate dalla pipeline interna.
-* Rif. guida: [Architettura Multi-Face Auth §6.4](/guide/architettura-multi-face-auth)
-  e [anagrafiche.billing_account](/dbzero/anagrafiche/tabelle/billing_account)
-  per la semantica completa del canale.
+Gli stati sono in `config.stati_doc_fiscale`; i passaggi ammessi in una matrice, e li scrivono solo i verbi.
 
 ---
 
-### Collocazione nel flusso documentale
+### Il numero, e che cosa si ferma quando c'è
 
-1. **Pre‑emissione**: creazione testata (bozza), valorizzazione di BA, emittente, valuta, termini pagamento.
-2. **Popolamento righe**: da attività fatturabili / ordini / altre fonti → `vendite.fatture_righe`.
-3. **Calcolo totali**: `imponibile_tot`, `imposta_tot`, **riepiloghi IVA** e campi accessori (bollo, arrotondamenti, spese fuori imponibile).
-4. **Numerazione**: assegnazione di *(registro, anno, serie, numero)* al cambio di stato (es. EMESSA/REGISTRATA) secondo le regole del registro.
-5. **Post‑emissione**: eventuale contabilizzazione (`data_contabilizzazione`), esport, invio e conservazione.
+Il registro dice i criteri di numerazione. Registro, anno, serie e numero sono univoci insieme, **solo** quando il numero c'è: le bozze non
+ne hanno.
 
----
+⭐ **Il discriminante è «ha un numero», non lo stato.** Il numero si assegna mentre la fattura è ancora emessa, e lo stato definitivo arriva
+dopo: una soglia scritta sugli stati lascerebbe una finestra in cui il documento ha un numero fiscale ed è ancora modificabile.
 
-### Identità fiscale & numerazione
+Una fattura numerata:
 
-* **Registro**: `registro_id` → `vendite.registri_fatturazione`. Definisce criteri di numerazione (per esercizio e serie).
-* **Anno/Serie/Numero**: riempiti secondo il flusso; **indice univoco parziale** `uq_fatture_numero` assicura esclusività **solo** quando `numero IS NOT NULL`.
-* **Trigger di protezione**:
+* **non si cancella** e non cambia registro, anno, serie o numero. Una sola porta, la procedura di recupero dei numeri, può riportare il
+  numero a vuoto;
+* **non si annulla**;
+* **non cambia data.**
 
-  * `trg_fatture_a10_upd_protect_num` → impedisce modifiche non consentite ai campi di numerazione dopo l’assegnazione.
-  * `trg_fatture_a11_upd_numerata_non_annulabile` → vincola la reversibilità di stato/numero per evitare annullamenti impropri.
-
----
-
-### 🧾 Stato, tipo e attori
-
-* **Canale**: `tipo_doc_fiscale_id` → `config.tipi_doc_fiscale`. ⚠️ Non è la natura del documento (fattura, nota di credito): il seed contiene `FRONTOFFICE` / `BACKOFFICE`, ma front/back office è **solo un esempio**, ogni azienda può usare quel campo per un asse suo (area, brand, mandante) e nessuna logica deve inferirne il valore.
-* **Natura fiscale**: `natura_doc_id` → `config.nature_doc_fiscale` (`FATTURA` / `NOTA_CREDITO` / `NOTA_DEBITO`). È l'asse che questa doc cercava sotto il nome sbagliato, ed è **ortogonale** al canale: il canale è una scelta dell'azienda, la natura è la legge. Vocabolario neutro per dichiarazione del modello; il `TipoDocumento` della FatturaPA (`TD01`/`TD04`/`TD05`) vive in `nature_doc_fiscale.meta.sdi_tipo_documento`, non in una colonna. ⛔ **Non si cambia dopo**: presidiata da `trg_fatture_a10_lock_natura_doc_upd`. Invariante verificato prima della numerazione (condizione 7 del guard D-K di `fn_assign_numero_fattura`): `natura = NOTA_CREDITO ⟺ totale_a_pagare ≤ 0`.
-* **Stato documento**: `stato_doc_fiscale_id` → `config.stati_doc_fiscale` (bozza, emessa, registrata, inviata, annullata, ecc.).
-* **Emittente fiscale**: `emittente_soggetto_ruolo_id` → `anagrafiche.soggetti_ruoli` (stabilisce chi emette).
-  È sempre l'azienda che il billing account risolve, cioè quella del suo collegamento: lo tiene
-  `script.trgfn_doc_guard_emittente_ba` (`trg_fatture_a10_guard_emittente_ba_ins_upd`), lo stesso guard degli
-  altri documenti di vendita, quando la fattura nasce o cambia billing account o emittente, anche in bozza.
-  Un'azienda diversa è rifiutata con `E_DOC_EMITTENTE_BA_INCOERENTE`, che nomina la fattura (per numero, o per
-  id finché è in bozza) e le due aziende. Il guard parla prima di quelli che giudicano la stessa colonna da
-  altri lati: il perimetro di chi scrive e il registro della numerazione.
-* **Billing Account**: `billing_account_id` (payer).
-* **Reseller** *(opzionale)*: `reseller_id`, il reseller del billing account di fatturazione, che la chiave della
-  fattura porta. Nomina una riga di `anagrafiche.resellers`, che è dell'azienda del billing account.
-* **Flag criticita`**: `critical = true` indica errori bloccanti (numerazione/invio sospesi).
+⚠️ La fotografia dell'intestazione (le due parti) si ferma invece col **congelamento**, che dipende dallo stato. Il congelamento sulla testata
+copre **solo** quelle due colonne: i totali non sono protetti da un trigger.
 
 ---
 
-### 💱 Valuta, cambio & pagamento
+### Canale e natura sono due cose diverse
 
-* **Valuta**: `valuta_id` → `config.valute`; **tasso**: `tasso_cambio` (default 1).
-* **Termini pagamento**: `modalita_pagamento_id`, `giorni_pagamento`, `fine_mese` (calcolo scadenze).
-* **Totali**: `imponibile_tot`, `imposta_tot`, `totale_doc`, con campi ausiliari:
+* **Canale** (`tipo_doc_fiscale_id`): front office e back office sono **solo un esempio**. Ogni azienda può usare quel campo per un asse suo
+  (area, marchio, mandante), e nessuna logica deve dedurne qualcosa.
+* **Natura** (`natura_doc_id`): fattura, nota di credito, nota di debito. È la legge, non una scelta dell'azienda. Il vocabolario è neutro: il
+  tipo di documento della fattura elettronica sta nei metadati della natura.
 
-  * **Bollo**: `bollo_applicato`, `bollo_importo`.
-  * **Fondi fattura**: `fatture_fondi_fattura` (somma per `totale_a_pagare`).
-  * **Arrotondamenti**: `arrotondamento_precedente` è il riporto delle altre fatture dell'ambito, `arrotondamento_attuale` è ciò che serve a rendere tondo il totale a pagare. La loro somma è il contributo della fattura al saldo dell'ambito (`vendite.fn_contributo_arrotondamento`).
-  * **Totale a pagare**: `totale_a_pagare` (totale_doc + arrotondamenti + fondi).
-  * **Saldo ambito**: l’origine del saldo tecnico e` `vendite.fatture_arrotondamenti_scope`
-    (ambito: BA, utility, tipo documento, emittente, valuta, termine e modalità di pagamento).
+⛔ **La natura non si cambia dopo la nascita**: è nella chiave che decide quali attività stanno insieme. Prima della numerazione si verifica
+che vada d'accordo col segno: una nota di credito non ha un **totale del documento** positivo, gli altri documenti non lo hanno negativo.
 
-> Suggerimento: calcolare e salvare anche gli importi nelle 2 valute (valuta documento & di conto) se richiesto dal reporting.
+**Il legame fra nota di credito e fattura corretta** sta su due livelli: da riga a riga, che è la fonte da cui si copiano sconto, IVA e
+periodo; e da documento a documento (`vendite.fatture_rettifiche`), che è una **proiezione** del legame di riga e non una seconda
+verità.
 
 ---
 
-### Meta, storicizzazione & idempotenza
+### Chi emette e chi paga
 
-* `meta jsonb NOT NULL` → spazio per snapshot parametri di calcolo, riferimenti esterni, flags di integrazione.
-* **Storico** → la tabella è nel registro `config.storico_set_storicizza`, classe `E` (dall'emissione): update e delete lasciano una versione.
-* **Idempotenza**: `uid` (uuid) come **identificativo applicativo** universale.
+* **L'emittente è sempre l'azienda del billing account.** Lo tiene lo stesso guard degli altri documenti di vendita, quando la fattura nasce o
+  cambia conto o emittente, anche in bozza: un'azienda diversa è rifiutata con `E_DOC_EMITTENTE_BA_INCOERENTE`, che nomina la fattura e le
+  due aziende. Anche il registro dev'essere del suo emittente, se ne ha uno.
+* **Il billing account** è quello di fatturazione: in una gerarchia è il padre.
+* **La utility** viene dal conto dell'attività, quindi non si ricava dal billing account della testata.
+* **Il reseller**, facoltativo, è quello del billing account di fatturazione.
+
+---
+
+### La data del documento
+
+La scrivono due funzioni, e nessun'altra: la creazione della testata, e `vendite.fn_imposta_data_documento_lotto` quando l'operatore la
+ridichiara. Il valore viene dalla politica del registro, che una data dichiarata sul lotto può scavalcare.
+
+⚠️ Il default della colonna è la data operativa. È **inerte** sul percorso reale, dove la data si passa sempre; serve perché la tabella non
+dichiari una cosa diversa da quella che succede, e chi scrive una fixture lo usa davvero.
+
+⚠️ **Cambiare la data significa rifare il piano rate.** Le scadenze si calcolano da lì, prima del numero. La coerenza chiesta alla
+numerazione guarda la **somma** delle rate, che non cambia: una data nuova con rate vecchie passerebbe in silenzio. ⭐ Per questo la data si
+ridichiara **solo** dal suo verbo, che rigenera le rate, e mai con un aggiornamento diretto.
+
+`competenza_mese` è il mese di competenza del documento: si scrive alla nascita e non si insegue.
+
+---
+
+### Le condizioni di pagamento
+
+Termine e modalità arrivano dalla catena unica delle condizioni, e sono nella chiave del documento: attività con condizioni diverse
+finiscono su due fatture. `termine_pagamento_snapshot` conserva i **valori** del termine applicato, scritti insieme alle rate.
+
+---
+
+### I totali
+
+Li scrive `vendite.fn_ricalcola_totali_fattura`, dai riepiloghi IVA e dai fondi.
+
+* **Totale documento**: imponibile più imposta. Dice il segno del documento.
+* **Totale a pagare**: totale documento, più fondi, più arrotondamento precedente e attuale. È ciò che si chiede al cliente, e può scendere
+  sotto zero senza che cambi la natura del documento.
+* **Arrotondamento precedente** è il riporto delle altre fatture dell'ambito, **attuale** è ciò che serve a rendere tondo il totale a pagare.
+  Insieme sono il contributo della fattura al saldo dell'ambito. Le funzioni che leggono e scrivono il saldo non lo bloccano: non si
+  chiamano da sole.
+
+⚠️ **`minimo` non è un'opzione che qualcuno accende**: è calcolato, confrontando il totale a pagare con le due soglie dell'azienda per
+l'utility. Dice quali documenti si riportano sulla fattura successiva, e ci rientrano **anche i piccoli crediti**.
 
 ---
 
 ### Da quale documento nasce: di norma da nessuno
 
-La testata ha le colonne del modello della provenienza (`sorgente_tipo_id` con una fra
-`sorgente_id` / `sorgente_uid`, forma tenuta da `chk_fatture_sorgente_forma`, guard unico
-`script.trgfn_guard_sorgente`), ma **di norma sono vuote**: una fattura aggrega le attività di
-più documenti, e l'origine si legge dalla catena delle sue **righe**: le attività fatturabili
-che ogni riga aggrega (`vendite.attivita_fatturabili.fattura_riga_id`) e la riga di commessa di
-ciascuna. Nemmeno la riga di fattura ha una provenienza propria; la catena la legge
-`vendite.fn_fattura_origini`.
-Non è una chiave d'idempotenza: non c'è un vincolo unico sulla provenienza della testata.
+La testata ha le colonne del modello della provenienza, ma **di norma sono vuote**: una fattura aggrega le attività di più documenti, e
+l'origine si legge dalla catena delle sue **righe**, attraverso le attività che ogni riga aggrega e la riga di commessa di ciascuna
+(`vendite.fn_fattura_origini`). La provenienza della testata non è una chiave d'idempotenza: non c'è un vincolo unico.
 
 ---
 
-### Best practice operative
+### Canale di origine, e che cosa vede il cliente
 
-* **Numerazione** solo in transizione di stato (es. da BOZZA → EMESSA/REGISTRATA) con transazione atomica e lock del registro.
-* **Protezione campi** di numerazione via trigger (già presenti) e policy di ruolo.
-* **Idempotenza**: popolare sempre `uid` in integrazione.
-* **Allineamento valute**: fissare `tasso_cambio` al momento dell’emissione e non modificarlo successivamente (se serve, storicizza variazioni in `meta`).
-* **Totali**: ricalcolare da righe e riepiloghi IVA prima della numerazione; tracciare `arrotondamento_attuale`.
-* **Totale a pagare**: include fondi fattura e arrotondamenti, non solo imponibile+imposta.
-* **Arrotondamenti**: il saldo per ambito lo tiene `vendite.fn_ricalcola_totali_fattura()`, che blocca la riga
-  d'ambito prima di leggerla. Le funzioni di lettura e scrittura del saldo non la bloccano: non si chiamano da sole.
+`canale_origine` dice da dove nasce il documento e non cambia mai (`E_CANALE_ORIGINE_IMMUTABILE`). Le fatture della pipeline nascono come
+`ADMIN`, il default. Il negozio emette **ricevute**, in una tabella sua ([shop.ricevute](/dbzero/shop/tabelle/ricevute)).
+
+Il canale **non decide chi vede la fattura**. L'operatore vede quelle delle sue aziende; il cliente quelle dei suoi conti, e solo se sono
+**inviate**: è la stessa regola con cui esce il PDF.
 
 ---
 
-### ⚠️ Osservazioni & possibili migliorie
+### Errori bloccanti e storico
 
-1. **Coerenza tra `stato_doc_fiscale` e numerazione**: valutare un **CHECK** o trigger che impedisca `numero IS NULL` se lo stato è *emessa/registrata*.
-2. **Gestione annulli**: la presenza del trigger *non annullabile* è corretta. La nota di credito si dichiara con **`natura_doc_id`**, non con `tipo_doc_fiscale` — quella colonna fa l'asse del canale. Il legame alla fattura originaria esiste su **due livelli**: riga↔riga (`fatture_righe.riga_rettificata_id`, che è anche la sorgente da cui si copiano prezzo, sconto e IVA, mai ricalcolati) e documento↔documento (`vendite.fatture_rettifiche`, popolata come **proiezione** del legame di riga da `vendite.fn_popola_fatture_rettifiche`, non come seconda verità).
-3. **Contabilizzazione**: `data_contabilizzazione` valorizzata solo a esport avvenuto; opzionale **unique** (registro, numero) + data contabile in sottomoduli di prima nota.
-4. **Performance totali**: considerare `GENERATED ALWAYS AS` (se Postgres 12+ con funzioni stabili) o mantenere via trigger applicativi per `totale_doc`, per ridurre ricalcoli.
+* **`critical`** dice che la fattura ha errori gravi ancora aperti nel suo registro. Una fattura così resta indietro quando il lotto avanza.
+* **Storico**: modifiche e cancellazioni lasciano una versione, dall'emissione in poi.
 
 ---
 
-### Importanza nel sistema
+### ⚠️ Che cosa oggi non copre
 
-`vendite.fatture` è il **fulcro fiscale** del ciclo vendite: custodisce l’identità legale del documento, aggrega il contenuto economico e determina interfacce con **IVA, pagamenti, contabilità e integrazioni esterne**. Una corretta gestione di numerazione, stato e idempotenza garantisce **consistenza, rintracciabilità e compliance**.
+* **I totali di una fattura congelata.** Nessun trigger li ferma, e la funzione che li ricalcola non guarda la soglia (FA-1).
+* **Colonne che nessuno riempie.** Il bollo e la data di contabilizzazione si mostrano, ma nessuna funzione del database li calcola. Il
+  cambio si scrive sempre a 1.
 
 ---
 
-### La colonna `data`
+### Codici errore
 
-#### Chi la scrive
-
-⛔ **Un solo punto in tutto il repo**:
-[`fn_get_or_create_fattura_header`](/dbzero/vendite/funzioni/fn_get_or_create_fattura_header),
-alla creazione della testata — e da lì in poi soltanto
-[`fn_imposta_data_documento_lotto`](/dbzero/vendite/funzioni/fn_imposta_data_documento_lotto),
-quando l'operatore la ridichiara. Nessun endpoint, nessuna schermata.
-
-Il valore è
-[`fn_calcola_data_documento`](/dbzero/vendite/funzioni/fn_calcola_data_documento):
-la politica del registro, che una data dichiarata sul lotto può scavalcare.
-
-⚠️ Il `DEFAULT` di colonna è `script.fn_data_operativa()`. È **inerte** sul percorso reale — chi scrive passa
-la data a mano — e serve perché la DDL non dichiari una cosa diversa da quella
-che succede: **chi scrive una fixture il default lo usa davvero**.
-
-#### ⛔ Da quando c'è un numero, la data non si tocca più
-
-`trg_fatture_a03_guard_data_numerata_upd` →
-[`trgfn_fatture_guard_data_numerata`](/dbzero/vendite/funzioni/trgfn_fatture_guard_data_numerata).
-Rifiuta con `E_FATTURA_DATA_NON_MODIFICABILE`.
-
-⚠️ **Il discriminante è `numero IS NOT NULL`, non lo stato**, e non è un
-dettaglio: `fn_numera_fattura_opz_emessa` assegna il numero **mentre** la fattura
-è in `EMESSA` — lo stato passa a `DEFINITIVA` dopo, nella finalizzazione dello
-step. Una soglia scritta sugli stati lascerebbe una finestra reale in cui il
-documento ha un numero fiscale e la data è ancora scrivibile.
-
-📌 `trgfn_fattura_satellite_guard_congelamento` — che sembra congelare la testata
-oltre `EMESSA` — è agganciata a `vendite.fatture` sulle **sole** colonne
-`emittente_snapshot` e `cliente_snapshot`. Su `fatture_indirizzi` e
-`fatture_scadenze` copre tutti gli eventi; sulla testata no.
-
-#### ⚠️ Cambiare la data significa rifare il piano rate
-
-Le scadenze si calcolano da `f.data` (`data_rata = data + offset`) nello step
-**EMESSA**, cioè **prima** del numero. Il guard **D-K** verifica che
-Σ rate = `totale_a_pagare`: la **somma non cambia**, cambiano le **date**. Una
-data nuova con rate vecchie passerebbe quindi in silenzio.
-
-⭐ Per questo la ridichiarazione si fa **solo** da
-`fn_imposta_data_documento_lotto`, che rigenera, e mai con un `UPDATE` diretto.
+* `E_FATTURA_NUMERATA_NON_CANCELLABILE`, `E_FATTURA_NUMERO_NON_MODIFICABILE`, `E_FATTURA_NON_ANNULLABILE`,
+  `E_FATTURA_DATA_NON_MODIFICABILE` — la fattura ha un numero.
+* `E_DOC_EMITTENTE_BA_INCOERENTE`, `E_FATTURA_REGISTRO_EMITTENTE_INCOERENTE` — l'azienda non è quella del conto, o il registro è di un'altra.
+* `E_COLONNA_NON_MODIFICABILE` — la natura del documento.
+* `E_CANALE_ORIGINE_IMMUTABILE` — il canale d'origine.
 
 ---
 
 ### Test
 
-* `db/pgtap/vendite/test-fatture-guard-emittente-ba-v1.sql` — il guard dell'azienda del cliente è montato, e una
-  fattura in bozza portata a un'altra azienda è rifiutata col campo della colonna.
+* `db/pgtap/vendite/test-fatture-guard-emittente-ba-v1.sql` — l'azienda del cliente, anche in bozza.
+* `db/pgtap/vendite/test-data-documento-v1.sql` — la politica della data, e la data ferma dopo il numero.
+* `db/pgtap/vendite/test-testata-dopo-emissione-v1.sql` — la testata dopo l'emissione.
 
 ---
 
 ### Note di migrazione
 
 * 2026-04-20 — arriva `canale_origine`.
+* 2026-07-31 — si ritirano `giorni_pagamento` e `fine_mese`: il termine di pagamento è l'unico meccanismo.
 * 2026-08-18 — arriva `natura_doc_id`, con la nota di credito dichiarata dalla natura e non dal
-  canale; prima la pagina diceva che `tipo_doc_fiscale_id` distingueva fattura, nota di credito
-  e parcella (brief-design-note-credito-resi).
-* 2026-08-25 — la data la scrive il calcolo della politica del registro, il `DEFAULT` passa da
-  `CURRENT_DATE` a `script.fn_data_operativa()`, e la data di una fattura numerata si ferma:
-  prima nessun guard la proteggeva (brief-db-numerazione-data-documento-e-sequenza).
-* 2026-11-07 — la provenienza della testata passa al modello: la chiave testuale `sorgente_uid`
-  diventa la coppia tipizzata `sorgente_id` / `sorgente_uid` (uuid) col guard unico; l'indice
-  univoco `uq_fatture_v_sorgente_fk`, che la presentava come chiave d'idempotenza, non c'è più
+  canale (brief-design-note-credito-resi).
+* 2026-08-25 — la data la scrive il calcolo della politica del registro, il default passa dalla data di sessione alla data operativa, e
+  la data di una fattura numerata si ferma (brief-db-numerazione-data-documento-e-sequenza).
+* 2026-11-07 — la provenienza della testata passa al modello: la chiave testuale
+  diventa la coppia tipizzata `sorgente_id` / `sorgente_uid` col guard unico; l'indice
+  univoco che la presentava come chiave d'idempotenza non c'è più
   (brief-db-sorgente-documento-e-riga).
-* 2026-11-26 — la fattura monta il guard dell'azienda del billing account, come gli altri documenti di
-  vendita; prima era l'unico documento di vendita senza.
+* 2026-11-26 — la fattura monta il guard dell'azienda del billing account; prima era l'unico documento di
+  vendita senza.
 
 ---
 

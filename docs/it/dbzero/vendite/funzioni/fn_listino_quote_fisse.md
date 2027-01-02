@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/vendite/manual/fn_listino_quote_fisse.md" %}
 # ⚙️ Funzione `fn_listino_quote_fisse`
 
 ```sql

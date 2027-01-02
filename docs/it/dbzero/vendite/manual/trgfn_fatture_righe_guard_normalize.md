@@ -1,77 +1,98 @@
-## 📘 Documentazione Concettuale – Trigger Function `vendite.trgfn_fatture_righe_guard_normalize`
+## 📘 Documentazione Concettuale – Trigger function `vendite.trgfn_fatture_righe_guard_normalize`
+
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
+> 👀 **Vedi anche**
+>
+> Approfondimento tabelle:
+>
+> * [vendite.fatture_righe](/dbzero/vendite/tabelle/fatture_righe) — la tabella su cui è montato
+> * [vendite.fatture_riepiloghi_iva](/dbzero/vendite/tabelle/fatture_riepiloghi_iva) — raggruppa per i campi che qui si derivano
+> * [config.iva](/dbzero/config/tabelle/iva) · [config.iva_natura](/dbzero/config/tabelle/iva_natura) — il codice IVA e la natura
+>
+> Approfondimento funzioni:
+>
+> * [vendite.fn_esigibilita_iva_fattura](/dbzero/vendite/funzioni/fn_esigibilita_iva_fattura) — esigibilità e scissione della riga
+> * [script.fn_esigibilita_iva](/dbzero/script/funzioni/fn_esigibilita_iva) — la regola
+> * [config.fn_get_aliquota_iva](/dbzero/config/funzioni/fn_get_aliquota_iva) — l'aliquota, con l'eccezione per stato
+> * [vendite.fn_ricalcola_riepilogo_iva_fattura](/dbzero/vendite/funzioni/fn_ricalcola_riepilogo_iva_fattura) — rifà le stesse derivazioni prima di aggregare
+>
+> Guide:
+>
+> * [Il risolutore IVA di riga](/guide/iva-risolutore-di-riga) — da dove viene il codice IVA
+
+---
+
 ### 🎯 Scopo Principale
-Normalizza i dati di riga fattura su inserimento/aggiornamento:
-* eredita `dest_billing_account_id` dalla testata se assente;
-* allinea lo snapshot `iva_natura` in base a `config.iva`;
-* ⭐ **congela `aliquota_iva`** (dal 2026-08-29);
-* ⭐ **riempie `esigibilita` e `split_payment`** (dal 2026-08-30); dal
-  2026-10-01 le **riscrive sempre**, chiedendole alla regola unica, che guarda
-  anche il **regime dell'emittente** (IVA per cassa).
 
-> ⚠️ **Le ultime due voci non c'erano in questo manuale**, ed è il genere di
-> assenza che inganna: chi leggeva pensava che quelle colonne le riempisse il
-> backend, e nessuno le riempiva affatto — erano `NULL` su **tutte** le righe.
+Completa ogni riga di fattura a ogni scrittura: eredita dalla testata il billing account destinatario, se manca, e deriva il **trattamento
+IVA** dal codice della riga, dal cliente e da chi emette.
 
 ---
 
-### Regole principali
+### Che cosa scrive
 
-* se `NEW.dest_billing_account_id` e` `NULL`, usa `fatture.billing_account_id`;
-* se `NEW.iva_id` e` valorizzato, copia in `NEW.iva_natura` il codice
-  da `config.iva_natura` collegato alla master IVA;
-* in UPDATE, se cambia manualmente `iva_natura` a parita` di `iva_id`,
-  riallinea comunque lo snapshot dalla master;
-* se `NEW.iva_id` e` valorizzato, scrive in `NEW.aliquota_iva` la percentuale
-  risolta per lo **stato dell'emittente**. ⚠️ Lo fa a **ogni** scrittura: non e`
-  uno snapshot «una volta», e diventa una fotografia solo quando il documento
-  smette di essere scritto;
-* chiede la coppia `esigibilita` / `split_payment` a
-  [vendite.fn_esigibilita_iva_fattura](/dbzero/vendite/funzioni/fn_esigibilita_iva_fattura)
-  e la **riscrive a ogni scrittura**. La regola è
-  [script.fn_esigibilita_iva](/dbzero/script/funzioni/fn_esigibilita_iva):
-  scissione del cliente, regime dell'emittente (quello **congelato nello
-  snapshot** dell'intestazione, se c'è), partita IVA del cliente, inversione
-  contabile del codice IVA.
+| Campo | Regola |
+| --- | --- |
+| billing account destinatario | quello della testata, solo se la riga non ne dice uno |
+| natura | quella del codice IVA; vuota quando il codice ha un'aliquota maggiore di zero |
+| aliquota | quella del codice IVA, con l'eventuale eccezione per lo **stato dell'emittente** |
+| esigibilità e scissione | scissione del cliente, regime dell'emittente (quello **congelato nell'intestazione**, se c'è), partita IVA del cliente, codice IVA |
+
+Il primo è un valore proposto. Gli altri sono **derivati**: un valore scritto a mano viene sostituito.
 
 ---
 
-### ⭐ Una derivazione pura, tutte e due le colonne (rev 2026-10-01)
+### ⭐ L'aliquota si riallinea finché la riga si scrive
 
-Fino al 2026-09-30 le due metà della coppia si comportavano diversamente:
-`split_payment` si riscriveva sempre, `esigibilita` fuori dalla scissione
-riempiva **solo il vuoto**, perché una `'D'` poteva venire solo da una persona.
+Non è una fotografia scattata una volta: il trigger la riscrive a **ogni** scrittura, e diventa una fotografia solo quando il documento
+smette di essere scritto. Dal congelamento in poi le righe non si toccano più, quindi resta ferma per costruzione.
 
-Con l'IVA per cassa anche la `'D'` è **dedotta** (dal regime dell'emittente), e
-una colonna non sa dire chi l'ha scritta. Il «solo il vuoto» lasciava valori
-stantii: `'I'` su una fattura di un emittente passato a RF17 in bozza, `'D'` su
-una riga il cui cliente era tornato privato. Ora **tutte e due** si riscrivono
-sempre (decisione D-7). Una differita scelta a mano, se mai servirà, avrà una
-colonna sua.
-
-> ⛔ **Se il soggetto cliente non si risolve, la coppia esce `NULL`/`NULL`**:
-> «non scissa» sarebbe un'**affermazione** su un documento che potrebbe andare a
-> una Pubblica Amministrazione; `NULL` dice «non determinato», ed è vero. Prima
-> del 2026-10-01 il trigger lasciava i valori che c'erano.
-
-Brief: `brief-db-esigibilita-iva-per-cassa-emittente`.
-
-### ⭐ Perche` questi campi stanno qui e non nel chiamante
-
-`vendite.fatture_riepiloghi_iva` **raggruppa** per
-`(iva, natura, esigibilita, split)`. Se due righe della stessa fattura portassero
-valori diversi, la stessa aliquota si spezzerebbe in **due riepiloghi** e la
-fattura direbbe due cose sul proprio regime. Derivandoli dall'unico cliente della
-testata, sono costanti **per costruzione** — e il valore non dipende da quale
-percorso del backend ha scritto la riga.
+⚠️ Lo stato dell'emittente si ricava con lo stesso percorso del ricalcolo dei riepiloghi. Se i due divergessero, riga e riepilogo dello
+stesso documento porterebbero aliquote diverse, e nessuno se ne accorgerebbe finché non quadrasse un totale.
 
 ---
 
-### Effetto trigger
+### ⭐ Esigibilità e scissione sono una derivazione pura
 
-* trigger `BEFORE INSERT OR UPDATE` su `vendite.fatture_righe`;
-* mantiene coerenza tra testata/riga e snapshot natura IVA.
+Si riscrivono sempre, tutte e due. Con l'IVA per cassa anche la differita è **dedotta** dal regime dell'emittente, e una colonna non sa dire
+chi l'ha scritta: riempire solo il vuoto lascerebbe valori superati quando cambiano il regime o il cliente di una bozza. Una differita
+scelta a mano, se mai servirà, avrà una colonna sua.
+
+⛔ **Se il cliente non si risolve, escono vuote tutte e due**: «non scissa» sarebbe un'**affermazione** su un documento che potrebbe andare a
+una Pubblica Amministrazione. Il vuoto dice «non determinato», ed è vero.
+
+---
+
+### ⭐ Perché qui e non in chi scrive la riga
+
+I riepiloghi IVA **raggruppano** per codice IVA, natura, esigibilità e scissione. Se due righe della stessa fattura portassero valori diversi,
+la stessa aliquota si spezzerebbe in **due riepiloghi**, e la fattura direbbe due cose sul proprio regime. Derivandoli qui, il valore non
+dipende da quale percorso ha scritto la riga.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+* **Togliere il codice IVA.** Senza codice, natura e aliquota non si toccano e restano quelle vecchie: in bozza la riga mostra un'aliquota che
+  non ha più. L'emissione la ferma (FA-7).
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-fatture-righe-esigibilita-split.sql` — la coppia derivata dal cliente, mai scelta a mano.
+* `db/pgtap/vendite/test-esigibilita-iva-per-cassa-v1.sql` — il regime dell'emittente.
+
+---
+
+### Note di migrazione
+
+* 2026-08-29 — congela anche l'aliquota.
+* 2026-08-30 — riempie esigibilità e scissione, che nessuno scriveva.
+* 2026-10-01 — la coppia si riscrive sempre, e guarda il regime dell'emittente; prima una differita scritta a mano sopravviveva, e senza
+  cliente restavano i valori che c'erano (brief-db-esigibilita-iva-per-cassa-emittente).
 
 ---
 
 {% include-markdown "signature-core.md" %}
-

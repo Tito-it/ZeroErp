@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_elimina_fattura_da_lotto`
 
-> **Ultimo aggiornamento**: 25 dicembre 2026
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
 > 👀 **Vedi anche**
 >
@@ -24,16 +24,12 @@
 > * [Fatturazione](/guide/fatturazione) — le vie d'uscita da un lotto, e chi le può prendere
 
 ---
+
 ### 🎯 Scopo Principale
 
 Toglie **una sola fattura** da un lotto **cancellandola**, senza toccare il lotto né le
 altre fatture. È il verbo per il caso in cui un documento è sbagliato e va rifatto,
 mentre il resto del giro è sano.
-
-> ⚠️ **Rinominata il 2026-08-04** da `fn_elimina_fattura_da_lotto_draft`. Il «draft» era
-> riferito al **lotto**, che non deve più essere in bozza: ora basta che sia
-> pre-fiscale. Un nome che non dice più la verità è un bug che aspetta — è la terza
-> rinomina della famiglia per questa stessa ragione.
 
 ---
 
@@ -62,14 +58,12 @@ proprietario.
 Sia il **lotto** sia la **fattura** devono essere `DRAFT` o `EMESSA`, cioè non ancora
 numerati. È lo stesso confine delle due sorelle che lavorano sul lotto intero.
 
-Fino al 2026-08-04 il lotto doveva essere in `DRAFT`. Era il perimetro sbagliato, e si
-vedeva in-app: il drawer proponeva la voce di riga su qualunque lotto con una fattura
-pre-fiscale — quindi anche sui lotti `EMESSA` — e lì la chiamata **falliva**. Il caso che
-motiva l'azione è proprio quello: la fattura critica rimasta indietro in un lotto emesso.
+⭐ Pretendere il lotto in bozza sarebbe il perimetro sbagliato: il caso che motiva l'azione è proprio la fattura
+critica rimasta indietro in un lotto emesso.
 
 ---
 
-### 🔴 Togliere vuol dire cancellare (RD-7)
+### 🔴 Togliere vuol dire cancellare
 
 Non esiste un modello «reperto»: la fattura non viene staccata e conservata, viene
 **eliminata** insieme a righe, riepiloghi, note, log e collegamento al lotto. Le sue
@@ -105,7 +99,7 @@ giornale del lotto c'è `LOTTO_TESTATE_SGANCIATE`. In questo caso `deleted_fattu
   completo, il lotto e la fattura nel contesto.
 * La pulizia è **tutta** di `vendite.fn_cleanup_fatture_conservando`: questa funzione decide
   *cosa* si toglie, non *come* si ripulisce.
-* ⚠️ Alla primitiva si passa **`NULL`** come `lock_batch_id` (C-22): passando quello del
+* ⚠️ Alla primitiva si passa **`NULL`** come `lock_batch_id`: passando quello del
   lotto si libererebbero anche le attività delle **altre** fatture, che invece restano
   dove sono.
 * **Non** modifica lo stato del lotto.
@@ -154,8 +148,8 @@ sono fatti diversi.
 
 ### Note di migrazione
 
-* 2026-08-04 — rinominata da `fn_elimina_fattura_da_lotto_draft`; il lotto basta che sia
-  pre-fiscale.
+* 2026-08-04 — rinominata da `fn_elimina_fattura_da_lotto_draft`: il «draft» era riferito al lotto, che prima doveva
+  essere in bozza e ora basta che sia pre-fiscale.
 * 2026-11-25 — `SECURITY DEFINER`: il permesso dell'endpoint in prima riga, il perimetro su lotto e
   fattura all'ingresso (prima lo dava la row security), le porte spente all'ingresso
   (brief-db-porte-aperte-dalla-sola-guc, giro 1-7, D-Y a).

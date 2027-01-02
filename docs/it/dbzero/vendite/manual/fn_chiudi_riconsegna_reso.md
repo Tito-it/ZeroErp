@@ -1,82 +1,113 @@
-## 📘 Documentazione Concettuale – Funzione `vendite.fn_chiudi_riconsegna_reso(...)`
+## 📘 Documentazione Concettuale – Funzione `vendite.fn_chiudi_riconsegna_reso`
 
-> **Ultimo aggiornamento**: 14 novembre 2026
-
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-> Gemella (l'altra uscita):
-> [vendite.fn_genera_ddt_riconsegna](/dbzero/vendite/funzioni/fn_genera_ddt_riconsegna)
-> · inversa:
-> [vendite.fn_riapri_riconsegna_reso](/dbzero/vendite/funzioni/fn_riapri_riconsegna_reso)
+> Approfondimento tabelle:
 >
-> Tabelle:
-> [vendite.resi_righe_rinunce](/dbzero/vendite/tabelle/resi_righe_rinunce) (scritta) ·
-> [vendite.resi_righe](/dbzero/vendite/tabelle/resi_righe)
+> * [vendite.resi_righe_rinunce](/dbzero/vendite/tabelle/resi_righe_rinunce) — dove scrive
+> * [vendite.resi_righe](/dbzero/vendite/tabelle/resi_righe) — la riga di reso
+> * [config.stati_doc_reso](/dbzero/config/tabelle/stati_doc_reso) — quale stato è di emissione
 >
-> Dipendenze:
-> [vendite.fn_resi_riga_residuo_riconsegna](/dbzero/vendite/funzioni/fn_resi_riga_residuo_riconsegna) ·
-> [vendite.fn_ordine_ha_residuo_evasione](/dbzero/vendite/funzioni/fn_ordine_ha_residuo_evasione)
+> Approfondimento viste:
+>
+> * [vendite.vw_resi_da_riconsegnare](/dbzero/vendite/views/vw_resi_da_riconsegnare) — la coda da cui la riga esce
+> * [vendite.vw_resi_da_accreditare](/dbzero/vendite/views/vw_resi_da_accreditare) — la coda in cui l'accredito diventa dovuto
+>
+> Approfondimento funzioni:
+>
+> * [vendite.fn_genera_ddt_riconsegna](/dbzero/vendite/funzioni/fn_genera_ddt_riconsegna) — l'altra uscita: la merce torna al cliente
+> * [vendite.fn_riapri_riconsegna_reso](/dbzero/vendite/funzioni/fn_riapri_riconsegna_reso) — la riapertura
+> * [vendite.fn_resi_riga_residuo_riconsegna](/dbzero/vendite/funzioni/fn_resi_riga_residuo_riconsegna) — quanto resta
+> * [vendite.fn_ordine_riga_qta_riconsegna](/dbzero/vendite/funzioni/fn_ordine_riga_qta_riconsegna) — quanto il reso pesa sull'ordine
+> * [vendite.fn_ordine_proietta_stato_evasione](/dbzero/vendite/funzioni/fn_ordine_proietta_stato_evasione) — lo stato dell'ordine
+>
+> Guide:
+>
+> * [Gestione DDT](/guide/gestione-ddt) — il reso e la riconsegna
 
 ---
 
 ### 🎯 Scopo Principale
 
-(rev 2026-07-26)
+Chiude la riconsegna di un reso: dichiara che la merce resa per essere rispedita, tutta o in parte, non tornerà al cliente.
 
-Dichiara che una quota di merce **resa per essere ri-consegnata non tornerà al cliente**.
-È l'uscita che mancava: `fn_genera_ddt_riconsegna` gestisce bene il parziale (ri-spedisci
-3 su 10, gli altri 7 restano in coda), ma se quei 7 non torneranno mai indietro non
-c'era modo in-app di chiudere la partita.
+Restituisce il numero di righe di reso chiuse. Non crea documenti: scrive una rinuncia per riga e ricalcola lo stato dell'ordine.
 
-Le due funzioni sono le **due uscite della stessa attività**: la merce torna al cliente,
-oppure no.
+Chiudere e generare la riconsegna sono le **due uscite della stessa attività**: la merce torna al cliente, oppure no. Senza la chiusura, tre pezzi rispediti su dieci lascerebbero gli altri sette in coda per sempre.
 
-### Cosa fa, in concreto
+---
 
-Scrive una riga in `resi_righe_rinunce` per ogni riga reso lavorata, poi ri-proietta lo
-stato dell'ordine. **Non crea documenti.** Ritorna il numero di righe reso chiuse.
+### ⚠️ Cambia la natura della quota, non i numeri
 
-Tutto il resto è conseguenza automatica del cambio di natura della quota:
-
-| Effetto | Prodotto da |
+| Che cosa succede | Perché |
 | --- | --- |
-| l'ordine passa a **EVASO** | `fn_ordine_riga_qta_riconsegna` non conta più la quota → nessun residuo → lo step finale di questa funzione aggiorna lo stato |
-| la riga **esce** dall'elenco ri-spedizione | `vw_resi_da_riconsegnare` (residuo 0) |
-| l'accredito diventa **DOVUTO** | `vw_resi_da_accreditare`, **con lo stesso importo di prima** |
+| l'ordine non aspetta più quella merce | il suo residuo toglie le rinunce. Se non resta altro, passa a evaso |
+| la riga esce dalla coda delle riconsegne | non resta niente da rispedire |
+| l'accredito, se c'è, diventa `DOVUTA` | la merce non torna, quindi non è più una scelta |
 
-### ⚠️ Non cambia nessun numero
+L'**importo** dell'accredito resta quello di prima, e il conto della merce non si muove. Se cambiasse, vorrebbe dire che le rinunce sono state tolte nel posto sbagliato: vanno tolte dal residuo dell'ordine, mai dalla merce tornata, che alimenta anche il conto.
 
-Non tocca `tenuti`, non tocca l'importo dell'accredito, non genera DDT. Cambia solo la
-*natura* di una quota pendente. Se dopo una chiusura l'importo dell'accredito cambiasse,
-sarebbe il sintomo di un errore a monte (la sottrazione delle rinunce deve stare in
-`fn_ordine_riga_qta_riconsegna`, **mai** in `vw_resi_righe_effettive`, che alimenta anche
-il contatore merce).
+---
 
-### Regole chiave
+### Quanto si chiude
 
-- **Gate**: reso nel lo stato di **emissione** del vocabolario (la colonna `emissione` di [config.stati_doc_reso](/dbzero/config/tabelle/stati_doc_reso): la conferma, CONFERMATO nel seed), lo stesso della
-  generazione: si chiude ciò che si potrebbe ri-spedire (`E_RESO_NON_CONFERMATO`). La capability
-  lo espone come `can_riconsegna`.
-- **`p_righe = NULL`** → chiude **tutta** la copertura residua del reso. Altrimenti
-  `[{resi_riga_id, qta}]`, con la quantità **troncata al residuo** (`LEAST`): stessa
-  disciplina race-proof della gemella.
-- Il residuo viene da `fn_resi_riga_residuo_riconsegna`, quindi è **al netto delle
-  ri-consegne e delle rinunce già registrate**: una riga già chiusa o già tutta
-  ri-spedita viene saltata.
-- Se non c'è nulla da chiudere → `E_RESO_NESSUNA_RICONSEGNA_PENDENTE` (riuso della
-  gemella: la condizione è la stessa).
-- `p_note` facoltative, propagate su tutte le righe della chiamata.
-- **Nessun advisory lock**: la serializzazione è il `FOR UPDATE` del guard del ponte, che
-  blocca la riga reso padre — rinuncia e ri-consegna concorrenti si incrociano lì.
+* Senza richiesta: **tutto** ciò che resta del reso.
+* Con una richiesta per riga: la quantità chiesta, **ridotta** a ciò che resta se è di più. È la stessa regola della generazione. ⚠️ Una riga nominata senza quantità non si chiude; nella riapertura, invece, vuol dire «tutta».
 
-### Reversibile
+Ciò che resta è al netto di quanto è già stato rispedito e di quanto è già stato chiuso: una riga finita si salta. La nota, facoltativa, va su tutte le rinunce della chiamata.
 
-`fn_riapri_riconsegna_reso` annulla la dichiarazione: la quota torna ri-spedibile,
-l'ordine torna `PARZIALMENTE_EVASO`, l'accredito torna facoltativo. Round-trip
-chiudi → riapri = stato iniziale. Un errore di digitazione su un reso confermato deve
-avere rimedio.
+Il reso dev'essere confermato, cioè nello stato che il vocabolario marca come emissione: si chiude ciò che si potrebbe rispedire.
 
-### Merce fisica
+---
 
-La quota rinunciata resta **materialmente al fornitore**. Senza modulo magazzino non c'è
-nulla da movimentare, ma quando il magazzino arriverà **il movimento partirà da qui**.
+### La merce resta dov'è
+
+La merce è già rientrata in magazzino con la conferma del reso. La chiusura non scrive nessun movimento: la quota a cui si rinuncia resta nel magazzino del reso.
+
+---
+
+### Si può tornare indietro
+
+`vendite.fn_riapri_riconsegna_reso` toglie la rinuncia, e tutto torna com'era. Non più dopo che la riga è stata accreditata.
+
+---
+
+### Due chiamate insieme
+
+Non serve un lucchetto suo: il controllo della tabella blocca la riga di reso, e lì una chiusura e una riconsegna contemporanee si mettono in fila.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+* **Il permesso non è nel database.** La generazione della riconsegna chiede il livello `TUTTO` sul reso; questa funzione non chiede niente, e chiunque possa collegarsi la può eseguire. Resta solo il perimetro delle tabelle. (RE-3)
+* **La frase d'errore parla della rispedizione.** Su un reso non confermato chi chiude legge «ri-spedizione non ammessa»: il codice è quello della generazione. (RE-6)
+
+---
+
+### Codici errore
+
+* `E_PARAMETRO_INVALIDO` — reso mancante o non valido.
+* `E_RESO_NOT_FOUND` — il reso non c'è, o non si vede.
+* `E_RESO_NON_CONFERMATO` — il reso non è confermato.
+* `E_RESO_NESSUNA_RICONSEGNA_PENDENTE` — non resta niente da chiudere.
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-resi-rinunce-scenario-v1.sql` — la chiusura, la coda, l'etichetta che cambia a importo invariato, la riapertura.
+* `db/pgtap/vendite/test-reso-stati-dal-vocabolario-v1.sql` — il rifiuto su un reso in bozza.
+
+---
+
+### Note di migrazione
+
+* 2026-07-26 — nasce (brief-db-chiusura-riconsegna-reso-definitivo).
+* 2026-11-14 — il reso confermato si riconosce dal vocabolario (brief-db-stati-documento-dal-vocabolario).
+
+---
+
+{% include-markdown "signature-core.md" %}

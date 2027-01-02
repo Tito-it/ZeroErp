@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_genera_pratica_da_preventivo`
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
 > 👀 **Vedi anche**
 >
@@ -18,63 +18,77 @@
 > Guide:
 >
 > * [Sorgente polimorfa](/guide/sorgente-polimorfa) — il modello della provenienza
+> * [Gestione pratiche](/guide/gestione-pratiche) — la pratica che nasce
 
 ---
 
 ### 🎯 Scopo Principale
 
-La funzione **`vendite.fn_genera_pratica_da_preventivo`** è la **funzione madre
-atomica** che genera una pratica a partire da un preventivo e la collega come
-`ROOT` in `pratiche.pratiche_sorgenti`.
+Genera una pratica a partire da un preventivo, e la collega al preventivo come sua origine (link `ROOT`).
 
-Risoluzione del contesto, creazione della pratica e link sono un'unica statement: con creazione
-e link in transazioni separate, un link fallito lascerebbe una **pratica orfana**, mai collegata
-al preventivo.
-
-**Composizione:** la creazione pratica è delegata alla figlia condivisa
-[`pratiche.fn_crea_pratica`](/dbzero/pratiche/funzioni/fn_crea_pratica); questa
-madre fa solo la parte specifica del dominio preventivo (risolve
-emittente e soggetto dal preventivo e inserisce il link).
+Restituisce l'identificativo della pratica.
 
 ---
 
-### Flusso
+### ⭐ La pratica e il link, o tutti e due o nessuno
 
-1. Legge il contesto dal preventivo (billing account, istanza). Preventivo inesistente ⇒
-   **`E_PREV_NOT_FOUND`**.
-2. Risolve emittente (`fn_get_emittente_fiscale_pk`), soggetto e ruolo dal BA.
-3. Calcola la provenienza del link con `script.fn_sorgente_provenienza`: il tipo `PREVENTIVO` e
-   la chiave del preventivo nella colonna del suo `key_selector` (`sorgente_uid`). Lo fa **prima**
-   di creare la pratica: un tipo assente o spento ferma tutto subito (`E_SORG_CONF`, da
-   `script.fn_sorgente_chiave`).
-4. Crea la pratica via `pratiche.fn_crea_pratica`, col billing account del preventivo.
-5. Inserisce il link `ROOT` preventivo → pratica in `pratiche_sorgenti`, che il guard unico
-   `script.trgfn_guard_sorgente` verifica.
+Creazione e collegamento stanno in una sola chiamata. In transazioni separate, un link fallito lascerebbe una **pratica orfana**, mai
+collegata al preventivo.
+
+La creazione vera è della funzione condivisa `pratiche.fn_crea_pratica`. Questa aggiunge solo ciò che è del preventivo: chi è il cliente,
+quale azienda, quale link.
 
 ---
 
-### Note tecniche
+### Di chi parla la pratica
 
-* **`SECURITY INVOKER`**: RLS/scope valutati come dal Python.
-* Il link `ROOT` ha `flusso_id` NULL (la decisione D-B sul `flusso_id` riguarda i
-  link `COLLEGATO`, non il `ROOT`).
-* Il check di dominio «preventivo in stato ACCETTATO» resta un pre-check
-  (read-only) del service: non attiene all'atomicità (la causa del finding).
+La pratica nasce col **billing account del preventivo**: è il cliente di cui parla. Da lui si ricavano il soggetto, il suo ruolo e l'azienda
+che emette; dal preventivo viene l'istanza.
 
+---
+
+### La provenienza si calcola prima della pratica
+
+Il link dichiara il preventivo col modello comune: il tipo `PREVENTIVO` e la sua chiave. Si calcola **prima** di creare la pratica, così un
+tipo assente o spento ferma tutto subito. Lo verifica poi il guard unico delle provenienze.
+
+Il link `ROOT` non porta un flusso: il flusso riguarda i documenti che la pratica genera strada facendo, non la sua origine.
+
+---
+
+### ⚠️ Lo stato del preventivo non si controlla qui
+
+Che la pratica si generi solo da un preventivo accettato lo controlla il backend prima di chiamare. La funzione da sola crea la pratica in
+qualunque stato.
+
+Gira coi diritti di chi la chiama: un preventivo fuori perimetro risponde come inesistente.
+
+---
+
+### Codici errore
+
+| Codice | Quando |
+| --- | --- |
+| `E_PREV_NOT_FOUND` | il preventivo non esiste o non è visibile |
+| `E_SORG_CONF` | il tipo `PREVENTIVO` manca o è spento fra le sorgenti |
+
+In più passano, col loro codice, gli errori della creazione della pratica.
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-fn-genera-pratica-da-preventivo-v1.sql` — la pratica e il link, e nessuna pratica se il link fallisce.
+* `db/pgtap/pratiche/test-sorgente-pratiche-sorgenti-v1.sql` — la chiave del preventivo sul link.
 
 ---
 
 ### Note di migrazione
 
-* 2026-07-08 — nasce la madre atomica: il service Python creava la pratica e il link in
-  transazioni separate, e un link fallito lasciava la pratica orfana (analisi fix transazioni
-  backend, Classe A, finding #3).
-* 2026-10-08 — la pratica nasce col **billing account del preventivo**: la sorgente dice di quale
-  cliente parla la pratica. Tolto il ramo «preventivo senza BA» (`E_PREV_VALIDAZIONE`), non più
-  raggiungibile (brief-db-istanza-nasce-col-ba, R-8, D-9).
-* 2026-11-08 — il link nasce con la provenienza tipizzata del modello, calcolata da
-  `script.fn_sorgente_provenienza`, al posto dell'uid del preventivo in testo e del tipo letto da
-  `config.sorgenti` (che sollevava `E_CONFIG_MANCANTE`) (brief-db-sorgente-documento-e-riga).
+* 2026-07-08 — nasce la madre atomica: il servizio del backend creava la pratica e il link in transazioni separate.
+* 2026-10-08 — la pratica nasce col billing account del preventivo. Cade il ramo «preventivo senza billing account», non più raggiungibile
+  (brief-db-istanza-nasce-col-ba).
+* 2026-11-08 — il link porta la provenienza tipizzata del modello, al posto dell'uid in testo (brief-db-sorgente-documento-e-riga).
 
 ---
 

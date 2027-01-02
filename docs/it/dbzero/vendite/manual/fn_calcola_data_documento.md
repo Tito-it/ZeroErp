@@ -1,156 +1,125 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_calcola_data_documento`
 
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-> [script.fn_data_operativa](/dbzero/script/funzioni/fn_data_operativa)
-> [vendite.fn_imposta_data_documento_lotto](/dbzero/vendite/funzioni/fn_imposta_data_documento_lotto)
-> [vendite.registri_fatturazione](/dbzero/vendite/tabelle/registri_fatturazione)
-> [vendite.fn_get_or_create_fattura_header](/dbzero/vendite/funzioni/fn_get_or_create_fattura_header)
+> Approfondimento tabelle:
+>
+> * [vendite.registri_fatturazione](/dbzero/vendite/tabelle/registri_fatturazione) — la politica della data, sul registro
+>
+> Approfondimento viste:
+>
+> * [vendite.vw_dash_competenza_attivita](/dbzero/vendite/views/vw_dash_competenza_attivita) — la data prevista, prima di fatturare
+>
+> Approfondimento funzioni:
+>
+> * [vendite.fn_get_or_create_fattura_header](/dbzero/vendite/funzioni/fn_get_or_create_fattura_header) — la fattura che nasce con questa data
+> * [vendite.fn_get_pavimento_emissione](/dbzero/vendite/funzioni/fn_get_pavimento_emissione) — il limite di emissione
+> * [vendite.fn_get_pavimento_sequenza](/dbzero/vendite/funzioni/fn_get_pavimento_sequenza) — l'ultima data già numerata
+> * [vendite.fn_imposta_data_documento_lotto](/dbzero/vendite/funzioni/fn_imposta_data_documento_lotto) — dove l'operatore dichiara una data
+> * [script.fn_data_operativa](/dbzero/script/funzioni/fn_data_operativa) — che giorno è, per l'azienda
+>
+> Guide:
+>
+> * [Fatturazione](/guide/fatturazione) — le fatture immediate e differite
 
 ---
 
 ### 🎯 Scopo Principale
 
-**Che data porta un documento emesso su questo registro?**
+Dice che data porta una fattura emessa su un registro, già conforme alle due regole che limitano la data.
 
-È la sede **unica** di quella decisione. Chiunque debba datare una fattura la
-chiede qui, invece di ricavarsela.
-
-```sql
-SELECT vendite.fn_calcola_data_documento(
-           p_registro_id     => 3,
-           p_competenza_mese => '2026-07-01',
-           p_serie           => NULL,       -- «la serie di default del registro»
-           p_data_dichiarata => NULL);      -- → 2026-07-31, se ancora emettibile
-```
+È la sede unica di quella decisione. La usano chi crea la fattura e la lista che mostra la data prevista: la previsione
+non mente, perché è la stessa funzione.
 
 ---
 
 ### La regola, in ordine
 
-| # | Condizione | Risultato |
-|---|---|---|
-| **1** | c'è una data **dichiarata** | vince quella, sempre |
-| **2a** | politica del registro = `OGGI` | `script.fn_data_operativa()` |
-| **2b** | politica = `FINE_MESE_COMPETENZA` | l'ultimo giorno del mese di competenza |
-| **3** | qualunque altro caso | ⛔ **solleva** |
+1. C'è una data **dichiarata** dall'operatore: vince quella, e non si tocca.
+2. Altrimenti decide la **politica del registro**: il giorno operativo, oppure l'ultimo giorno del mese di competenza.
+3. Se la data calcolata è sotto il **limite di emissione**, si riparte da **oggi**.
+4. Se è sotto l'**ultima data già numerata** su quella serie, sale a quella.
 
-E poi, **solo sul risultato calcolato** (mai sulla dichiarata), i due clamp del
-2026-08-26:
+⭐ **Perché la dichiarata vince.** Un lotto può contenere documenti di registri diversi: la nota di credito va su un
+sezionale suo. Se ognuno seguisse la propria politica, un atto unico produrrebbe date diverse.
 
-| # | Condizione | Risultato |
-|---|---|---|
-| **4** | la data calcolata è sotto il **limite di emissione** | si riparte da **oggi** |
-| **5** | la data è sotto il **pavimento di sequenza** | `GREATEST` con quel pavimento |
+---
 
-⭐ **Perché la dichiarata vince su tutto.** Un lotto può contenere documenti di
-registri diversi — la nota di credito viaggia su un sezionale suo. Se ogni
-documento seguisse la propria politica, un atto unico produrrebbe date diverse.
-La dichiarazione è ciò che rende vera la frase *«una data sola per l'intero
-atto»*.
+### ⭐ Il documento nasce già conforme
+
+Un lotto di luglio lavorato il 25 agosto non deve nascere con una fattura datata 31 luglio, cioè con una data che non si
+può più trasmettere.
+
+* ⛔ **Sotto il limite si riparte da oggi, non dal limite.** Un documento nato esattamente sul limite avrebbe margine
+  zero: sarebbe intrasmissibile il giorno dopo. È la ragione per cui questa funzione compone le due regole da sé, e non
+  passa da [vendite.fn_get_pavimento_data_documento](/dbzero/vendite/funzioni/fn_get_pavimento_data_documento).
+* ⭐ **Sotto l'ultima data numerata si sale a quella.** Lì la data ammessa è proprio quella, e un documento nato sotto
+  verrebbe rifiutato appena si prova a numerarlo.
+* ⚠️ Con la politica «oggi» il limite non scatta mai, per costruzione: oggi è sempre sopra «oggi meno qualche giorno».
+  Lì il limite vive come rifiuto di una data dichiarata.
+* ⚠️ Se su quella serie c'è già un documento datato nel futuro, il nuovo nasce con quella data. Ci si arriva solo da una
+  situazione già anomala.
+
+---
+
+### ⛔ Una data dichiarata non si sposta
+
+Se un operatore sceglie il 31 luglio e la data non va, quella data si **rifiuta** a valle, e il messaggio lo dice. Non si
+corregge in silenzio: l'aggiustamento vale per il valore calcolato, il rifiuto vale per la scelta di una persona.
+
+---
+
+### ⚠️ La data dipende dal giorno in cui si genera
+
+Lo stesso lotto generato oggi e domani può nascere con due date diverse, e un lotto annullato e rigenerato cambia data. È
+il prezzo di nascere conforme. È anche ciò che fa comparire un lotto lavorato in ritardo nel mese in cui è stato lavorato.
+
+---
+
+### La serie è obbligatoria da passare
+
+L'ultima data numerata è per registro **e serie**: con la serie sbagliata si leggerebbe un altro contatore, e la risposta
+sarebbe «nessun vincolo», la più permissiva proprio dove poi arriva un rifiuto. Il parametro non ha quindi un valore
+predefinito: chi chiama deve decidere. Vuoto è legittimo, e vuol dire «la serie del registro».
 
 ---
 
 ### ⛔ Nessun ramo silenzioso
 
-Due punti in cui la funzione **rifiuta di indovinare**:
+* **Competenza assente** con la politica di fine mese: si ferma, non ripiega su oggi.
+* **Politica non riconosciuta**: si ferma e lo dice. Oggi il vincolo della colonna non lo permette; se un giorno si
+  allargasse, la funzione non fingerebbe di aver capito.
+* **Registro inesistente**: si legge sempre, anche quando la data è dichiarata e non servirebbe, perché è il punto in cui
+  l'errore si fa notare.
 
-**Competenza assente con politica `FINE_MESE_COMPETENZA`.** Solleva
-(`E_VENDITE_CHIAMATA_NON_VALIDA`, classe TECNICO) invece di ripiegare su oggi.
-`competenza_mese` è `NOT NULL` sul lotto: un `NULL` qui non arriva da un
-operatore, arriva da un programma rotto.
-
-**Politica non riconosciuta.** Non c'è nessun `ELSE` che si comporti come `OGGI`.
-Il `CHECK` di colonna rende oggi quel ramo irraggiungibile; se un domani si
-allargasse la lista delle politiche, la funzione **si ferma e lo dice** invece di
-datare i documenti a oggi fingendo di aver capito.
-
-> Il criterio è sempre lo stesso, ed è già scritto in
-> `fn_genera_scadenze_fattura` a proposito della ripartizione non gestita: *una
-> data plausibile e sbagliata su un documento fiscale non la nota nessuno, e
-> quando la si nota il numero è già stato consumato.*
+Una data plausibile e sbagliata su un documento fiscale non la nota nessuno, e quando la si nota il numero è già stato
+consumato.
 
 ---
 
-### Note operative
+### Codici errore
 
-* ⚠️ **Il registro si legge sempre**, anche quando la data è già dichiarata e il
-  suo valore non servirebbe. Costa una lettura per chiave primaria su sei righe,
-  ed è **l'unico punto** in cui un registro inesistente si fa notare. La tabella
-  non ha RLS, quindi qui «non trovato» vuol dire davvero «non esiste», non «non
-  lo vedo».
-* ℹ️ `date_trunc('month', ...)` sulla competenza **anche se** nei 49 lotti
-  misurati è sempre il primo del mese: nessun vincolo lo impone, e la funzione
-  non deve dipendere da un'abitudine.
-* `STABLE`.
-* Brief: `docs/it/dev/work-in-progress/brief-db-numerazione-data-documento-e-sequenza.md` §4 DB-5.
+* `E_VENDITE_CHIAMATA_NON_VALIDA` — registro assente o non positivo, oppure competenza assente con la politica di fine
+  mese.
+* `E_CONFIG_MANCANTE` — registro inesistente, oppure politica non gestita.
+* Dal limite di emissione: `E_CONFIG_MANCANTE`, se il parametro generale manca o non è un numero.
 
+---
 
-### ⭐ rev 2026-08-26 — il documento nasce già conforme
+### Test
 
-Brief: `brief-db-limite-emissione-e-data-verificata` (**DB-6**).
+* `db/pgtap/vendite/test-data-documento-v1.sql` — le due politiche, la data dichiarata, la competenza che manca.
+* `db/pgtap/vendite/test-limite-emissione-v1.sql` — la differita in ritardo che nasce oggi, quella in termine che nasce a
+  fine mese, la dichiarata che non si sposta.
+* `db/pgtap/vendite/test-registro-documento-previsto-v1.sql` — la data mostrata in lista è questa.
 
-> **Un lotto di competenza luglio lavorato il 25 agosto non deve nascere con un
-> documento datato 31/07, cioè con una data che non è più trasmissibile.**
+---
 
-Dopo aver applicato la politica, la data calcolata passa dentro i due pavimenti.
+### Note di migrazione
 
-#### ⛔ Il clamp del limite atterra su OGGI, non sul pavimento
-
-`GREATEST(politica, pavimento)` farebbe nascere il documento **esattamente sul
-pavimento**, cioè con margine di trasmissione **zero**: un documento nato il
-14/08 quando oggi è il 26/08 sarebbe già intrasmissibile il giorno dopo. La forma
-giusta è un `IF` che riparte da oggi.
-
-⚠️ **Sul ramo `OGGI` quel clamp è un no-op per costruzione**, ed è scritto perché
-nessuno provi a dimostrarlo con una fixture impossibile: la politica dà
-`data_operativa()` e il pavimento è `data_operativa() − giorni`. Sull'immediata
-il limite vive come **cancello** (sulla data dichiarata) e come **targa**, mai
-come clamp.
-
-#### ⭐ Il clamp della sequenza resta un `GREATEST`
-
-Quello spinge **in avanti** verso una data ammessa: un documento nato sotto di
-esso verrebbe rifiutato al primo tentativo di numerarlo.
-
-⚠️ **Conseguenza accettata**: su un sezionale che porta già una data **futura**,
-il documento nasce con quella data — anche su un registro `OGGI`. Ci si arriva
-solo se su quel registro c'è già un documento datato in avanti, che è una
-situazione anomala di suo.
-
-#### ⛔ Solo sul ramo calcolato, mai sulla dichiarata
-
-Se un operatore scrive 31/07 nel dialog, quella data si **rifiuta** a valle — non
-si sposta in silenzio. Il `RETURN` della dichiarata sta **prima** dei due clamp
-apposta: *il clamp vale per il default, il cancello vale per la dichiarazione*.
-Spostare senza dirlo una scelta esplicita è la classe di difetto che il cantiere
-della numerazione ha passato tre giorni a togliere.
-
-#### ⚠️ La data di nascita diventa dipendente dal tempo, ed è una decisione
-
-Lo stesso lotto generato oggi e domani nasce con **due date diverse**, e un lotto
-annullato e rigenerato cambia data. È il prezzo di «nascere conforme», è stato
-guardato, ed è ciò che fa comparire nei «recuperi del mese» un lotto lavorato in
-ritardo — perché quel documento porta finalmente la data del mese in cui è stato
-lavorato.
-
-#### La SERIE entra fra gli argomenti
-
-Il pavimento di sequenza è per **(registro, serie)**: senza la serie si
-leggerebbe il contatore di un'**altra** sequenza, e la risposta sbagliata è
-«nessun pavimento» — la più permissiva possibile proprio dove il cancello poi
-rifiuta.
-
-⛔ **`p_serie` non ha un default e sta in TERZA posizione** (i parametri con
-`DEFAULT` stanno in coda): un default farebbe dimenticare il parametro, e chi
-chiama deve **decidere** cosa passare. ℹ️ `NULL` resta legittimo e significa «la
-serie di default del registro».
-
-ℹ️ **La firma serve due cantieri**: oltre a
-[`fn_get_or_create_fattura_header`](/dbzero/vendite/funzioni/fn_get_or_create_fattura_header),
-la chiamano le viste della dashboard che mostrano la data che il documento
-prenderà. Col clamp, quella colonna smette di promettere il 31/07 su un lotto in
-ritardo e mostra la data **vera**.
+* 2026-08-26 — la data calcolata entra nelle due regole, e la serie fra gli argomenti.
 
 ---
 

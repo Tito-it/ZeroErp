@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/vendite/manual/trgfn_attivita_fatturabili_note_alla_riga_fattura.md" %}
 # ⚙️ Funzione `trgfn_attivita_fatturabili_note_alla_riga_fattura`
 
 ```sql

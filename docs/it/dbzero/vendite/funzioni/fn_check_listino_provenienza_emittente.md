@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/vendite/manual/fn_check_listino_provenienza_emittente.md" %}
 # ⚙️ Funzione `fn_check_listino_provenienza_emittente`
 
 ```sql

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Vista `vendite.vw_ordini_lista`
 
-> **Ultimo aggiornamento**: 25 dicembre 2026
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
 > 👀 **Vedi anche**
 >
@@ -38,7 +38,8 @@ backend che la consuma). È gemella di `vw_contratti_lista`, `vw_preventivi_list
 `vw_offerte_commerciali_lista`.
 
 È `security_invoker = on`: la vista gira col contesto del chiamante, così le **policy RLS**
-della tabella base `vendite.ordini` (operatore, portale, shop) si applicano attraverso la vista.
+della tabella base `vendite.ordini` si applicano attraverso la vista. Sono due: l'operatore vede gli
+ordini delle sue aziende, il cliente i suoi, usciti dalla bozza.
 
 ---
 
@@ -49,8 +50,8 @@ della tabella base `vendite.ordini` (operatore, portale, shop) si applicano attr
 * **Niente listino in testata**: l'ordine fissa i prezzi sulle righe alla conferma e non
   eredita una versione di listino.
 * **Cliente dal `soggetto_ruolo` diretto**: `soggetto_ruolo_id` è obbligatorio e porta al
-  soggetto senza passare dall'istanza utility; il cliente si risolve anche per i **prospect**
-  senza billing account (`ba_codice` resta vuoto).
+  soggetto senza passare dall'istanza utility. Anche il billing account c'è sempre: un ordine
+  non si fa a chi non ne ha uno, e `ba_codice` è vuoto solo se chi legge non vede quel conto.
 * **Assi propri dell'ordine**: `fatturazione_trigger` (quando scatta il passaggio a commessa)
   e `canale_origine` (ADMIN, PORTALE, SHOP).
 * **`numero` sempre valorizzato**: lo genera il trigger di numerazione all'inserimento, anche

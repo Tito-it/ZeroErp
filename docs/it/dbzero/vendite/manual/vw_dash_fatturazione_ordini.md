@@ -1,114 +1,115 @@
 ## 📘 Documentazione Concettuale – Vista `vendite.vw_dash_fatturazione_ordini`
 
-> **Ultimo aggiornamento**: 26 dicembre 2026
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
-
 > 👀 **Vedi anche**
 >
-Approfondimento tabelle e funzioni:
+> Approfondimento tabelle:
 >
-[vendite.ordini](/dbzero/vendite/tabelle/ordini)
-> [vendite.ordini_righe](/dbzero/vendite/tabelle/ordini_righe)
-> [vendite.commesse_attivita](/dbzero/vendite/tabelle/commesse_attivita)
-> [config.stati_doc_ordini](/dbzero/config/tabelle/stati_doc_ordini)
-> [vendite.fn_list_ordini_da_pushare](/dbzero/vendite/funzioni/fn_list_ordini_da_pushare) (predicato gemello)
+> * [vendite.ordini](/dbzero/vendite/tabelle/ordini) · [vendite.ordini_righe](/dbzero/vendite/tabelle/ordini_righe) — il documento
+> * [vendite.commesse_attivita](/dbzero/vendite/tabelle/commesse_attivita) — le attività nate dalle sue righe
+> * [config.stati_doc_ordini](/dbzero/config/tabelle/stati_doc_ordini) — lo stato e il suo significato
 >
-Union e aggregata:
+> Approfondimento viste:
 >
-[vw_dash_fatturazione_documenti](vw_dash_fatturazione_documenti.md)
-> [vw_dash_aperto_documenti](vw_dash_aperto_documenti.md)
+> * [vendite.vw_dash_fatturazione_documenti](/dbzero/vendite/views/vw_dash_fatturazione_documenti) — l'unione delle aree, da cui si legge
+> * [vendite.vw_dash_fatturazione_ddt](/dbzero/vendite/views/vw_dash_fatturazione_ddt) — la bolla, che porta ciò che è già spedito
+>
+> Approfondimento funzioni:
+>
+> * [vendite.fn_list_ordini_da_pushare](/dbzero/vendite/funzioni/fn_list_ordini_da_pushare) — gli ordini da mandare in commessa, con lo stesso criterio
+> * [vendite.fn_ordine_riga_qta_riconsegna](/dbzero/vendite/funzioni/fn_ordine_riga_qta_riconsegna) — la merce resa da rispedire
+> * [script.fn_segment_key](/dbzero/script/funzioni/fn_segment_key) — la chiave che lega la riga alla sua attività
+> * [script.fn_imponibile_riga](/dbzero/script/funzioni/fn_imponibile_riga) — la formula del valore
+>
+> Guide:
+>
+> * [Cruscotti fatturazione](/guide/cruscotti-fatturazione) — perché ordini e bolle non si sommano
+> * [Gestione ordini](/guide/gestione-ordini) — quando fattura un ordine
 
 ---
+
 ### 🎯 Scopo Principale
-(latest review 2026-07-18)
-Resolver dell'area **`ORDINE_VENDITA`** per la Dashboard Fatturazione
-(brief-design-dashboard-fatturazione §5, Fase 1): una riga per ordine con valore
-**imponibile** totale vs **transitato a commessa** e il motivo del fermo.
-Read-time, nessun mirror.
 
-> ⚠️ **Dal 2026-07-18 il resolver è *trigger-aware*** (slice fatturazione DDT/resi,
-> §4b/§4c). `ordini.fatturazione_trigger` decide **chi fattura**, e questo cambia
-> due cose: il **motivo** del fermo e la **misura del valore**. Un ordine con
-> trigger `SPEDITO`/`CONSEGNATO` non fattura da sé — lo fanno i suoi DDT.
+Gli ordini nei cruscotti della fatturazione: una riga per ordine, con quanto vale, quanto è già passato in commessa e perché il resto è fermo.
 
 ---
 
-### Semantica
+### ⭐ Chi fattura cambia tutto
 
-| Aspetto | Regola |
-|---------|--------|
-| Transito riga | `EXISTS` attività con `segment_key = 'ORD:<uid>:R:<riga_id>'` e `stato_emissione = 'EMESSA'` — lo **stesso** `NOT EXISTS` che rende la riga non più eligible in `fn_list_ordini_da_pushare` (attività `NON_EMESSA` = riga ancora ferma, ri-pushabile) |
-| Valore riga | `quantita × prezzo_unitario × (1 − sconto%/100)` — solo righe attive |
-| **Valore totale (trigger-aware)** | **Trigger `CONFERMATO`** → valore **pieno** (fattura l'ordine: nessun doppio conteggio da evitare). **Trigger `SPEDITO`/`CONSEGNATO`** → **residuo da spedire**, per riga `GREATEST(0, quantita − Σ fulfillment.qta_evasa + fn_ordine_riga_qta_riconsegna(riga)) × prezzo scontato`: ciò che è già spedito lo porta il DDT, l'ordine porta il resto |
-| Competenza | Mese di `ordini.data` (l'ordine non ha competenza nativa; quella puntuale nasce sulla commessa) |
-| `is_abortito` | `esito = 'NEGATIVO'` da `config.stati_doc_ordini` |
-| `motivo_fermo` | `DOC_BOZZA` (lo stato iniziale del vocabolario, colonna `iniziale`) · **`IN_ATTESA_DDT`** (trigger `SPEDITO`/`CONSEGNATO`: il push spetta al DDT) · `PUSH_NON_ESEGUITO` (confermato, 0 righe transitate) · `PUSH_PARZIALE` |
-| `cliente_display` | Ragione sociale del `soggetto_ruolo_id` (path `vw_ordini_lista`), nullable |
+Ogni ordine dice quando si fattura: alla **conferma**, alla **spedizione** o alla **consegna**. Nel primo caso fattura l'ordine; negli altri due fatturano le sue
+bolle. Da questo dipendono due cose.
 
----
+**Il motivo.** Un ordine che fattura con le bolle non andrà mai in commessa da sé. Segnalarlo come «non mandato» sarebbe un falso allarme perpetuo, con un'azione che
+il sistema rifiuta. Il suo motivo è `IN_ATTESA_DDT`, che è fisiologico: l'ordine resta nel serbatoio, perché è aperto, e non entra nel backlog, perché non c'è
+niente da fare su di lui.
 
-### Perché il trigger cambia le due cose
+**Il valore.** Un ordine che fattura alla conferma vale per intero. Un ordine che fattura con le bolle vale solo **ciò che resta da spedire**: quello che è partito lo
+porta la bolla. Merce resa che va rispedita torna fra ciò che resta.
 
-**Il motivo.** Un ordine a trigger `SPEDITO`/`CONSEGNATO` non avrà **mai** attività
-sui segmenti `ORD:*` — fattureranno i suoi DDT su `DDT:*`. Prima risultava
-`PUSH_NON_ESEGUITO` **per sempre**, con un'azione che il motore stesso rifiuta:
-falso positivo perpetuo. Ora ha `IN_ATTESA_DDT`, che è **`FISIOLOGICO`** → l'ordine
-**resta nel serbatoio** (è aperto e pre-commessa, giusto) e **sparisce dal backlog**
-(non c'è nulla da fare su di lui, giusto). Nessun caso speciale nel FE: lo fa la
-regola di classe.
+Un ordine da 1.000 euro che fattura alla consegna, spedito a metà, mostra 500, e la bolla gli altri 500. A valore pieno il serbatoio ne conterebbe 1.500 per una
+fattura da 1.000.
 
-**Il valore.** Ordine da 1.000 €, trigger `CONSEGNATO`, metà spedita: a valore pieno
-il serbatoio mostrerebbe 1.000 € sull'ordine **più** 500 € sul DDT = 1.500 € per una
-fattura che sarà di 1.000. Con la misura netta i due sommano correttamente.
-
-> ⚠️ Perché **solo** per i trigger DDT: con `CONFERMATO` la misura netta creerebbe un
-> buco cieco al posto di chiuderne uno — un ordine interamente spedito ma non ancora
-> pushato mostrerebbe **0 €**, e il DDT non compenserebbe perché non fatturerà mai.
-> E sarebbe sulla configurazione di **default** (`fatturazione_ordini` = `CONFERMATO`).
->
-> ⚠️ La misura netta rende **l'area ORDINI l'unica a valore netto**; le altre restano
-> lorde. Accettato consapevolmente (§4c).
+⚠️ Con la conferma la misura ridotta sarebbe un errore: un ordine tutto spedito e non ancora in commessa varrebbe zero, e la bolla non compenserebbe, perché non
+fatturerà mai.
 
 ---
 
-### Esempio d'uso
+### Quando una riga è passata avanti
 
-```sql
--- Ordini con push a commessa assente o parziale nel mese.
-SELECT codice, valore_totale, valore_transitato, motivo_fermo, stato_codice
-FROM vendite.vw_dash_fatturazione_ordini
-WHERE competenza_mese = DATE '2026-05-01'
-  AND NOT is_abortito AND NOT is_transitato;
-```
+Quando la sua attività di commessa è **emessa**. È lo stesso criterio che toglie la riga da quelle da mandare. Un'attività in commessa ma non emessa vuol dire che la riga è
+ancora ferma.
+
+Contano solo le righe attive. L'ordine è passato avanti quando lo sono tutte, e ne ha almeno una.
 
 ---
 
-### Note operative
+### Perché è fermo
 
-* **Non interrogarla dal BE**: il backend passa da
-  `vw_dash_fatturazione_documenti` / `vw_dash_aperto_*` (layering).
-* L'`EXISTS` su `segment_key` è assistito da `ix_commesse_attivita_segment_key`
-  (90_end `20260703-58`): l'UNIQUE esistente ha `commessa_id` in testa e non serve
-  il lookup puntuale.
-* `EVASO` scatta solo a push completo: un ordine `CONFERMATO` con push parziale è
-  il caso `PUSH_PARZIALE`.
-* RLS emittente applicata automaticamente (vista invoker su `vendite.ordini`).
-* Test: `db/pgtap/vendite/test-vw-dash-fatturazione-v1.sql`.
+* `DOC_BOZZA` — è ancora in bozza;
+* `IN_ATTESA_DDT` — lo fattura la bolla;
+* `PUSH_NON_ESEGUITO` — fattura alla conferma, e nessuna riga è andata in commessa;
+* `PUSH_PARZIALE` — ne è andata solo una parte.
+
+⚠️ **L'evasione non dice niente sulla commessa.** Un ordine risulta evaso per ciò che hanno spedito le bolle: può essere evaso e avere ancora righe da mandare in
+commessa.
+
+Il mese è quello della data dell'ordine, che una competenza sua non ce l'ha.
 
 ---
 
-<!-- rev-2026-09-28-liste-righe -->
-### 🔄 rev 2026-09-28 — brief-db-liste-righe-documento
+### ⚠️ Che cosa oggi non copre
 
-L'imponibile di riga (`valore_riga` e `valore_riga_residua`, che passa alla funzione la quantità residua già calcolata) non è più scritto qui: viene da [script.fn_imponibile_riga](/dbzero/script/funzioni/fn_imponibile_riga), la sede unica della formula (`20260928-23`). Stesso valore — provato su una griglia di 252 casi e sui dati di dev — ma una regola sola: prezzo o quantità assenti danno **nessun valore**, mai zero; sconto assente è nessuno sconto; l'arrotondamento resta a chi consuma.
+* **Lo sconto di riga non arriva in commessa.** Qui il valore è scontato, ma l'invio manda in commessa il prezzo **pieno**, e la fattura nasce da quello. Una riga da 100
+  con il 10% di sconto vale 90 in questa vista e 100 fra le commesse. Nessun errore lo segnala (TR-1).
 
 ---
 
 ### Per ordinare per numero
 
-`anno`, `serie` e `progressivo` sono quelli dell'ordine. È il numero nudo consegnato dal contatore del registro: con anno e serie dà l'ordine, che la stringa di
-`codice` non dà quando le cifre del registro aumentano. Vuoto senza numero, o se il numero non viene dal
-registro.
+Anno, serie e progressivo sono quelli dell'ordine. Il progressivo è il numero nudo del registro: il codice come testo non dà l'ordine quando le cifre
+aumentano.
+
+---
+
+### Chi vede che cosa
+
+Ogni operatore vede gli ordini delle sue aziende.
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-vw-dash-fatturazione-v1.sql` — l'area dentro l'unione.
+* `db/pgtap/vendite/test-vw-dash-fatturazione-ordini-trigger-v1.sql` — chi fattura, e il motivo.
+* `db/pgtap/vendite/test-vw-dash-fatturazione-ordini-residuo-v1.sql` — ciò che resta da spedire.
+
+---
+
+### Note di migrazione
+
+* 2026-07-18 — motivo e valore dipendono da chi fattura.
+* 2026-09-28 — la formula del valore passa nella sua sede unica.
 
 ---
 

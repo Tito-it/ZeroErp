@@ -1,54 +1,62 @@
-## 📘 Documentazione Concettuale – Funzione `vendite.trgfn_commesse_attivita_proietta_stato_preventivo`
+## 📘 Documentazione Concettuale – Trigger function `vendite.trgfn_commesse_attivita_proietta_stato_preventivo`
 
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-**Approfondimento funzioni:**
+> Approfondimento tabelle:
 >
-• [vendite.fn_preventivo_proietta_stato_smistamento](/dbzero/vendite/funzioni/fn_preventivo_proietta_stato_smistamento) — la regola  
+> * [vendite.commesse_attivita](/dbzero/vendite/tabelle/commesse_attivita) — la tabella su cui è montato
+> * [vendite.preventivi](/dbzero/vendite/tabelle/preventivi) — il preventivo di cui si aggiorna lo stato
+>
+> Approfondimento funzioni:
+>
+> * [vendite.fn_preventivo_proietta_stato_smistamento](/dbzero/vendite/funzioni/fn_preventivo_proietta_stato_smistamento) — la regola: accettato o evaso
+>
+> Guide:
+>
+> * [Gestione preventivi](/guide/gestione-preventivi) — lo smistamento delle righe
 
 ---
 
 ### 🎯 Scopo Principale
-(2026-10-12, brief-db-annullo-a-valle-riapre-a-monte, D-10)
 
-Una riga di commessa **di un preventivo** nasce, cambia `stato_emissione` o
-sparisce: lo stato del preventivo si riproietta (`ACCETTATO ↔ EVASO`).
+Tiene lo stato del preventivo allineato a ciò che è andato in commessa: quando una riga di commessa nata da un preventivo appare, cambia
+stato di emissione o sparisce, il preventivo si riproietta fra `ACCETTATO` ed `EVASO`.
 
 ---
 
-### Perché un trigger
+### ⭐ Perché un trigger
 
-Lo stato dell'ordine dalle bolle lo riproiettano le funzioni madri che scrivono
-i legami. L'invio in commessa invece **non ha una madre nel DB**: lo orchestra il
-backend, che scrive le righe una per una. La riga di commessa è l'unico punto del
-DB che vede **ogni strada**:
+Lo stato dell'ordine lo riproiettano le funzioni madri che scrivono i legami con le bolle. L'invio in commessa invece **non ha una madre
+nel database**: lo orchestra il backend, riga per riga. La riga di commessa è l'unico punto che vede **ogni strada**:
 
-* l'invio singolo e quello batch (che prima lasciava il preventivo `ACCETTATO`);
+* l'invio singolo e quello di massa;
 * il ritiro all'annullo di un documento;
 * l'annullo della commessa;
 * la cancellazione di una riga.
 
 ---
 
-### Montaggio
+### Quando non fa niente
 
-| Trigger | Quando |
-| --- | --- |
-| `trg_commesse_attivita_z90_proietta_stato_preventivo_ins_dlt` | `AFTER INSERT OR DELETE` |
-| `trg_commesse_attivita_z90_proietta_stato_preventivo_upd` | `AFTER UPDATE`, sul cambio di `stato_emissione` |
+Le righe senza documento e quelle di altri documenti escono subito. Un preventivo che chi scrive non vede non si tocca: il trigger gira
+coi suoi diritti.
 
-Le righe senza sorgente e quelle delle altre sorgenti escono subito. Il
-preventivo si trova dal suo uid (`sorgente_uid`).
+Durante l'invio di molte righe il preventivo diventa `EVASO` una volta sola, all'ultima: la proiezione scrive solo se lo stato cambia. Per
+ogni riga rilegge però che cosa resta da mandare del preventivo.
 
 ---
 
-### Note operative
+### Test
 
-* Durante un invio di N righe il preventivo diventa `EVASO` una volta sola,
-  all'ultima: la proiezione scrive solo se lo stato cambia.
-* Costo: per ogni riga di un preventivo la proiezione rilegge il residuo delle
-  righe del preventivo (decine di letture sull'indice del segmento).
-* Test: `db/pgtap/vendite/test-annullo-commessa-v1.sql` (casi B, D, J).
+* `db/pgtap/vendite/test-annullo-commessa-v1.sql` — il preventivo che torna accettato e di nuovo evaso.
+
+---
+
+### Note di migrazione
+
+* 2026-10-12 — nasce: prima l'invio di massa lasciava il preventivo accettato (brief-db-annullo-a-valle-riapre-a-monte).
 
 ---
 

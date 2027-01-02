@@ -1,75 +1,95 @@
-# fn_espandi_listino_versione
+## 📘 Documentazione Concettuale – Funzione `vendite.fn_espandi_listino_versione`
 
-> **Ultimo aggiornamento**: 17 dicembre 2026
-
-### Scopo
-
-Core **condiviso** di espansione listino: data una versione di listino e la variazione globale, ritorna le righe piatte (standalone + bundle compositi) con prezzo da-listino e composizione BoM in JSONB. Contiene **solo** la logica listino + variazione + BoM, **nessuna eccezione di dominio** (overlay OVERRIDE/ESCLUSIONE/AGGIUNTA resta nelle funzioni di dominio).
-
-È il building block che elimina la duplicazione (regola del 2) tra [vendite.fn_contratto_righe_preview](/dbzero/vendite/manual/fn_contratto_righe_preview) (drawer contratti) e [vendite.fn_offerta_righe_espanse](/dbzero/vendite/manual/fn_offerta_righe_espanse) (conversione offerta→ordine).
-
-> **Vedi anche**
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
-> - [vendite.listini_righe](/dbzero/vendite/tabelle/listini_righe) — righe standalone del listino
-> - [vendite.listini_righe_componenti](/dbzero/vendite/tabelle/listini_righe_componenti) — composizione bundle
-> - [vendite.fn_contratto_righe_preview](/dbzero/vendite/manual/fn_contratto_righe_preview) — consumer (drawer contratti)
-> - [vendite.fn_offerta_righe_espanse](/dbzero/vendite/manual/fn_offerta_righe_espanse) — consumer (offerta→ordine)
+> 👀 **Vedi anche**
+>
+> Approfondimento tabelle:
+>
+> * [vendite.listini_righe](/dbzero/vendite/tabelle/listini_righe) — i prezzi degli articoli semplici
+> * [vendite.listini_righe_componenti](/dbzero/vendite/tabelle/listini_righe_componenti) — i prezzi dei componenti dei kit
+> * [catalogo.articoli_componenti](/dbzero/catalogo/tabelle/articoli_componenti) — la distinta, con coefficiente ed esposizione in fattura
+>
+> Approfondimento funzioni:
+>
+> * [vendite.fn_documento_righe_preview](/dbzero/vendite/funzioni/fn_documento_righe_preview) — le righe di un contratto o di un'offerta
+> * [vendite.fn_offerta_righe_espanse](/dbzero/vendite/funzioni/fn_offerta_righe_espanse) — le righe che l'offerta passa all'ordine
+> * [script.fn_articolo_riga_contesto](/dbzero/script/funzioni/fn_articolo_riga_contesto) — quali articoli sono nel listino di un documento
+> * [shop.fn_articoli_in_vista](/dbzero/shop/funzioni/fn_articoli_in_vista) — che cosa si vede nel negozio
+>
+> Guide:
+>
+> * [Gestione listini](/guide/gestione-listini) — articoli semplici e kit sul listino
 
-## Firma
+---
 
-```sql
-vendite.fn_espandi_listino_versione(
-    p_listino_versione_id  vendite.listini_versioni.id%TYPE,
-    p_tipo_var             varchar,   -- 'PERCENTUALE' | 'VALORE_FISSO' | NULL
-    p_valore_var           numeric
-)
-RETURNS TABLE (
-    articolo_id          catalogo.articoli.id%TYPE,
-    articolo_codice      catalogo.articoli.codice%TYPE,
-    articolo_descrizione catalogo.articoli.descrizione%TYPE,
-    is_composito         catalogo.articoli.is_composito%TYPE,
-    uom_id               vendite.listini_righe.uom_id%TYPE,
-    uom_codice           catalogo.unita_misura.codice%TYPE,
-    prezzo_listino       vendite.listini_righe.prezzo%TYPE,
-    prezzo_da_listino    vendite.listini_righe.prezzo%TYPE,
-    componenti           jsonb,
-    listino_riga_id      vendite.listini_righe.id%TYPE
-)
-LANGUAGE plpgsql STABLE
-```
+### 🎯 Scopo Principale
 
-## Logica
+Apre una versione di listino in un elenco piatto, una voce per articolo e unità: gli articoli semplici col loro prezzo e i kit col prezzo che viene
+dai loro componenti.
 
-- **Standalone** (`is_composito = FALSE`): da `listini_righe`; `prezzo_da_listino = prezzo ± variazione globale` (PERCENTUALE → `prezzo × (1 + valore/100)`; VALORE_FISSO → `prezzo + valore`; NULL → invariato). `prezzo_listino` = prezzo raw, `componenti` = NULL, `listino_riga_id` = la riga di listino da cui il prezzo viene.
-- **Bundle** (`is_composito = TRUE`): padri compositi distinti da `listini_righe_componenti`; `prezzo_da_listino = SUM(prezzo_componente × coeff_qta)`. `prezzo_listino` = NULL, `listino_riga_id` = NULL (il prezzo del kit sta in `listini_righe_componenti`, non in una riga di listino). `componenti` = `jsonb_agg` dei figli.
+È il pezzo comune a chi deve mostrare, copiare o solo elencare ciò che un listino contiene. Le eccezioni del contratto e dell'offerta non ci
+sono: le mette sopra chi la chiama.
 
-> ⚠️ **Fedeltà comportamentale**: la variazione globale si applica agli **standalone** ma **non ai bundle** (prezzo bundle = somma componenti), esattamente come nella `fn_contratto_righe_preview` storica. Questa asimmetria è intenzionale (no regressione del drawer contratti).
+---
 
-## Shape JSONB `componenti`
+### Articoli semplici e kit
 
-```json
-{
-  "articolo_componente_id": "uuid",
-  "componente_id":          "uuid",
-  "componente_codice":      "varchar",
-  "componente_descrizione": "varchar",
-  "uom_id":                 "bigint",
-  "uom_codice":             "varchar",
-  "coeff_qta":              "numeric",
-  "prezzo":                 "numeric",
-  "obbligatorio":           "boolean",
-  "esposizione_in_fattura": "varchar"
-}
-```
+| | Articolo semplice | Kit |
+| --- | --- | --- |
+| Da dove viene | la sua riga di listino accesa | i prezzi accesi dei suoi componenti |
+| Prezzo | quello della riga, con la variazione globale se c'è | la somma dei prezzi dei componenti, ciascuno per il suo coefficiente |
+| Riga di listino citata | la sua | nessuna: un kit non ha una riga di listino |
+| Componenti | nessuno | l'elenco, pronto da copiare sulle righe di un documento |
 
-`esposizione_in_fattura`: il codice interno del modo in cui il componente si vede in fattura sotto il suo kit (`NASCOSTO` | `DESCRITTIVO` | `VALORIZZATO`), letto da `catalogo.articoli_componenti`. Fino al 2026-10-01 la chiave era `esposto_in_fattura` (boolean: `false` → `NASCOSTO`, `true` → `DESCRITTIVO`), rev `20261001-54`.
+Gli articoli e i kit spenti nel catalogo non escono.
 
-`articolo_componente_id` (rispetto alla preview storica) serve ai consumer per copiare i componenti in `*_righe_componenti` (es. `ordini_righe_componenti`).
+Per ogni componente l'elenco porta il legame di distinta, il coefficiente, il prezzo, se è obbligatorio e come si vede in fattura sotto il suo
+kit (nascosto, descrittivo, valorizzato). Il legame serve a chi copia i componenti sulle righe di un documento.
 
-## Note operative
+---
 
-- `p_listino_versione_id IS NULL` → zero righe (no raise).
-- I componenti dei kit sono quelli validi oggi o, per una versione che deve ancora cominciare, al suo primo giorno.
-- `STABLE`, nessun side effect.
-- Non risolve la *versione operativa* (snapshot vs lookup): è responsabilità del consumer passare la versione già risolta.
-- Non risolve IVA né eccezioni: sono responsabilità del consumer di dominio.
+### ⚠️ La variazione globale non tocca i kit
+
+Lo sconto del contratto o dell'offerta vale per gli articoli semplici e non per i kit. È voluto: il risolutore dei prezzi fa lo stesso, e il
+prezzo mostrato deve essere quello che si paga.
+
+---
+
+### Il giorno dei componenti
+
+I componenti di un kit sono quelli validi oggi. Per una versione che deve ancora cominciare sono quelli del suo primo giorno: prima di allora i
+suoi kit potrebbero non avere componenti.
+
+---
+
+### Che cosa non decide
+
+* **Quale versione** aprire: la sceglie chi chiama. Senza versione non esce niente, e non è un errore.
+* **L'IVA e le eccezioni**: sono del documento.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+* **Un tipo di variazione senza il valore.** Un contratto lo può avere, perché nessun vincolo tiene la coppia: gli articoli semplici escono col
+  prezzo vuoto, senza un avviso (LI-1).
+* La formula della variazione è scritta anche nel risolutore dei prezzi: chi la cambia la cambia in tutti e due i posti (LI-26).
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-offerta-righe-espanse.sql` — le righe espanse dell'offerta.
+* `db/pgtap/vendite/test-provenienza-prezzo-offerta-ordine-v1.sql` — la riga di listino che arriva fino all'ordine.
+* `db/pgtap/vendite/test-righe-eccezioni-articolo-ammesso-v1.sql` — quali articoli sono nel listino.
+
+---
+
+### Note di migrazione
+
+* 2026-10-01 — come si vede un componente in fattura passa da un sì/no ai tre modi.
+
+---
+
+{% include-markdown "signature-core.md" %}

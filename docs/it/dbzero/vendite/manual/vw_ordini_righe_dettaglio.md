@@ -1,110 +1,117 @@
 ## 📘 Documentazione Concettuale – Vista `vendite.vw_ordini_righe_dettaglio`
 
-> **Ultimo aggiornamento**: 9 dicembre 2026
-
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-> • [vendite.ordini_righe](/dbzero/vendite/tabelle/ordini_righe) · [vendite.ordini_righe_fulfillment](/dbzero/vendite/tabelle/ordini_righe_fulfillment) — le sorgenti
-> • [script.fn_imponibile_riga](/dbzero/script/funzioni/fn_imponibile_riga) — l'importo di riga
-> • Gemelle: [vw_preventivi_righe_dettaglio](/dbzero/vendite/views/vw_preventivi_righe_dettaglio) · [vw_ddt_righe_dettaglio](/dbzero/vendite/views/vw_ddt_righe_dettaglio) · [vw_resi_righe_dettaglio](/dbzero/vendite/views/vw_resi_righe_dettaglio)
+> Approfondimento tabelle:
 >
-> **Verifica:** `db/pgtap/vendite/test-vw-righe-dettaglio-sorgente-lista-v1.sql`
+> * [vendite.ordini_righe](/dbzero/vendite/tabelle/ordini_righe) — le righe
+> * [vendite.ordini_righe_fulfillment](/dbzero/vendite/tabelle/ordini_righe_fulfillment) — ciò che è in bolla
+> * [config.azioni_riga](/dbzero/config/tabelle/azioni_riga) — il registro delle azioni di riga
+>
+> Approfondimento viste:
+>
+> * [vendite.vw_preventivi_righe_dettaglio](/dbzero/vendite/views/vw_preventivi_righe_dettaglio) — la gemella del preventivo
+> * [vendite.vw_ddt_righe_dettaglio](/dbzero/vendite/views/vw_ddt_righe_dettaglio) — la gemella della bolla
+> * [vendite.vw_resi_righe_dettaglio](/dbzero/vendite/views/vw_resi_righe_dettaglio) — la gemella del reso
+>
+> Approfondimento funzioni:
+>
+> * [script.fn_imponibile_riga](/dbzero/script/funzioni/fn_imponibile_riga) — l'importo di riga
+> * [script.fn_riga_sezione_documento](/dbzero/script/funzioni/fn_riga_sezione_documento) — articoli e oneri
+> * [script.fn_check_documento_riga_scambiabile](/dbzero/script/funzioni/fn_check_documento_riga_scambiabile) — perché una freccia è spenta
+> * [vendite.fn_documento_riga_scambia](/dbzero/vendite/funzioni/fn_documento_riga_scambia) — il verbo che sposta una riga
+> * [script.fn_check_ordine_riga_data_consegna_confermata](/dbzero/script/funzioni/fn_check_ordine_riga_data_consegna_confermata) — perché la data promessa è ferma
+> * [vendite.fn_genera_ddt_da_ordine](/dbzero/vendite/funzioni/fn_genera_ddt_da_ordine) — la copia in bolla, che usa lo stesso residuo
+>
+> Guide:
+>
+> * [Le righe del documento](/guide/righe-del-documento) — posizione e sezioni
 
 ---
 
 ### 🎯 Scopo Principale
 
-(vista nata il 2026-09-28, `20260928-18`; ultima revisione 2026-11-03, `20261103-65`)
-
-**Le righe di un ordine**, con articolo, unità di misura, IVA, importo, evaso e
-residuo: la sorgente della lista configurabile `vendite.ordine_righe` e del
-repository del backend.
+Le righe di un ordine come le leggono la lista e il dettaglio: con articolo, unità di misura, IVA, importo, quanto è evaso, quanto resta, e che cosa si può fare su ciascuna.
 
 ---
 
-### ⭐ Perché esiste
+### Le regole stanno qui, non in chi legge
 
-Fino al 2026-09-28 le righe d'ordine esistevano solo come due query Python
-(`ordini_repository.list_righe` e `get_riga`), con proiezioni già diverse fra
-loro e due regole di dominio che al database non stavano da nessuna parte:
-l'importo di riga e il calcolo di evaso e residuo. Decisione di Tid (D-8.6 del
-brief-db-liste-righe-documento): per le righe di un documento la sede è una
-vista, e il repository la legge.
+L'importo di riga, l'evaso, il residuo, «è un onere»: sono regole di dominio. Chi le ricalcolasse fuori dal database ne farebbe una seconda versione.
+
+* **Importo**: `importo_riga` è arrotondato, per mostrarlo; `imponibile_riga_full` è pieno, per chi somma.
+* **Evaso e residuo** escono nell'unità **operativa** della riga, e il residuo non è mai negativo. Un fattore di conversione a zero li lascia vuoti.
 
 ---
 
-### Colonne da sapere
+### ⚠️ Il residuo di questa vista non conta i resi
 
-| Colonna | Cosa |
+È l'ordinato meno l'evaso. Una merce tornata con un reso da rispedire **non** lo riapre, mentre riapre quello che decide lo stato dell'ordine e il «da spedire» della situazione merce.
+
+Le due risposte servono a cose diverse. Questo residuo è quello che una bolla generata **dall'ordine** può portare, e la copia in bolla usa lo stesso conto: la finestra e la copia dicono la stessa cosa. La merce resa si rispedisce dal reso, col
+suo verbo.
+
+---
+
+### La riga-onere
+
+`e_onere` dice che la riga è un addebito, non merce: lo decide la natura congelata sulla riga. `causale_onere_id` dice quale, e sulla merce è vuota.
+
+Un onere non si evade: evaso e residuo sono vuoti. Al loro posto c'è `onere_in_bolla`, che dice se è **già passato** in una bolla; sulla merce è vuoto. L'onere passa intero, una volta sola, nella prima bolla. Se la riga di bolla si ritira, torna da
+passare.
+
+---
+
+### L'ordine del documento
+
+Prima la sezione, poi la posizione: gli articoli, e dopo gli oneri, a video e in stampa. La vista non ordina: lo chiede chi legge.
+
+⚠️ `sezione_documento` e `e_onere` non sono la stessa domanda. La sezione guarda se l'**articolo** è un articolo-onere; `e_onere` guarda la **natura** della riga.
+
+---
+
+### ⭐ I motivi delle azioni
+
+Ogni azione di riga ha la sua colonna del motivo: vuota se l'azione è ammessa. I motivi vengono dalle stesse check che i verbi e i guard sollevano, quindi il pulsante spento e l'errore non possono dire due cose diverse.
+
+| Azione | Motivi |
 | --- | --- |
-| `importo_riga` | `round(script.fn_imponibile_riga(…), 2)`: per mostrare |
-| `imponibile_riga_full` | lo stesso a precisione piena: per chi aggrega |
-| `qta_evasa_operativa` | somma dei fulfillment (UoM base) ÷ `factor_to_base`, 6 decimali |
-| `qta_residua_operativa` | ordinato − evaso, **mai negativo**, in UoM operativa |
-| `data_consegna_richiesta_cliente` / `data_consegna_confermata` | la richiesta è del cliente, la confermata è la nostra promessa (si decide alla conferma: può essere vuota in bozza) |
-| `e_onere` | la riga è un **onere** (addebito, non merce): `NOT script.fn_natura_e_merce` sulla natura congelata della riga. Lo legge il BE per la stampa (oneri **dopo** gli articoli) e la maschera; la regola non si ricostruisce fuori dal DB (dal 2026-11-03) |
-| `causale_onere_id` | la causale dell'onere, letta dall'articolo; `NULL` sulla merce (dal 2026-11-03) |
-| `is_composito_caso_a` | la riga ha componenti attivi: il FE mostra la freccia di espansione |
-| `data_consegna_confermata_blocco` | perché la data confermata della riga **non** si cambia ora: `RIGA_ONERE` (la riga è un onere), `COLONNA_FERMA` (la data è nel lock vivo della tabella, ferma su ogni riga), `RIGA_FERMA` (una regola condizionale ferma la data su questa riga), `STATO_NON_AMMETTE` (lo stato dell'ordine) o `RIGA_SPEDITA` (la riga è già partita con un DDT, anche in parte). `NULL` = si cambia. Dalla stessa check del guard, `script.fn_check_ordine_riga_data_consegna_confermata` (dal 2026-10-11, `20261012-07`) |
+| cambiare la data promessa | `RIGA_ONERE`; `COLONNA_FERMA` (la data è bloccata su ogni riga); `RIGA_FERMA` (una regola la blocca su questa); `STATO_NON_AMMETTE`; `RIGA_SPEDITA` |
+| spostare in su | `GIA_IN_CIMA`: è la prima della sua sezione |
+| spostare in giù | `GIA_IN_FONDO`: è l'ultima della sua sezione |
 
-⚠️ Un `factor_to_base` a zero dà evaso e residuo **NULL**, non una divisione per
-zero. Sulla **riga-onere** evaso e residuo sono **NULL**: l'onere non si evade
-(brief-db-addebito-trasporto-ordine §8.1). `e_onere` e `causale_onere_id` sono in
-coda: `CREATE OR REPLACE VIEW` non sposta le colonne che ci sono.
+La vicina si cerca fra tutte le righe, accese o spente, e i buchi nella numerazione non contano. Che le righe si spostino solo in bozza **non** è un motivo di queste colonne: lo dicono le azioni del documento.
 
 ---
 
-### Regole
+### Che cosa si trova, e chi lo vede
 
-- **Tutte le righe**, anche le non attive: il filtro lo mette chi legge.
-- **Nessun `ORDER BY`**: l'ordine lo chiede chi legge (per il documento,
-  `riga_nr`).
-- `security_invoker`: `ordini_righe` e i fulfillment sono in RLS.
+* Ci sono **tutte** le righe, anche quelle spente: il filtro lo mette chi legge.
+* `is_composito_caso_a` dice che la riga ha componenti accesi, da aprire.
+* Gira con i permessi di chi interroga: le righe di un ordine fuori dal perimetro non compaiono.
+
+⚠️ Le colonne nuove vanno in coda: la vista si ridefinisce solo aggiungendo.
 
 ---
 
-### Sezione del documento (rev 2026-11-03)
+### Test
 
-Dal `20261103-51`, in coda `sezione_documento` (1 articoli, 2 oneri). L'ordine del
-documento è `sezione_documento, riga_nr`: gli oneri dopo gli articoli, a video e in stampa, come
-sulla fattura (`vw_fattura_righe_lista`).
+* `db/pgtap/vendite/test-vw-righe-dettaglio-sorgente-lista-v1.sql` — la vista come sorgente della lista.
+* `db/pgtap/vendite/test-ordine-onere-in-bolla-v1.sql` — l'onere già passato.
+* `db/pgtap/vendite/test-data-consegna-confermata-riga-spedita-v1.sql` — i motivi della data promessa.
+* `db/pgtap/vendite/test-righe-scambio-vicina-v1.sql` — i motivi delle frecce.
+* `db/pgtap/vendite/test-onere-batch-e-sezione-documento-v1.sql` — la sezione.
 
-### La sezione e le frecce (2026-12-09)
+---
 
-`sezione_documento` viene da [script.fn_riga_sezione_documento](/dbzero/script/funzioni/fn_riga_sezione_documento),
-la sede unica della regola per preventivo, ordine, bolla e fattura: la riga è un onere quando il suo
-articolo è un articolo-onere. Prima la vista la ricavava da `e_onere`, cioè dalla natura «non merce», che
-manda fra gli oneri anche un servizio che onere non è. `e_onere` resta com'era.
+### Note di migrazione
 
-In coda quattro colonne:
-
-| Colonna | Che cosa |
-| --- | --- |
-| `sale_blocco_reason`, `sale_blocco_reason_key` | perché la freccia «su» è spenta: `GIA_IN_CIMA`, la riga è la prima della sua sezione. `NULL` = accesa |
-| `scende_blocco_reason`, `scende_blocco_reason_key` | perché la freccia «giù» è spenta: `GIA_IN_FONDO`, la riga è l'ultima della sua sezione. `NULL` = accesa |
-
-I motivi vengono da [script.fn_check_documento_riga_scambiabile](/dbzero/script/funzioni/fn_check_documento_riga_scambiabile),
-la stessa check che il verbo [vendite.fn_documento_riga_scambia](/dbzero/vendite/funzioni/fn_documento_riga_scambia)
-chiama e solleva: la freccia spenta e l'errore non possono dire cose diverse. Le due azioni sono iscritte nel
-registro [config.azioni_riga](/dbzero/config/tabelle/azioni_riga). La vicina si cerca fra tutte le righe, attive o
-no, e i buchi della numerazione non contano. Il «solo in bozza» non è un motivo di queste colonne: lo dice la
-capability del documento.
-
-
-### L'onere è già passato in una bolla? (rev 2026-11-03)
-
-Dal `20261103-65`, in coda `onere_in_bolla`. Sulla **riga-onere** dice se l'onere è già partito
-con una bolla; sulla merce è **NULL**. Il nome non dice «evaso» perché l'onere non si evade:
-passa intero, una volta sola, nella prima bolla, e il suo legame con la riga di bolla è il suo «già
-passato».
-
-La regola è quella della copia (`vendite.fn_genera_ddt_da_ordine`): la riga che non ha più residuo
-non entra nella bolla. Così il dialog «Genera DDT» e la copia non possono dirsi cose diverse.
-Se la riga di bolla si ritira, il legame se ne va con lei (`vendite.fn_ddt_riga_ritira_legami`) e
-l'onere torna da passare.
-
-Il dialog «Genera DDT» la usa per mostrare la nota «l'onere passa intero nella prima bolla» solo
-sugli oneri ancora da passare. Verifica: `db/pgtap/vendite/test-ordine-onere-in-bolla-v1.sql`.
+* 2026-09-28 — nasce al posto di due query del backend, già diverse fra loro (brief-db-liste-righe-documento).
+* 2026-10-11 — il motivo della data promessa.
+* 2026-11-03 — gli oneri, la sezione, «già in bolla» (brief-db-addebito-trasporto-ordine).
+* 2026-12-09 — i motivi delle frecce; la sezione viene dall'articolo e non più dalla natura, che metteva fra gli oneri anche un servizio che onere non è.
 
 ---
 

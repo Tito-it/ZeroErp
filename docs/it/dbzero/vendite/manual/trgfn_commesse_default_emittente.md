@@ -1,70 +1,70 @@
-## 📘 Documentazione Concettuale – Funzione `vendite.trgfn_commesse_default_emittente`
+## 📘 Documentazione Concettuale – Trigger function `vendite.trgfn_commesse_default_emittente`
 
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-Approfondimenti funzioni:
+> Approfondimento tabelle:
 >
-[script.trgfn_doc_guard_emittente_ba](/dbzero/script/manual/trgfn_doc_guard_emittente_ba)
+> * [vendite.commesse](/dbzero/vendite/tabelle/commesse) — la tabella su cui è montato
 >
-[anagrafiche.fn_get_emittente_fiscale_id](/dbzero/anagrafiche/manual/fn_get_emittente_fiscale_id)
+> Approfondimento funzioni:
 >
-Approfondimenti tabelle:
->
-[vendite.commesse](/dbzero/vendite/tabelle/commesse)
+> * [anagrafiche.fn_get_emittente_fiscale_id](/dbzero/anagrafiche/funzioni/fn_get_emittente_fiscale_id) — l'azienda di un billing account
+> * [script.trgfn_doc_guard_emittente_ba](/dbzero/script/funzioni/trgfn_doc_guard_emittente_ba) — rifiuta un'azienda che non è quella del cliente
 
 ---
+
 ### 🎯 Scopo Principale
-(latest review 26-08-26)
 
-Quando una commessa nasce senza emittente, glielo mette: quello **del suo
-cliente**.
+Quando una commessa nasce senza azienda emittente, le mette quella del suo cliente.
 
 ---
 
-### Perche' conta davvero
+### Perché conta davvero
 
-Una commessa senza emittente non e' una commessa incompleta: e' una commessa
-**invisibile**. L'emittente e' il dato con cui il sistema decide chi puo'
-vederla, e senza di lui nessun operatore con un perimetro ristretto la trova —
-ne' in lista, ne' nei cruscotti, ne' in fatturazione.
+L'emittente è il dato con cui il sistema decide chi può vedere la commessa. Una commessa senza emittente non sarebbe incompleta: sarebbe
+**invisibile**, in lista, nei cruscotti e in fatturazione. Per questo la colonna è obbligatoria, e qui si riempie.
 
-Prima di questa funzione il valore lo garantiva soltanto il fatto che la funzione
-che lo calcola *si rifiuta di rispondere «non lo so»*: una proprieta' di un pezzo
-di codice, non del dato.
+Il riempimento avviene prima del controllo di perimetro, che giudica così il valore **vero**: una commessa creata da un operatore di una
+sola azienda non viene respinta per un campo vuoto.
 
 ---
 
-### La differenza con i documenti
+### ⭐ Dal cliente, non dall'operatore
 
-Sui documenti — ordini, preventivi, contratti, DDT — l'emittente di default si
-prende **dall'operatore che li sta creando**: e' una persona davanti a un modulo,
-e l'emittente e' quello per cui lavora.
-
-La commessa no: **non la crea nessuno a mano**. Nasce quando un documento viene
-spinto in fatturazione, quindi il suo emittente si prende **dal cliente**. E'
-la stessa catena che decide su quale registro la fattura verra' numerata: «di chi
-e' questa commessa» e «chi fattura questo cliente» sono la stessa domanda.
+Su ordini, preventivi, contratti e bolle l'emittente predefinito è quello **dell'operatore che li crea**: c'è una persona davanti a un
+modulo. La commessa **non la crea nessuno a mano**: nasce quando un documento va in fatturazione, quindi il suo emittente si prende **dal
+cliente**. «Di chi è questa commessa» e «chi fattura questo cliente» sono la stessa domanda.
 
 ---
 
-### Cosa non fa
+### ⛔ Non sovrascrive mai
 
-**Non sovrascrive mai** un valore gia' scritto. Se chi crea la commessa dichiara
-un emittente, questa funzione lo lascia stare: a giudicarlo ci pensa
-[il controllo](/dbzero/script/manual/trgfn_doc_guard_emittente_ba), che lo
-respinge se non coincide con quello del cliente.
+Un emittente già dichiarato resta com'è, e a giudicarlo ci pensa `script.trgfn_doc_guard_emittente_ba`, che lo rifiuta se non è quello del
+cliente. Una correzione silenziosa farebbe passare una scrittura sbagliata **cambiandola**, e chi l'ha scritta non lo saprebbe mai.
 
-E' una distinzione che sembra sottile e non lo e': una correzione silenziosa
-farebbe passare una scrittura sbagliata **cambiandola**, e chi l'ha scritta non
-saprebbe mai di aver sbagliato.
+Vale solo alla nascita. Chi sposta una commessa su un altro cliente deve dichiarare anche l'emittente: farlo seguire da solo sposterebbe la
+commessa da un perimetro a un altro in silenzio.
 
 ---
 
-### Impatto e Vantaggi
+### Codici errore
 
-* chi crea una commessa non deve piu' sapere niente di emittenti: il dato si
-  ricava, e non si passa;
-* le regole di visibilita' vengono valutate sul valore **vero**, perche' il
-  riempimento avviene prima del controllo di perimetro — un dettaglio tecnico
-  con un effetto concreto: una commessa creata da un operatore con perimetro
-  ristretto non viene piu' respinta per un campo vuoto.
+Non ne ha di suoi. Se il cliente non ha un'azienda, `anagrafiche.fn_get_emittente_fiscale_id` solleva `E_EMITTENTE_DEFAULT_MISSING`.
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-commesse-emittente-invariante-v1.sql` — l'emittente derivato, quello dichiarato e sbagliato rifiutato.
+
+---
+
+### Note di migrazione
+
+* 2026-08-26 — nasce insieme all'obbligo della colonna (brief-db-emittente-commessa-invariante).
+
+---
+
+{% include-markdown "signature-core.md" %}

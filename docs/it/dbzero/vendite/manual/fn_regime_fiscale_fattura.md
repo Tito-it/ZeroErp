@@ -1,49 +1,53 @@
-## 📘 Documentazione Concettuale – Funzione `vendite.fn_regime_fiscale_fattura()`
+## 📘 Documentazione Concettuale – Funzione `vendite.fn_regime_fiscale_fattura`
 
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-> [script.fn_regime_fiscale_documento](/dbzero/script/funzioni/fn_regime_fiscale_documento) (la regola)
-> [vendite.fn_esigibilita_iva_fattura](/dbzero/vendite/funzioni/fn_esigibilita_iva_fattura)
-> [vendite.fn_annotazioni_fattura](/dbzero/vendite/funzioni/fn_annotazioni_fattura)
+> Approfondimento tabelle:
+>
+> * [vendite.fatture](/dbzero/vendite/tabelle/fatture) — l'intestazione congelata, che porta il regime
+> * [anagrafiche.emittenti_fiscali](/dbzero/anagrafiche/tabelle/emittenti_fiscali) — il regime di oggi dell'azienda
+>
+> Approfondimento funzioni:
+>
+> * [script.fn_regime_fiscale_documento](/dbzero/script/funzioni/fn_regime_fiscale_documento) — la regola: il congelato se c'è, altrimenti quello di oggi
+> * [vendite.fn_esigibilita_iva_fattura](/dbzero/vendite/funzioni/fn_esigibilita_iva_fattura) — l'esigibilità delle righe
+> * [vendite.fn_annotazioni_fattura](/dbzero/vendite/funzioni/fn_annotazioni_fattura) — le annotazioni in stampa
 
-### 🎯 Scopo
+---
 
-(02-10-2026 — brief `brief-db-esigibilita-iva-per-cassa-emittente`, R-DB-3, D-8)
+### 🎯 Scopo Principale
 
-**Il regime fiscale di una fattura.** Legge dalla testata il regime congelato
-nello snapshot dell'intestazione (`emittente_snapshot ->> 'regime_fiscale_rf'`) e
-l'emittente (`emittente_soggetto_ruolo_id` → `emittenti_fiscali`: la fattura non
-ha `emittente_fiscale_id`), e chiede a
-[script.fn_regime_fiscale_documento](/dbzero/script/funzioni/fn_regime_fiscale_documento)
-quale vale: lo snapshot se c'è, altrimenti il regime vivo.
+Dice il **regime fiscale di una fattura**: quello congelato nella fotografia dell'intestazione se c'è, altrimenti quello di oggi dell'azienda
+che emette.
 
-⭐ **Una sede per due lettori.** L'esigibilità delle righe e le annotazioni in
-stampa leggono il regime da qui. Così l'annotazione non può guardare un regime
-diverso da quello con cui le righe sono state calcolate.
+---
 
-### Firma
+### ⭐ Una sede per due lettori
 
-| Parametro | Tipo | Significato |
-|---|---|---|
-| `p_fattura_id` | `vendite.fatture.id%TYPE` | la fattura |
-| **Ritorno** | `emittenti_fiscali.regime_fiscale_rf%TYPE` | il codice RF della fattura; `NULL` = non noto |
+L'esigibilità delle righe e le annotazioni in stampa leggono il regime da qui. Così l'annotazione non può guardare un regime diverso da quello
+con cui le righe sono state calcolate.
 
-Fattura inesistente o fuori dal perimetro di chi legge: `NULL`. Nessun guard che
-sollevi: la chiama anche il trigger di riga, attraverso
-`fn_esigibilita_iva_fattura`, con l'id di una FK. Il guard di parametro sta sul
-punto d'ingresso del backend, `fn_annotazioni_fattura`.
+---
 
-`STABLE`, `SECURITY INVOKER`.
+### Vuoto vuol dire «non noto», e non è un errore
 
-### Chi la chiama
+Per una fattura inesistente, o fuori dal perimetro di chi legge, la risposta è vuota. La funzione non rifiuta nemmeno un parametro sbagliato: la
+chiama anche il trigger di riga, con l'id di una chiave esterna. Il controllo sul parametro sta sul punto d'ingresso,
+`vendite.fn_annotazioni_fattura`.
 
-* [vendite.fn_esigibilita_iva_fattura](/dbzero/vendite/funzioni/fn_esigibilita_iva_fattura)
-  (trigger di riga e ricalcolo del riepilogo);
-* [vendite.fn_annotazioni_fattura](/dbzero/vendite/funzioni/fn_annotazioni_fattura).
+---
 
 ### Test
 
-`db/pgtap/vendite/test-annotazioni-fattura-v1.sql` (casi 10-11).
+* `db/pgtap/vendite/test-annotazioni-fattura-v1.sql` — il regime congelato e quello di oggi.
+
+---
+
+### Note di migrazione
+
+* 2026-10-02 — nasce per unire i due lettori (brief-db-esigibilita-iva-per-cassa-emittente).
 
 ---
 

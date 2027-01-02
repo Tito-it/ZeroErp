@@ -1,86 +1,90 @@
 ## 📘 Documentazione Concettuale – Tabella `vendite.ordini_indirizzi`
 
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-**Approfondimenti tabelle:** 
+> Approfondimento tabelle:
 >
-•[vendite.ordini](/dbzero/vendite/tabelle/ordini)  
-> •[config.tipi_indirizzi](/dbzero/config/tabelle/tipi_indirizzi)     
-> •[anagrafiche.indirizzi](/dbzero/anagrafiche/tabelle/indirizzi)      
-> •[anagrafiche.soggetti_ruoli](/dbzero/anagrafiche/tabelle/soggetti_ruoli)      
-> **Analoghi**:
-> •[vendite.fatture_indirizzi](/dbzero/vendite/tabelle/fatture_indirizzi)   
-> •[vendite.ddt_indirizzi](/dbzero/vendite/tabelle/ddt_indirizzi)   
+> * [vendite.ordini](/dbzero/vendite/tabelle/ordini) — l'ordine
+> * [config.tipi_indirizzi](/dbzero/config/tabelle/tipi_indirizzi) — i tipi di indirizzo
+> * [config.tipi_indirizzi_allowed](/dbzero/config/tabelle/tipi_indirizzi_allowed) — quali tipi ammette ogni documento
+> * [anagrafiche.indirizzi](/dbzero/anagrafiche/tabelle/indirizzi) — l'indirizzo d'anagrafica da cui viene la copia
+> * [vendite.ddt_indirizzi](/dbzero/vendite/tabelle/ddt_indirizzi) — la gemella della bolla
+> * [vendite.fatture_indirizzi](/dbzero/vendite/tabelle/fatture_indirizzi) — la gemella della fattura
+>
+> Approfondimento funzioni:
+>
+> * [vendite.trgfn_tipi_indirizzi_only_allowed](/dbzero/vendite/funzioni/trgfn_tipi_indirizzi_only_allowed) — i tipi ammessi
+> * [vendite.trgfn_doc_indirizzi_guard_cliente](/dbzero/vendite/funzioni/trgfn_doc_indirizzi_guard_cliente) — l'indirizzo è del cliente dell'ordine
+> * [vendite.trgfn_doc_righe_lock_fuori_bozza](/dbzero/vendite/funzioni/trgfn_doc_righe_lock_fuori_bozza) — si scrive solo in bozza
+>
+> Guide:
+>
+> * [Gestione ordini](/guide/gestione-ordini) — l'ordine e i suoi dati
 
 ---
+
 ### 🎯 Scopo Principale
-`vendite.ordini_indirizzi` memorizza gli **indirizzi associati alla testata ordine** come **snapshot JSON** al momento dell’inserimento/conferma. Per ciascun ordine è ammesso **al massimo un indirizzo per tipo** (es. *spedizione*, *fornitura*, *residenza*), garantito da `UNIQUE(ordine_id, tipo_indirizzo_id)`.
 
-Lo snapshot consente di **cristallizzare** i dati (via/numero, CAP, comune, provincia, stato ISO, contatti, e‑mail, note) senza dipendere da modifiche successive in anagrafica.
+Gli indirizzi di un ordine, copiati com'erano quando si sono scelti: al più uno per tipo.
 
----
-
-### 🧾 Linee guida snapshot `jsonb`
-
-Formato minimo suggerito (estensibile):
-
-```json
-{
-  "intestazione": "string",
-  "via": "string",
-  "cap": "string",
-  "citta": "string",
-  "prov": "string",
-  "stato": "IT|...",
-  "email": "string",
-  "telefono": "string",
-  "note": "string"
-}
-```
-
-> Per estero aggiungere `line2`, `line3`, `county/state`, `iso3`, ecc.
+Sono una **copia**, non un rimando: la conferma d'ordine stampata resta uguale qualunque cosa cambi dopo in anagrafica.
 
 ---
 
-### Verifiche / Migliorie
+### Consegna e fatturazione
 
-1. **Refuso descrizione tabella**: *"alla ordine"* e *"ordinezione"* → correggere in *"all'ordine"* e *"spedizione/fornitura/residenza"*.
-2. **Indice opzionale su tipo**: aggiungere `ix_ordini_indirizzi_tipo (tipo_indirizzo_id)` se i filtri per tipo sono frequenti.
-3. **Snapshot mail**: la nota *"Includere nello snapshot la mail"* è già in linea: assicurare che le pipeline di generazione popolino sempre `email` se disponibile.
-4. **Allineamento con analoghi**: mantenere naming coerente con `fatture_indirizzi`/`ddt_indirizzi` (FK/IDX prefix e commenti).
+L'ordine ammette due tipi: la **consegna** (`CON`), che è quello proposto per primo, e la **fatturazione** (`FATT`). Nessuno dei due è obbligatorio: un ordine si conferma anche senza.
 
----
-
-### Esempi
-
-**Inserimento indirizzo di spedizione**
-
-```sql
-INSERT INTO vendite.ordini_indirizzi (
-  ordine_id, tipo_indirizzo_id, snapshot,
-  origine_indirizzo_id, origine_soggetto_ruolo_id
-) VALUES (
-  :ordine_id, :tipo_spedizione_id,
-  jsonb_build_object(
-    'intestazione','ACME S.p.A.',
-    'via','Via Roma, 10','cap','00100','citta','Roma','prov','RM','stato','IT',
-    'email','ordini@acme.it','telefono','06-123456','note','Consegna su appuntamento'
-  ),
-  :indirizzo_id, :soggetto_ruolo_id
-);
-```
-
-**Aggiornamento tipo (controllo whitelist)**
-
-```sql
-UPDATE vendite.ordini_indirizzi
-   SET tipo_indirizzo_id = :tipo_fornitura_id
- WHERE id = :id;
--- Se il tipo non è consentito per "ORDINI" → errore dal trigger
-```
+Quali tipi valgono lo dice la configurazione (`config.tipi_indirizzi_allowed`, per l'ambito `ORDINE_VENDITA`), non il codice. La stessa configurazione serve a tutti i documenti.
 
 ---
 
-### Ruolo nel sistema
+### Che cosa porta una riga
 
-La tabella è **cruciale** per stampa conferme d’ordine, documenti di trasporto derivati e audit: garantisce che l’indirizzo riportato sui documenti provenga da uno **snapshot affidabile**, indipendente da cambiamenti anagrafici successivi.
+* **La copia** (`snapshot`): intestazione, via, CAP, città, provincia, stato, e i recapiti che servono, come e-mail, telefono e note di consegna. Per un indirizzo estero anche le righe in più e la regione o contea.
+* **Da dove viene**: l'indirizzo d'anagrafica e il soggetto nel suo ruolo. Vuoti se l'indirizzo è scritto a mano per questo ordine solo.
+
+Un indirizzo d'anagrafica citato da un ordine non si cancella: la chiave esterna lo ferma.
+
+---
+
+### ⭐ L'indirizzo è del cliente dell'ordine
+
+Un indirizzo preso dall'anagrafica deve essere del cliente dell'ordine, e della sua fornitura se è legato a una (`E_INDIRIZZO_DOC_NON_DEL_CLIENTE`). Un indirizzo scritto a mano non ha un padrone, e passa.
+
+Il controllo guarda la provenienza, non la copia: correggere un dato della copia non la rimette in discussione. E non serve un seguito al cambio di cliente, come sulla bolla: il cliente di un ordine non cambia.
+
+---
+
+### Si scrive solo in bozza
+
+Fuori bozza gli indirizzi non si aggiungono, non si cambiano e non si tolgono (`E_DOC_DATI_COLLEGATI_NON_BOZZA`). Cancellando una bozza vuota se ne vanno con lei.
+
+---
+
+### Da dove arrivano, e dove vanno
+
+* L'ordine nato da un preventivo copia i suoi indirizzi, solo dei tipi che l'ordine ammette. Quello nato da un'offerta prende l'indirizzo predefinito del cliente. Quello del negozio porta la consegna scelta dal cliente.
+* La bolla generata dall'ordine copia a sua volta i tipi che **lei** ammette, cioè la consegna.
+
+---
+
+### Codici errore
+
+* `E_TIPO_INDIRIZZO` — il tipo non è ammesso sull'ordine.
+* `E_INDIRIZZO_DOC_NON_DEL_CLIENTE` — l'indirizzo d'anagrafica è di un altro cliente, o di un'altra fornitura.
+* `E_DOC_DATI_COLLEGATI_NON_BOZZA` — l'ordine non è più in bozza.
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-indirizzi-documento-seguono-cliente-v1.sql` — l'indirizzo di un altro cliente, quello scritto a mano.
+* `db/pgtap/vendite/test-indirizzi-documenti-simmetria-v1.sql` — la stessa forma su tutti i documenti.
+* `db/pgtap/rls/test-rls-ordini-satelliti.sql` — il perimetro.
+
+---
+
+{% include-markdown "signature-core.md" %}

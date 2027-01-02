@@ -1,82 +1,78 @@
 ## 📘 Documentazione Concettuale – Vista `vendite.vw_preventivi_riepilogo_iva_dettaglio`
 
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-Approfondimento tabelle:
-> • [vendite.preventivi_riepiloghi_iva](/dbzero/vendite/tabelle/preventivi_riepiloghi_iva)
-> • [config.iva](/dbzero/config/tabelle/iva)
-> • [config.iva_natura](/dbzero/config/tabelle/iva_natura)
+> Approfondimento tabelle:
 >
-Approfondimento viste:
-> • [vendite.vw_ddt_riepilogo_iva_dettaglio](/dbzero/vendite/views/vw_ddt_riepilogo_iva_dettaglio)
+> * [vendite.preventivi_riepiloghi_iva](/dbzero/vendite/tabelle/preventivi_riepiloghi_iva) — il riepilogo da cui legge
+> * [config.iva](/dbzero/config/tabelle/iva) — codice, descrizione e aliquota
+> * [config.iva_natura](/dbzero/config/tabelle/iva_natura) — la natura
+>
+> Approfondimento viste:
+>
+> * [vendite.vw_ddt_riepilogo_iva_dettaglio](/dbzero/vendite/views/vw_ddt_riepilogo_iva_dettaglio) — la gemella della bolla, che invece calcola
+>
+> Approfondimento funzioni:
+>
+> * [vendite.fn_ricalcola_riepilogo_iva_preventivo](/dbzero/vendite/funzioni/fn_ricalcola_riepilogo_iva_preventivo) — chi scrive il riepilogo
 
 ---
+
 ### 🎯 Scopo Principale
 
-(rev 2026-08-21)
-
-Arricchisce il riepilogo IVA del preventivo con i dati leggibili dell'aliquota (codice,
-descrizione, percentuale) e della natura (codice), e aggiunge il totale di riga
-(`imponibile + imposta`). Serve alla UI di riepilogo del preventivo.
+Mostra il riepilogo IVA di un preventivo coi nomi leggibili: codice, descrizione e aliquota IVA, codice della natura, e il totale di ogni
+riga (imponibile più imposta).
 
 ---
 
-### ⚠️ È **snapshot**, non live — ed è il contrario del gemello DDT
+### ⭐ Legge un riepilogo già scritto, non lo calcola
 
-Questa vista **non calcola niente**: legge la tabella `vendite.preventivi_riepiloghi_iva`, che
-contiene il riepilogo **già congelato**. Imponibile, imposta e arrotondamento arrivano da lì
-così come sono; la vista aggiunge solo le decodifiche e una somma.
+Imponibile, imposta e arrotondamento arrivano dalla tabella così come sono. La gemella della bolla fa l'opposto: ricalcola tutto dalle righe a
+ogni lettura.
 
-Il gemello `vw_ddt_riepilogo_iva_dettaglio` fa l'opposto: ricalcola tutto a ogni lettura
-partendo dalle righe.
+⛔ **Le due viste non vanno unificate.** Il preventivo è un'offerta: una volta emesso deve continuare a dire ciò che diceva. La bolla, fino
+alla fatturazione, può ancora muoversi.
 
-⛔ **Le due viste non vanno unificate.** È una decisione di dominio: il preventivo congela
-perché è un'offerta che deve restare confrontabile nel tempo — se il listino cambia, il
-preventivo già emesso deve continuare a dire ciò che diceva. Il DDT ricalcola perché fino
-alla fatturazione può ancora muoversi. Il congelamento definitivo è della **fattura**.
-
-⚠️ Conseguenza operativa: **se le righe del preventivo cambiano e nessuno rigenera il
-riepilogo, questa vista continua a mostrare i valori vecchi.** Non c'è nulla, qui, che
-segnali il disallineamento — la vista è fedele alla tabella, e la tabella è ferma per
-progetto. Il riallineamento è compito di chi scrive il riepilogo, non di chi lo legge.
+Il riepilogo non resta indietro rispetto alle righe: a ogni loro modifica un trigger lo riscrive. Fuori bozza le righe sono ferme, e con loro
+il riepilogo.
 
 ---
 
-### Qui la natura c'è davvero
+### Esigibilità, scissione e natura
 
-`natura_id`, `natura_codice`, `esigibilita`, `split_payment` sono **valori veri** letti dallo
-snapshot — mentre nel riepilogo DDT le stesse quattro colonne sono costanti `NULL`, messe
-solo per allineare la forma.
-
-La differenza non è un'incoerenza: sul preventivo quegli attributi fiscali sono già stati
-decisi e congelati; sul DDT non esistono ancora.
+Esigibilità e scissione dei pagamenti sono valori veri, calcolati col riepilogo. La natura è sempre vuota, perché la riga di preventivo non la
+porta.
 
 ---
 
-### ⚠️ Non è `security_invoker` — oggi innocuo
+### Il perimetro
 
-La vista **non** dichiara `WITH (security_invoker = on)`, quindi gira con i diritti del
-proprietario e non applicherebbe le policy RLS delle tabelle lette.
-
-Verificato il 2026-08-21: `vendite.preventivi_riepiloghi_iva` **non ha RLS attiva** — a
-differenza di `vendite.preventivi`, che ce l'ha. Poiché la vista legge **solo** la tabella dei
-riepiloghi e non passa mai dalla testata, oggi non c'è nessun perimetro da aggirare.
-
-⚠️ È però un'**asimmetria con il gemello DDT**, che invece è `security_invoker` e attraversa
-`vendite.ddt` (con RLS). Le due viste hanno quindi garanzie di scope diverse, e la differenza
-non è dichiarata da nessuna parte se non qui. Il giorno in cui `preventivi_riepiloghi_iva`
-avesse una policy — o la vista venisse estesa per leggere la testata — questa mancanza
-diventerebbe un buco vero, e nessun test la segnalerebbe.
+La vista applica le regole di accesso di chi la interroga, e la tabella del riepilogo ha la sua: un operatore vede i riepiloghi dei soli
+preventivi delle sue aziende.
 
 ---
 
-### L'ordinamento è nel corpo
+### ⚠️ L'ordine non è garantito a valle
 
-`ORDER BY ri.preventivo_id, iva.aliquota_iva, ri.id` — insolito per una vista, ma qui
-intenzionale: il riepilogo si legge per aliquota crescente, ed è l'ordine in cui va stampato.
+La vista ordina per preventivo e per aliquota crescente, l'ordine in cui il riepilogo si legge. Un ordinamento dentro una vista però non
+sopravvive a una lettura che ne chiede un altro: chi ne ha bisogno lo ripeta.
 
-⚠️ Un `ORDER BY` dentro una vista **non sopravvive** a una query esterna che ne imponga uno
-proprio, e non va dato per garantito a valle: chi ha bisogno di quell'ordine lo ripeta.
+---
+
+### ⚠️ Che cosa oggi non copre
+
+* **L'aliquota mostrata è quella base del codice IVA.** L'imposta invece è calcolata con l'aliquota che vale per lo stato dell'azienda che
+  emette. Se per quello stato il codice ha un'aliquota sua, la percentuale che si legge non è quella applicata.
+* **Le righe con quantità negativa non ci sono**, perché il riepilogo non le conta (PR-1).
+
+---
+
+### Test
+
+* `db/pgtap/rls/test-rls-preventivi-satelliti.sql` — il perimetro della tabella e della vista.
+* `db/pgtap/vendite/test-riepilogo-iva-equivalenza-cross-doc.sql` — gli stessi valori di ordini e bolle a parità di righe.
 
 ---
 

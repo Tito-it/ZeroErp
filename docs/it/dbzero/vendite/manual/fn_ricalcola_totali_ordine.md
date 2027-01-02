@@ -1,120 +1,75 @@
-## 📘 Documentazione Concettuale – Funzione `vendite.fn_ricalcola_totali_ordine(...)`
+## 📘 Documentazione Concettuale – Funzione `vendite.fn_ricalcola_totali_ordine`
 
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-Approfondimento tabelle:
-> [vendite.ordini](/dbzero/vendite/tabelle/ordini)
-> [vendite.ordini_righe](/dbzero/vendite/tabelle/ordini_righe)
+> Approfondimento tabelle:
 >
-Approfondimento viste e funzioni:
-> [vendite.vw_ordini_righe_iva_base](/dbzero/vendite/views/vw_ordini_righe_iva_base)
-> [vendite.vw_ordini_riepilogo_iva_dettaglio](/dbzero/vendite/views/vw_ordini_riepilogo_iva_dettaglio)
-> [vendite.trgfn_ordini_righe_ricalcola_totali](/dbzero/vendite/funzioni/trgfn_ordini_righe_ricalcola_totali)
+> * [vendite.ordini](/dbzero/vendite/tabelle/ordini) — la testata, dove scrive i totali
+> * [vendite.ordini_righe](/dbzero/vendite/tabelle/ordini_righe) — le righe
+>
+> Approfondimento viste:
+>
+> * [vendite.vw_ordini_riepilogo_iva_dettaglio](/dbzero/vendite/views/vw_ordini_riepilogo_iva_dettaglio) — il riepilogo IVA che somma
+> * [vendite.vw_ordini_righe_iva_base](/dbzero/vendite/views/vw_ordini_righe_iva_base) — il lordo delle righe, per lo sconto
+>
+> Approfondimento funzioni:
+>
+> * [vendite.trgfn_ordini_righe_ricalcola_totali](/dbzero/vendite/funzioni/trgfn_ordini_righe_ricalcola_totali) — il trigger che la chiama
 
 ---
 
 ### 🎯 Scopo Principale
 
-(latest review 05-06-2026)
+Ricalcola i quattro totali scritti sulla testata di un ordine (imponibile, sconto, IVA, totale) e li restituisce.
 
-`vendite.fn_ricalcola_totali_ordine(p_ordine_id)` aggiorna i totali persistiti
-in testata ordine:
+---
+
+### I totali vengono dal riepilogo IVA, non dalle righe
+
+Imponibile, imposta e totale sono la somma delle righe del riepilogo IVA dell'ordine. Così la testata, la lista, il dettaglio e la stampa dicono lo stesso numero: la regola
+di calcolo sta in un posto solo.
+
+Lo **sconto** è la differenza fra il lordo delle righe, sommato e arrotondato a due decimali, e l'imponibile del riepilogo.
+
+I componenti di un kit non si sommano: il loro prezzo è già dentro quello della riga.
+
+---
+
+### ⭐ Si arrotonda una volta sola
+
+L'IVA non si calcola e non si arrotonda riga per riga:
 
 ```text
-imponibile_tot, sconto_tot, iva_tot, totale_doc
+righe a precisione piena
+  → somma per aliquota
+  → arrotondamento dell'imponibile sommato
+  → imposta sull'imponibile arrotondato
+  → somma dei totali in testata
 ```
 
-La funzione usa come sorgente il riepilogo IVA derivato
-`vendite.vw_ordini_riepilogo_iva_dettaglio`, cosi' testata, drawer, lista e
-stampa leggono valori coerenti con la stessa logica.
+È lo stesso principio dei preventivi. Evita differenze di centesimi fra il riepilogo, la testata e i documenti a valle.
 
 ---
 
-### Firma
+### Quando gira
 
-```sql
-vendite.fn_ricalcola_totali_ordine(
-    p_ordine_id vendite.ordini.id%TYPE
-) RETURNS TABLE (
-    ordine_id      vendite.ordini.id%TYPE,
-    imponibile_tot vendite.ordini.imponibile_tot%TYPE,
-    sconto_tot     vendite.ordini.sconto_tot%TYPE,
-    iva_tot        vendite.ordini.iva_tot%TYPE,
-    totale_doc     vendite.ordini.totale_doc%TYPE
-)
-```
+Dopo ogni inserimento, modifica o cancellazione di righe d'ordine, una volta per ordine toccato. Un ordine rimasto senza righe ha i totali a zero.
 
-Parametro e output usano `%TYPE` sulle colonne reali di `vendite.ordini`.
+⭐ Il cambio di emittente non la richiama, e non serve: l'emittente di un ordine non cambia. In bozza è quello del billing account, fuori bozza è fermo.
 
 ---
 
-### Algoritmo
+### Codici errore
 
-1. **Guard parametro**: `p_ordine_id` obbligatorio e `> 0`. In caso contrario
-   solleva `E_PARAMETRO_INVALIDO`.
-2. Somma il riepilogo IVA:
-
-   ```sql
-   imponibile_tot = SUM(vw_ordini_riepilogo_iva_dettaglio.imponibile)
-   iva_tot        = SUM(vw_ordini_riepilogo_iva_dettaglio.imposta)
-   totale_doc     = SUM(vw_ordini_riepilogo_iva_dettaglio.totale_riga)
-   ```
-
-3. Calcola il lordo righe da `vendite.vw_ordini_righe_iva_base`:
-
-   ```sql
-   lordo = ROUND(SUM(imponibile_lordo_full), 2)
-   ```
-
-4. Calcola:
-
-   ```sql
-   sconto_tot = lordo - imponibile_tot
-   ```
-
-5. Aggiorna `vendite.ordini`.
-6. Ritorna i totali aggiornati.
+* `E_PARAMETRO_INVALIDO` — ordine mancante o non positivo.
 
 ---
 
-### Rounding
+### Test
 
-Il calcolo IVA non arrotonda per riga. La catena corretta e':
-
-```text
-righe full precision
-  -> somma per aliquota
-  -> ROUND(imponibile aggregato, 2)
-  -> imposta sull'imponibile aggregato
-  -> somma totali in testata
-```
-
-Questo replica il principio adottato sui preventivi ed evita differenze di
-centesimi tra riepilogo IVA, testata e documenti a valle.
-
----
-
-### Trigger automatici
-
-La funzione e' invocata automaticamente:
-
-* dai trigger statement-level su `vendite.ordini_righe` dopo INSERT/UPDATE.
-
-Non c'è più un ricalcolo «dopo il cambio di emittente» sulla testata: l'emittente
-dell'ordine non cambia (in bozza è quello del billing account, fuori bozza è bloccato).
-
-Il trigger DELETE sulle righe e' registrato strutturalmente, ma l'hard-delete di
-`vendite.ordini_righe` e' bloccato dal guard `_a10_`
-`trg_ordini_righe_a10_block_dlt`.
-
----
-
-### Esempio
-
-```sql
-SELECT *
-  FROM vendite.fn_ricalcola_totali_ordine(42);
-```
+* `db/pgtap/vendite/test-ordini-riepilogo-iva-totali.sql` — l'ordine senza righe, la somma per aliquota, i centesimi, i trigger sulle righe.
 
 ---
 

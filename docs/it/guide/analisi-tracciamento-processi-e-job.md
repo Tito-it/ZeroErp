@@ -1,6 +1,6 @@
 # Guida — Tracciamento processi e job
 
-> **Ultimo aggiornamento**: 25 dicembre 2026
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali
 >
@@ -210,6 +210,16 @@ Da un punto di vista tecnico:
 | `error_code`           | VARCHAR     | Codice errore (se fallito)                                  |
 | `error_message`        | TEXT        | Messaggio errore                                            |
 | `meta`                 | JSONB       | Metadati runtime (progresso, metriche)                      |
+| `correlation_id`       | UUID        | La passata del runner che ha prodotto la riga (vedi sotto)  |
+| `attivo`               | BOOLEAN     | Riga attiva (default: true)                                 |
+| `cleanup_at`           | TIMESTAMPTZ | Quando la riga scade e si può cancellare                    |
+
+* **`correlation_id`** è lo stesso sugli eventi di quella passata: risponde a «queste righe appartengono alla stessa corsa della
+  pipeline?». Non è il marchio del lotto, che non cambia mai; vuoto vuol dire che chi ha aperto la corsa non l'ha detto.
+* **`attivo`** toglie una riga dall'elenco a video. Non dice se il task va rifatto: quello lo decide l'**esito** dell'ultima corsa,
+  e infatti l'annullo del lotto e il ritorno in bozza chiudono le corse con `ANNULLATO`, non le spengono.
+* **`cleanup_at`** nasce con la riga: l'inizio della corsa più il termine della regola di conservazione. Vuoto vuol dire che non
+  scade. Vedi [Audit e tracciabilità](/guide/audit-e-tracciabilita).
 
 Vincoli:
 

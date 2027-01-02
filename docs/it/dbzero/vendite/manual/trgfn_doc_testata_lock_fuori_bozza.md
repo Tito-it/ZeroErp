@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `vendite.trgfn_doc_testata_lock_fuori_bozza`
 
-> **Ultimo aggiornamento**: 25 dicembre 2026
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
 > 👀 **Vedi anche**
 >
@@ -21,7 +21,7 @@
 
 ### 🎯 Scopo Principale
 
-**Alcune colonne della testata di un documento si scelgono solo finché il documento è in bozza.**
+Ferma alcune colonne della testata di un documento quando il documento esce dalla bozza: si scelgono solo prima.
 
 Fuori dalla bozza il documento è stampato, consegnato o ha già prodotto un fatto: merce uscita o
 rientrata, un cliente a cui si fattura, un numero sul registro di un'azienda. Cambiare dopo la
@@ -35,12 +35,12 @@ delle colonne da bloccare.
 | Argomento | Cosa |
 | --- | --- |
 | `[0]` | il tipo di documento, col codice di `config.sorgenti` (`DDT_VENDITA`, `RESO_VENDITA`, `ORDINE_VENDITA`, `CONTRATTO`, `PREVENTIVO`, `OFFERTA_COMMERCIALE`): lo usa il lettore di stato |
-| `[1]` | stato «bozza»: obbligatorio nella grammatica, **non si legge**. La bozza è lo stato iniziale del vocabolario del documento (vedi [script.fn_doc_lock_regola](/dbzero/script/manual/fn_doc_lock_regola)) |
+| `[1]` | stato «bozza»: obbligatorio nella grammatica, **non si legge**. La bozza è lo stato iniziale del vocabolario del documento (vedi [script.fn_doc_lock_regola](/dbzero/script/funzioni/fn_doc_lock_regola)) |
 | `[2..]` | terne *(colonna, codice d'errore, stati in cui resta aperta fuori bozza)* |
 
 ---
 
-### 🔍 Come decide
+### Come decide
 
 * Confronta il valore vecchio e quello nuovo di ogni colonna della lista. Se nessuna cambia, non
   legge nemmeno lo stato.
@@ -50,7 +50,7 @@ delle colonne da bloccare.
 * Il terzo elemento della terna dice dove la colonna resta aperta: **vuoto**, la colonna è ferma
   appena il documento esce dalla bozza; **una lista di stati**, la colonna si cambia ancora in quegli
   stati e si ferma negli altri (il documento chiuso). Un `-` fra gli stati è un montaggio
-  sbagliato (dal 2026-12-06): ciò che è fermo anche in bozza lo ferma il lucchetto di colonna.
+  sbagliato: ciò che è fermo anche in bozza lo ferma il lucchetto di colonna.
 * Parla per la **prima** colonna della lista che cambia, nell'ordine del montaggio, col suo codice;
   nella frase c'è lo stato del documento.
 * Si monta in fascia `_a05_`: «non si tocca» deve parlare prima dei guard che giudicano il valore
@@ -70,11 +70,11 @@ storia; la frase vale per tutti e due.
 
 | Documento | Ferme fuori bozza | Aperte, e dove |
 | --- | --- | --- |
-| bolla | data, valuta, anno, serie, registro; causale; cliente; magazzini; emittente; documento d'origine | vettore, mittente, aspetto, porto, colli, pesi, volume, targa, autista, partenza, consegna prevista, tracciamento, note — in `EMESSO`, `SPEDITO`, `CONSEGNATO` |
+| bolla | data, valuta, anno, serie, registro; causale; cliente, utility, destinatario; magazzini; emittente; documento d'origine | vettore, mittente, aspetto, porto, colli, pesi, volume, targa, autista, partenza, consegna prevista, tracciamento, note — in `EMESSO`, `SPEDITO`, `CONSEGNATO` |
 | reso | data, valuta, anno, registro; magazzino; emittente; documento d'origine | note — in `CONFERMATO` |
 | ordine | data, valuta, cambio, anno, serie, registro; utility; emittente; pagamento, agente, condizioni di fatturazione; documento d'origine | note — da `CONFERMATO` a `EVASO` |
 | preventivo | data, valuta, revisione; cliente; termine, validità | competenza (si sceglie accettando) e note — in `EMESSO`, `ACCETTATO` |
-| offerta | valuta; cliente; listino, versione, variazioni, validità | note e motivazione del rifiuto — in `EMESSA`, `ACCETTATA` |
+| offerta | data, valuta; cliente; listino, versione, variazioni, validità, canone | note e motivazione del rifiuto — in `EMESSA`, `ACCETTATA` |
 | contratto | data, valuta; cliente; listino, versione, variazioni, ambito, decorrenza, canone, contratto padre, categoria cliente; documento d'origine | fine validità, CIG, CUP, codice commessa, note — in `ATTIVO` |
 
 Il **documento d'origine** è la provenienza della testata, nelle tre colonne del modello
@@ -83,16 +83,16 @@ Il **documento d'origine** è la provenienza della testata, nelle tre colonne de
 preventivo o l'offerta, per il reso la bolla, per la bolla l'ordine o il reso.
 
 Su preventivo, offerta e contratto la **utility** e l'**emittente** non si cambiano nemmeno in
-bozza: in bozza si cambia il cliente, dentro la stessa utility. Dal 2026-12-06 non le ferma questo
+bozza: in bozza si cambia il cliente, dentro la stessa utility. Non le ferma questo
 trigger ma il lucchetto di colonna (`LOCK_COLUMNS`, in `a03`, prima di lui), con codici propri, perché
-la frase «si sceglie solo in bozza» lì sarebbe falsa (brief-db-immutabilita-parla-per-prima §10,
-D-IM-2-bis). Vale dal 2026-12-25 anche per **anno, serie e registro dell'ordine**, che nasce numerato già in
-bozza:
+la frase «si sceglie solo in bozza» lì sarebbe falsa. Vale anche per **anno, serie e registro
+dell'ordine**, che nasce numerato già in bozza.
 
 | Colonna | Codice |
 | --- | --- |
 | `utility_id` | `E_DOC_UTILITY_IMMUTABILE` |
 | `emittente_fiscale_id` | `E_DOC_EMITTENTE_IMMUTABILE` |
+| `anno`, `serie`, `registro_id` dell'ordine | `E_CODICE_NON_MODIFICABILE` |
 
 Codici per famiglia, sulle altre colonne: `E_DOC_IDENTITA_FUORI_BOZZA`,
 `E_DOC_CONDIZIONI_FUORI_BOZZA`, `E_DOC_CLIENTE_FUORI_BOZZA`, `E_DOC_SORGENTE_FUORI_BOZZA`,
@@ -109,7 +109,17 @@ dell'ordine) resta a `script.trgfn_lock_columns`, generato dal registro
 
 ---
 
-### 🧪 Test
+### ⚠️ Che cosa oggi non copre
+
+* **Il destinatario del reso.** La bolla ferma il cliente, l'utility e il destinatario; il reso non nomina nessuno dei tre. Quando il reso
+  ha un billing account, il destinatario è legato a lui da una chiave esterna. Il billing account però è facoltativo: senza, il
+  destinatario di un reso confermato si può ancora cambiare, e nessun altro controllo lo ferma (TR-2).
+* **Anno, serie e registro dell'ordine** sono dichiarati due volte, qui e nel lucchetto di colonna. Risponde sempre il lucchetto, che parla
+  prima: nessun effetto, ma i due registri dicono due cose (TR-3).
+
+---
+
+### Test
 
 * `db/pgtap/vendite/test-esecutivi-ba-coppia-v1.sql` — cliente e causale della bolla, emittente di
   bolla e ordine, montaggio sugli adottanti.
@@ -123,16 +133,17 @@ dell'ordine) resta a `script.trgfn_lock_columns`, generato dal registro
 
 * 2026-10-09 — nasce dalle tre copie scritte a mano della regola «si cambia solo in bozza» (causale
   e magazzino della bolla, magazzino del reso), ritirate nello stesso giro; lo adottano subito il
-  cliente della bolla e l'emittente di sei documenti (brief-db-esecutivi-ba-coppia).
+  cliente della bolla e l'emittente di sei documenti.
 * 2026-10-10 — la grammatica e la decisione passano in una sede condivisa, e gli argomenti
   diventano terne con gli stati in cui la colonna resta aperta; sul contratto assorbe
-  `trgfn_contratti_lock_post_attivazione`, ritirato (brief-db-testata-dopo-emissione).
-* 2026-10-18 — utility ed emittente fermi sempre su preventivo, offerta e contratto
-  (brief-db-indirizzi-documento-seguono-il-cliente §8.7).
-* 2026-11-06 — su bolla e reso si ferma anche `sorgente_id` (brief-db-sorgente-documento-e-riga).
+  `trgfn_contratti_lock_post_attivazione`, ritirato.
+* 2026-10-18 — utility ed emittente fermi sempre su preventivo, offerta e contratto.
+* 2026-11-06 — su bolla e reso si ferma anche `sorgente_id`.
 * 2026-11-07 — su ordine e contratto si ferma anche `sorgente_id`; il documento d'origine
   dell'ordine (`documento_origine_*`) e l'offerta del contratto (`offerta_id`) escono dalle tabelle,
   e la loro provenienza è la sorgente.
+* 2026-12-06 — ciò che è fermo anche in bozza passa al lucchetto di colonna: utility ed emittente, e dal 2026-12-25 anno, serie e
+  registro dell'ordine.
 
 ---
 

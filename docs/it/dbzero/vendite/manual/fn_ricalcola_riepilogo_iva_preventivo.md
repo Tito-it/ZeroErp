@@ -1,141 +1,113 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_ricalcola_riepilogo_iva_preventivo`
 
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-Approfondimento tabelle:
-> [vendite.preventivi_riepiloghi_iva](/dbzero/vendite/tabelle/preventivi_riepiloghi_iva)
-> [vendite.preventivi_righe](/dbzero/vendite/tabelle/preventivi_righe)
+> Approfondimento tabelle:
 >
-Approfondimento funzioni:
-> [vendite.fn_ricalcola_riepilogo_iva_fattura](/dbzero/vendite/funzioni/fn_ricalcola_riepilogo_iva_fattura)
-> [vendite.fn_ricalcola_totali_preventivo](/dbzero/vendite/funzioni/fn_ricalcola_totali_preventivo)
-> [config.fn_get_aliquota_iva](/dbzero/config/funzioni/fn_get_aliquota_iva)
-
-### 🎯 Scopo Principale
-
-(latest review 02-05-2026)
-
-Ricalcola il riepilogo IVA per il preventivo target, alimentando la tabella
-`vendite.preventivi_riepiloghi_iva`. Logica **fiscalmente corretta** (DPR
-633/72 art.21 + DM 24/12/93): aggregazione per aliquota, ROUND a 2 decimali
-sul SUM, mai per riga. Speculare a `vendite.fn_ricalcola_riepilogo_iva_fattura`.
-
-### Firma
-
-```sql
-vendite.fn_ricalcola_riepilogo_iva_preventivo(
-    p_preventivo_id vendite.preventivi.id%TYPE
-) RETURNS TABLE (deleted_rows integer, inserted_rows integer)
-```
-
-`%TYPE` su `p_preventivo_id` per coerenza con la convenzione progetto (vedi
-`linee-guida-sql §5`).
-
-### Algoritmo
-
-1. **Guard parametro**: `p_preventivo_id` obbligatorio e `> 0`. Raise
-   `E_PARAMETRO_INVALIDO` altrimenti.
-2. **Lookup stato emittente** per override aliquota IVA. Chain di JOIN:
-
-   ```
-   vendite.preventivi.emittente_fiscale_id
-     -> anagrafiche.emittenti_fiscali.soggetto_ruolo_id
-     -> anagrafiche.soggetti_ruoli.soggetto_id
-     -> anagrafiche.soggetti.stato_id
-   ```
-
-   Se la chain non risolve (preventivo senza emittente), `v_stato_emittente_id`
-   resta `NULL` e `config.fn_get_aliquota_iva` ritorna l'aliquota base.
-
-3. **DELETE riepiloghi precedenti** del `preventivo_id` (idempotenza). Conta in
-   `deleted_rows`.
-4. **CTE `righe`**: imponibile_riga **full precision** = `qta * prezzo *
-   (1 - COALESCE(sconto%, 0)/100)`, niente ROUND. Filtra `attivo IS TRUE` e
-   `quantita > 0`.
-5. **INSERT aggregato**, group by `iva_id`. `natura_id` resta `NULL`;
-   `esigibilita` e `split_payment` (dal 2026-10-01, D-4 di
-   `brief-db-esigibilita-iva-per-cassa-emittente`) escono per codice IVA da
-   [script.fn_esigibilita_iva_documento](/dbzero/script/funzioni/fn_esigibilita_iva_documento)
-   con emittente e cliente del preventivo: la stessa regola delle righe di
-   fattura. Senza cliente la coppia esce `NULL`/`NULL`:
-
-   ```sql
-   imponibile      = ROUND(SUM(imponibile_riga), 2)
-   imposta         = ROUND(imponibile * fn_get_aliquota_iva(iva_id, stato)/100, 2)
-   arrotondamento  = SUM(imponibile_riga) - ROUND(SUM(imponibile_riga), 2)
-   ```
-
-   `fn_get_aliquota_iva` applica l'override per stato emittente coerente con
-   le fatture: pattern uniforme cross-documento.
-
-6. Ritorna `(deleted_rows, inserted_rows)`.
-
-### Override aliquota IVA da stato emittente
-
-Pattern **non opzionale** (allineato alle fatture). La fn `config.fn_get_aliquota_iva(iva_id, stato_emittente_id)` consente:
-
-* aliquota base se `stato_emittente_id` IS NULL o non override-ata
-* aliquota personalizzata se l'emittente ha sede in stato che la richiede
-
-Senza questo, una fattura emessa da un preventivo con cliente/emittente con
-stato fiscale diverso avrebbe aliquota diversa rispetto al preventivo →
-divergenza centesimi sul totale documento. Allineamento al pattern fatture
-chiude il loop.
-
-### Errori sollevati
-
-| Codice | Contesto | Quando |
-|---|---|---|
-| `E_PARAMETRO_INVALIDO` | `parametro=p_preventivo_id`, `valore=...` | `p_preventivo_id IS NULL OR <= 0` |
-
-### Caller
-
-* `vendite.fn_ricalcola_totali_preventivo` (wrapper, single source of truth dei totali testata)
-* Indirettamente via trigger AFTER su `preventivi_righe`
-  (`trg_preventivi_righe_z90_ricalcola_totali_*` → `trgfn_preventivi_righe_ricalcola_totali` → `fn_ricalcola_totali_preventivo` → questa fn)
-* Eventuali batch / migration data-fix (manuale)
-
-### Esempi
-
-**Ricalcolo manuale di un preventivo:**
-
-```sql
-SELECT * FROM vendite.fn_ricalcola_riepilogo_iva_preventivo(42);
--- (deleted_rows, inserted_rows) = (2, 2)
-```
-
-**Ricalcolo di tutti i preventivi (data fix one-shot):**
-
-```sql
-DO $$
-DECLARE r record;
-BEGIN
-  FOR r IN SELECT id FROM vendite.preventivi LOOP
-    PERFORM vendite.fn_ricalcola_riepilogo_iva_preventivo(r.id);
-    PERFORM vendite.fn_ricalcola_totali_preventivo(r.id);
-  END LOOP;
-END$$;
-```
-
-(Per ricalcolare anche i totali testata, invocare il wrapper
-`fn_ricalcola_totali_preventivo`, che a sua volta chiama questa fn).
-
-### Note operative
-
-* **Idempotenza**: DELETE+INSERT atomico, replay safe.
-* **Performance**: 1 SELECT chain + 1 DELETE + 1 INSERT con CTE. O(n) sulle righe del preventivo. Costo trascurabile.
-* **No SECURITY DEFINER**: la fn non eleva privilegi, viene eseguita con i
-  diritti del caller. Le tabelle target sono accessibili al ruolo applicativo.
+> * [vendite.preventivi_riepiloghi_iva](/dbzero/vendite/tabelle/preventivi_riepiloghi_iva) — il riepilogo che scrive
+> * [vendite.preventivi_righe](/dbzero/vendite/tabelle/preventivi_righe) — le righe da cui parte
+>
+> Approfondimento funzioni:
+>
+> * [vendite.fn_ricalcola_totali_preventivo](/dbzero/vendite/funzioni/fn_ricalcola_totali_preventivo) — chi la chiama, e ne ricava i totali
+> * [script.fn_imponibile_riga](/dbzero/script/funzioni/fn_imponibile_riga) — l'imponibile di una riga
+> * [config.fn_get_aliquota_iva](/dbzero/config/funzioni/fn_get_aliquota_iva) — l'aliquota, secondo lo stato dell'emittente
+> * [script.fn_esigibilita_iva_documento](/dbzero/script/funzioni/fn_esigibilita_iva_documento) — esigibilità e scissione dei pagamenti
+> * [vendite.fn_ricalcola_riepilogo_iva_fattura](/dbzero/vendite/funzioni/fn_ricalcola_riepilogo_iva_fattura) — la gemella della fattura
+>
+> Guide:
+>
+> * [Gestione preventivi](/guide/gestione-preventivi) — la testata e i suoi totali
 
 ---
 
-<!-- rev-2026-09-28-liste-righe -->
-### 🔄 rev 2026-09-28 — brief-db-liste-righe-documento
+### 🎯 Scopo Principale
 
-L'imponibile di riga della CTE `righe` non è più scritto qui: viene da [script.fn_imponibile_riga](/dbzero/script/funzioni/fn_imponibile_riga), la sede unica della formula (`20260928-25`). Stesso valore — provato su una griglia di 252 casi e sui dati di dev — ma una regola sola: prezzo o quantità assenti danno **nessun valore**, mai zero; sconto assente è nessuno sconto; l'arrotondamento resta a chi consuma. La firma è di nuovo ancorata (`%TYPE`) e `SECURITY INVOKER` è esplicito.
+Rifà da capo il riepilogo IVA di un preventivo: una riga per codice IVA, con imponibile, imposta e arrotondamento.
+
+Restituisce quante righe di riepilogo ha tolto e quante ne ha messe. Si può ripetere quante volte si vuole: cancella e riscrive.
+
+---
+
+### ⭐ Si arrotonda la somma, mai la riga
+
+L'imponibile di ogni riga resta a precisione piena. Si sommano le righe con lo stesso codice IVA, si arrotonda **la somma** a due decimali, e
+l'imposta si calcola sulla somma arrotondata. È la regola fiscale (DPR 633/72, art. 21, e DM 24/12/93): arrotondare riga per riga sposta
+qualche centesimo, e il preventivo non tornerebbe con la fattura.
+
+La differenza fra la somma piena e quella arrotondata resta nella colonna dell'arrotondamento.
+
+---
+
+### L'imponibile di riga ha una sede sola
+
+Lo calcola `script.fn_imponibile_riga`, la stessa funzione delle viste delle righe. Sconto assente vuol dire nessuno sconto.
+
+---
+
+### L'aliquota dipende dallo stato di chi emette
+
+Un codice IVA può avere un'aliquota diversa per lo stato dell'azienda che emette. Lo stato si ricava dal soggetto dell'emittente del
+preventivo; se per quello stato non c'è un'aliquota sua, vale quella base. È la stessa regola della fattura: senza, il totale del
+preventivo e quello della fattura potrebbero divergere.
+
+---
+
+### Esigibilità e scissione dei pagamenti
+
+Escono per codice IVA dalla regola comune ai documenti, con l'emittente e il cliente del preventivo: la stessa delle righe di fattura. La
+natura invece resta vuota, perché la riga di preventivo non la porta.
+
+---
+
+### ⚠️ Una riga senza aliquota si può salvare
+
+In bozza una riga può non avere ancora il codice IVA. Entra nel riepilogo con l'imponibile pieno e **imposta zero**. Non è un buco: un
+preventivo così non si emette, perché l'emissione rifiuta una riga con un prezzo e senza aliquota (`E_PREV_RIGA_IVA_MANCANTE`).
+
+---
+
+### Chi la chiama
+
+Di norma nessuno a mano: la catena parte dal trigger delle righe, passa dal ricalcolo dei totali e arriva qui. ⚠️ Chiamata da sola
+aggiorna il riepilogo ma non i totali della testata: per tutti e due si chiama `vendite.fn_ricalcola_totali_preventivo`.
+
+Gira coi diritti di chi la chiama.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+* **Le righe con quantità negativa restano fuori.** Il riepilogo somma solo le righe attive con quantità maggiore di zero. Il preventivo però
+  ammette una riga negativa, e la mostra col suo importo: il totale del documento risulta più alto della somma delle righe che si vedono,
+  senza un avviso (PR-1).
+
+---
+
+### Codici errore
+
+* `E_PARAMETRO_INVALIDO` — identificativo del preventivo assente, zero o negativo.
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-fn-ricalcola-riepilogo-iva-preventivo-v1.sql` — raggruppamento per codice IVA, arrotondamento sulla somma, totali
+  coerenti.
+* `db/pgtap/vendite/test-riepilogo-iva-equivalenza-cross-doc.sql` — stesso risultato di ordini e bolle a parità di righe.
+* `db/pgtap/vendite/test-preventivi-guard-emissione-iva.sql` — la riga senza aliquota si salva e non si emette.
+
+---
+
+### Note di migrazione
+
+* 2026-05-02 — nasce al posto dell'arrotondamento per riga.
+* 2026-08-29 — una riga senza aliquota si può salvare: prima il ricalcolo faceva fallire l'inserimento. Nello stesso giro nasce il divieto
+  all'emissione.
+* 2026-10-01 — esigibilità e scissione dalla regola comune; prima restavano vuote (brief-db-esigibilita-iva-per-cassa-emittente).
 
 ---
 
 {% include-markdown "signature-core.md" %}
-
----

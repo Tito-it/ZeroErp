@@ -1,133 +1,114 @@
 ## 📘 Documentazione Concettuale – Vista `vendite.vw_dash_fatturazione_ddt`
 
-> **Ultimo aggiornamento**: 26 dicembre 2026
-
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-Aggregata e rami gemelli:
+> Approfondimento tabelle:
 >
-[vw_dash_fatturazione_documenti](vw_dash_fatturazione_documenti.md)
-> [vw_dash_fatturazione_ordini](vw_dash_fatturazione_ordini.md)
-> [vw_dash_aperto_documenti](vw_dash_aperto_documenti.md)
-> [vw_dash_backlog_documenti](vw_dash_backlog_documenti.md)
+> * [vendite.ddt](/dbzero/vendite/tabelle/ddt) — la bolla
+> * [vendite.ordini_righe_fulfillment](/dbzero/vendite/tabelle/ordini_righe_fulfillment) — da quale ordine viene una riga di bolla
+> * [config.causali_trasporto](/dbzero/config/tabelle/causali_trasporto) — quali causali si fatturano
+> * [config.motivi_fermo](/dbzero/config/tabelle/motivi_fermo) — la classe di ogni motivo
 >
-Approfondimento tabelle:
+> Approfondimento viste:
 >
-[vendite.ddt](/dbzero/vendite/tabelle/ddt)
-> [config.causali_trasporto](/dbzero/config/tabelle/causali_trasporto)
-> [config.motivi_fermo](/dbzero/config/tabelle/motivi_fermo)
-> Brief autorevole: `docs/it/dev/work-in-progress/brief-db-fatturazione-ddt-resi.md` §4a
+> * [vendite.vw_dash_fatturazione_documenti](/dbzero/vendite/views/vw_dash_fatturazione_documenti) — l'unione delle aree, da cui si legge
+> * [vendite.vw_dash_fatturazione_ordini](/dbzero/vendite/views/vw_dash_fatturazione_ordini) — l'ordine, che porta solo ciò che resta da spedire
+> * [vendite.vw_partite_merce](/dbzero/vendite/views/vw_partite_merce) — quanti pezzi sono davvero da fatturare
+>
+> Approfondimento funzioni:
+>
+> * [script.fn_imponibile_riga](/dbzero/script/funzioni/fn_imponibile_riga) — la formula del valore
+> * [vendite.fn_list_ddt_da_pushare](/dbzero/vendite/funzioni/fn_list_ddt_da_pushare) — le bolle da mandare in commessa, con lo stesso criterio
+>
+> Guide:
+>
+> * [Cruscotti fatturazione](/guide/cruscotti-fatturazione) — i motivi di bolle e resi
+> * [Gestione DDT](/guide/gestione-ddt) — la bolla e la fatturazione
 
 ---
+
 ### 🎯 Scopo Principale
-(latest review 2026-07-18)
 
-`vendite.vw_dash_fatturazione_ddt` è il **resolver dell'area DDT**: la sesta area della
-Dashboard Fatturazione. Ha la stessa forma dei cinque gemelli (identiche 22 colonne), e da
-`vw_dash_fatturazione_documenti` **entrambe le lenti la prendono da sole** — il serbatoio
-filtra `fase <> CHIUSO`, il backlog filtra `classe <> FISIOLOGICO`.
-
-Risponde a: *quali bolle di consegna portano valore che deve ancora diventare fattura, e
-perché sono ferme?*
+Le bolle nei cruscotti della fatturazione: quali portano un valore che deve ancora diventare fattura, e perché sono ferme.
 
 ---
 
-### ⚠️ La popolazione: solo i DDT che hanno un ruolo di fatturazione
+### ⚠️ Solo le bolle che fattureranno davvero
 
-Non tutti i DDT c'entrano con la fatturazione. Entrano solo quelli che fattureranno davvero:
+| Bolla | C'è? | Perché |
+| --- | --- | --- |
+| di un ordine che fattura alla **spedizione** o alla **consegna** | sì | è lei che porta alla fattura |
+| **senza ordine**, con una causale che si fattura | sì | fattura in proprio |
+| di un ordine che fattura alla **conferma** | no | ha già fatturato l'ordine |
+| con una **causale che non si fattura** | no | la merce viaggia, ma non c'è una vendita |
 
-| DDT | Dentro? | Perché |
-|---|---|---|
-| da ordine con trigger **SPEDITO/CONSEGNATO** | ✅ | è lui il veicolo di fatturazione |
-| **standalone** con causale fatturabile | ✅ | fattura in proprio |
-| da ordine con trigger **CONFERMATO** | ❌ | ha fatturato l'ordine alla conferma: lui non fatturerà mai |
-| con **causale non fatturabile** | ❌ | solo trasporto: la merce viaggia ma non c'è una vendita |
+Senza la terza esclusione quelle bolle resterebbero segnalate per sempre, con un'azione che il sistema rifiuta, e la stessa merce si conterebbe due
+volte: sull'ordine e sulla bolla.
 
-L'esclusione dei DDT a trigger `CONFERMATO` chiude **due difetti in un colpo**, senza
-meccanismi dedicati:
-
-1. **il falso positivo**: quel DDT non ha uno stato-trigger con cui confrontarsi
-   (`CONFERMATO` è uno stato *ordine*, non esiste fra gli stati DDT) → resterebbe segnalato
-   come «push non eseguito» **per sempre**, con un'azione che il sistema stesso rifiuta;
-2. **il doppio conteggio**: l'ordine sta già nel serbatoio col suo valore — sommarci il DDT
-   significherebbe contare due volte la stessa merce.
-
-Il criterio è **lo stesso discriminatore del lister di push**, letto **per la stessa strada**
-(il trigger si risolve via `ordini_righe_fulfillment`): la card mostra la stessa popolazione
-che il motore considera sua. Fonte unica anche qui.
+È lo stesso criterio con cui si scelgono le bolle da mandare in commessa.
 
 ---
 
-### Il motivo per cui è fermo — «in viaggio» ≠ «in ritardo»
+### «In viaggio» non è «in ritardo»
 
-| Situazione | `motivo_fermo` | Classe |
-|---|---|---|
-| tutto già fatturato / documento annullato | *(nessuno)* | — |
-| DDT in bozza (lo stato iniziale del vocabolario, colonna `iniziale`) | `DOC_BOZZA` | 🟢 FISIOLOGICO |
-| **non ha ancora raggiunto lo stato che fattura** | `IN_TRANSITO` | 🟢 FISIOLOGICO |
-| dallo stato-trigger in poi, mai pushato | `PUSH_NON_ESEGUITO` | 🟠 RECUPERABILE |
-| idem, pushato solo in parte | `PUSH_PARZIALE` | 🟠 RECUPERABILE |
+| Situazione | Motivo | Classe |
+| --- | --- | --- |
+| tutta in commessa, o annullata | nessuno | — |
+| in bozza | `DOC_BOZZA` | fisiologico |
+| non ancora allo stato che fattura | `IN_TRANSITO` | fisiologico |
+| da quello stato in poi, non è andata in commessa | `PUSH_NON_ESEGUITO` | recuperabile |
+| da quello stato in poi, ci è andata solo in parte | `PUSH_PARZIALE` | recuperabile |
 
-La soglia è il **rank dello stato-trigger** dell'ordine (`config.stati_doc_ddt.ordine`); per un
-DDT standalone, che non ha ordine, la soglia è `SPEDITO` — il primo stato in cui il lister lo
-considera. `IN_TRANSITO` è fisiologico apposta: **merce in viaggio non è arretrato**, e per
-questo l'area non compare nel backlog finché il DDT non arriva a destinazione.
+Lo stato che fattura è quello scelto sull'ordine; per una bolla senza ordine è la **spedizione**. Merce in viaggio non è arretrato, e per questo una bolla non
+compare nel backlog finché non arriva a quello stato.
 
 ---
 
-### 📑 Campi chiave esposti
+### Il valore della bolla
 
-Le **22 colonne del contratto comune** ai resolver: `area` (`'DDT_VENDITA'`), `competenza_mese`,
-identificativi del documento, emittente, `valore_totale` / `valore_transitato`,
-`unita_totali` / `unita_transitate`, `is_transitato`, `is_abortito`, `motivo_fermo`, stato,
-`cliente_display`, `data_riferimento`.
+La bolla non ha un totale in testata: il valore si somma riga per riga, con lo sconto della riga. Il prezzo è quello della riga di bolla e, se manca, quello della
+riga d'ordine che evade: sono proprio le righe nate da un ordine a non averlo.
 
-* **Valore**: il DDT non ha importi in testata, quindi si somma per riga con
-  `COALESCE(ddt_righe.prezzo_unitario, ordini_righe.prezzo_unitario)` — lo stesso prezzo che
-  userà il push. ⚠️ `vw_ddt_righe_iva_base` **non è riusabile** qui: filtra
-  `prezzo_unitario IS NOT NULL` e perderebbe proprio le righe da evasione, che il prezzo lo
-  ereditano.
-* **`data_riferimento` = `ddt.data`**: non esiste una data di spedizione reale
-  (`data_ora_consegna_prev` è *prevista*).
-* **`fase` e `is_abortito` dal catalogo** (`config.stati_doc_ddt`), come tutti i gemelli.
+Una riga senza prezzo, o senza quantità, non dà nessun valore: non vale zero.
+
+⚠️ Questa vista misura il **valore** fermo di un documento. Quanti pezzi siano davvero da fatturare lo dice la partita di merce.
+
+La data di riferimento è quella della bolla: una data di spedizione effettiva non c'è, e quella di consegna è solo prevista.
 
 ---
 
-### Esempio d'uso
+### ⚠️ Che cosa oggi non copre
 
-```sql
--- I DDT consegnati che devono ancora andare in fatturazione.
-SELECT codice, cliente_display, valore_totale, motivo_fermo
-FROM vendite.vw_dash_fatturazione_ddt
-WHERE motivo_fermo = 'PUSH_NON_ESEGUITO'
-ORDER BY data_riferimento;
-```
-
----
-
-### Note operative
-
-* **La quantità non è qui**: questa vista misura il *valore fermo* di un documento. Quanti
-  pezzi siano davvero da fatturare lo dice la partita di merce
-  ([vw_partite_merce](vw_partite_merce.md)), ed è quello che il lister proietta.
-* `security_invoker=on` — la famiglia dash è sotto scope emittente. ⚠️ Ri-specificarla a ogni
-  `CREATE OR REPLACE`: non è visibile in `pg_get_viewdef` e verrebbe azzerata in silenzio.
-* Test: `db/pgtap/vendite/test-vw-dash-fatturazione-ddt-v1.sql`.
-
----
-
-<!-- rev-2026-09-28-liste-righe -->
-### 🔄 rev 2026-09-28 — brief-db-liste-righe-documento
-
-L'imponibile di riga (`valore_riga`, col prezzo che ripiega su quello della riga d'ordine: una scelta della vista, passata come argomento) non è più scritto qui: viene da [script.fn_imponibile_riga](/dbzero/script/funzioni/fn_imponibile_riga), la sede unica della formula (`20260928-24`). Stesso valore — provato su una griglia di 252 casi e sui dati di dev — ma una regola sola: prezzo o quantità assenti danno **nessun valore**, mai zero; sconto assente è nessuno sconto; l'arrotondamento resta a chi consuma.
+* **Lo sconto di riga non arriva in commessa.** Qui il valore è scontato, ma l'invio manda in commessa il prezzo **pieno**, e la fattura nasce da quello. Una riga da 100
+  con il 10% di sconto vale 90 in questa vista e 100 fra le commesse. Nessun errore lo segnala (TR-1).
 
 ---
 
 ### Per ordinare per numero
 
-`anno`, `serie` e `progressivo` sono quelli della bolla. È il numero nudo consegnato dal contatore del registro: con anno e serie dà l'ordine, che la stringa di
-`codice` non dà quando le cifre del registro aumentano. Vuoto senza numero, o se il numero non viene dal
-registro.
+Anno, serie e progressivo sono quelli della bolla. Il progressivo è il numero nudo del registro: il codice come testo non dà l'ordine quando le cifre
+aumentano.
+
+---
+
+### Chi vede che cosa
+
+Ogni operatore vede le bolle delle sue aziende.
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-vw-dash-fatturazione-ddt-v1.sql` — quali bolle ci sono, i motivi, il valore.
+
+---
+
+### Note di migrazione
+
+* 2026-07-18 — nasce come sesta area dei cruscotti.
+* 2026-09-28 — la formula del valore passa nella sua sede unica.
 
 ---
 

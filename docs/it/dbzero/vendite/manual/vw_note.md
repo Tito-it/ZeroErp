@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Vista `vendite.vw_note`
 
-> **Ultimo aggiornamento**: 10 dicembre 2026
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
 > 👀 **Vedi anche**
 >
@@ -28,8 +28,7 @@ viste delle note delle altre sedi: la forma comune è spiegata in
 ### Come si legge
 
 La vista non filtra: ci sono le note che si stampano e quelle interne, e quali stampare lo dice
-`nota_in_stampa`; a video una nota si vede sempre. Fino al 2026-12-08 i flag erano due,
-`nota_visibile` e `nota_solo_stampa`. Si legge filtrando per `nota_target_tipo`, che è la chiave di partizione: il filtro
+`nota_in_stampa`; a video una nota si vede sempre. Si legge filtrando per `nota_target_tipo`, che è la chiave di partizione: il filtro
 scende sulla madre e legge una sola partizione. Si legge e basta: le note si scrivono sulla madre
 o sulla partizione.
 
@@ -38,7 +37,7 @@ quale, ed è la `kit_key` della riga `KIT_PADRE` di
 [vendite.vw_fattura_righe_lista](/dbzero/vendite/views/vw_fattura_righe_lista).
 
 **Chi vede che cosa.** La vista è `security_invoker` e `vendite.note` è sotto RLS, con una
-policy per veste (operatore, cliente del portale, cliente dello shop): chi la interroga vede le
+policy per veste (operatore e cliente): chi la interroga vede le
 note che le policy della madre gli concedono, né una di più né una di meno. Il cliente vede solo
 le note che si stampano (`nota_in_stampa`): una nota interna resta all'operatore.
 
@@ -54,7 +53,8 @@ le note che si stampano (`nota_in_stampa`): una nota interna resta all'operatore
 ### Note di migrazione
 
 * 2026-11-12 — nasce, con le sorelle delle altre sedi; prende il posto di `script.fn_get_note` e
-  del suo involucro di questo schema, ritirati (brief-db-revisione-catalogo §20).
+  del suo involucro di questo schema, ritirati.
+* 2026-12-08 — `nota_in_stampa` prende il posto dei due flag `nota_visibile` e `nota_solo_stampa`.
 
 ---
 

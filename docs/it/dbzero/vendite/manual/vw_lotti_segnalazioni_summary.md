@@ -1,137 +1,110 @@
-## 📘 Documentazione Concettuale – View `vendite.vw_lotti_segnalazioni_summary`
+## 📘 Documentazione Concettuale – Vista `vendite.vw_lotti_segnalazioni_summary`
 
-> **Ultimo aggiornamento**: 7 novembre 2026
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
 > 👀 **Vedi anche**
 >
-Approfondimenti funzioni:
+> Approfondimento tabelle:
 >
-[vendite.fn_get_lotto_segnalazioni_summary](/dbzero/vendite/manual/fn_get_lotto_segnalazioni_summary) — *il lettore per un lotto, quello che il backend chiama*
+> * [vendite.fatture_log](/dbzero/vendite/tabelle/fatture_log) · [vendite.fatturazione_lotti_log](/dbzero/vendite/tabelle/fatturazione_lotti_log) — i due registri delle segnalazioni
+> * [vendite.fatturazione_lotti_fatture](/dbzero/vendite/tabelle/fatturazione_lotti_fatture) — le fatture del lotto e il loro stato d'esecuzione
+> * [vendite.fatturazione_lotti_esiti](/dbzero/vendite/tabelle/fatturazione_lotti_esiti) — gli esiti dei documenti
 >
-Approfondimenti viste:
+> Approfondimento viste:
 >
-[dbops.vw_lotti_fermi_da_guardare](/dbzero/dbops/manual/vw_lotti_fermi_da_guardare) — *il lettore del presidio: i lotti pre-fiscali fermi da oltre un'ora*
-> [vendite.vw_lotti_fase](/dbzero/vendite/manual/vw_lotti_fase) — *«in che fase è questo lotto?»: l'asse pre-fiscale*
-> [vendite.vw_lotti_congelati_con_gruppi_in_errore](/dbzero/vendite/views/vw_lotti_congelati_con_gruppi_in_errore) — *la contraddizione opposta: congelato e in errore*
+> * [dbops.vw_lotti_fermi_da_guardare](/dbzero/dbops/views/vw_lotti_fermi_da_guardare) — il presidio: i lotti pre-fiscali fermi da troppo
+> * [vendite.vw_lotti_congelati_con_gruppi_in_errore](/dbzero/vendite/views/vw_lotti_congelati_con_gruppi_in_errore) — la contraddizione opposta: congelato e in errore
+> * [vendite.vw_lotti_fase](/dbzero/vendite/views/vw_lotti_fase) — in che fase è il lotto: l'asse fiscale
 >
-Approfondimenti tabelle:
+> Approfondimento funzioni:
 >
-[vendite.fatturazione_lotti_log](/dbzero/vendite/tabelle/fatturazione_lotti_log) · [vendite.fatture_log](/dbzero/vendite/tabelle/fatture_log) · [vendite.fatturazione_lotti_fatture](/dbzero/vendite/tabelle/fatturazione_lotti_fatture) · [vendite.fatturazione_lotti_esiti](/dbzero/vendite/tabelle/fatturazione_lotti_esiti)
+> * [vendite.fn_get_lotto_segnalazioni_summary](/dbzero/vendite/funzioni/fn_get_lotto_segnalazioni_summary) — il lettore per un lotto, quello che il backend chiama
+> * [vendite.trgfn_fatturazione_lotti_guard_stato](/dbzero/vendite/funzioni/trgfn_fatturazione_lotti_guard_stato) — un lotto fermo non diventa definitivo
+> * [vendite.trgfn_fatturazione_lotti_guard_completato](/dbzero/vendite/funzioni/trgfn_fatturazione_lotti_guard_completato) — un lotto fermo non si dichiara completato
 
 ---
+
 ### 🎯 Scopo Principale
-(latest review 19-09-2026)
 
-È la **sede unica** di due cose che prima vivevano in due posti diversi:
-
-* il **riepilogo delle segnalazioni** di un lotto — i dieci conteggi che
-  [`fn_get_lotto_segnalazioni_summary`](/dbzero/vendite/manual/fn_get_lotto_segnalazioni_summary)
-  calcolava dentro di sé, per un lotto alla volta;
-* il **verdetto «fermo»** — che fino al 19-09-2026 viveva in Python
-  (`LottoSegnalazioniService.evaluate_lotto_status`, `blocks_next_step`).
-
-Una riga per lotto, **tutti** i lotti, set-based. La funzione e il presidio
-sono due **lettori** di questa vista, non due copie.
+Riassume le segnalazioni di ogni lotto di fatturazione e dice se il lotto è **fermo**, perché, e da quando. Una riga per
+lotto, anche per quelli senza segnalazioni.
 
 ---
 
-### ⭐ Perché una sede sola (D-1 di Tid, 18-09-2026: «la regola va a DB»)
+### ⭐ Una sede sola per la regola
 
-Il Passo C dell'osservabilità chiedeva un presidio «lotto fermo da troppo tempo».
-Scriverlo come vista **sopra i tre addendi** era facile e sbagliato: da quel
-giorno il predicato avrebbe avuto due sedi — il Python per il banner e il
-runner, la vista per il digest e il pallino — e le due sarebbero divergute al
-primo addendo nuovo (il decimo conteggio, del 12-09, era stato aggiunto in
-Python). Il sintomo non è un errore: è il banner che dice «fermo» e il digest
-che dice «tutto a posto».
+Il banner, il runner, il digest e i guard del lotto fanno tutti la stessa domanda: questo lotto è fermo? Se la risposta
+avesse due sedi, divergerebbero al primo motivo nuovo. Il sintomo non sarebbe un errore: sarebbe il banner che dice
+«fermo» e il digest che dice «tutto a posto».
 
-E lo stesso vale **dentro** il database: se la funzione avesse tenuto i suoi
-aggregati e il presidio ne avesse scritto una copia set-based, le sedi sarebbero
-state due lo stesso. ⇒ Gli aggregati stanno **qui**; un addendo nuovo si aggiunge
-in un posto e lo vedono insieme banner, digest e pallino.
+Gli altri sono **lettori** di questa vista, non copie. ⛔ Un motivo nuovo si aggiunge qui, e lo vedono tutti insieme.
 
 ---
 
-### Le colonne
+### Quando un lotto è fermo
 
-| Colonna | Che cosa dice |
+| Motivo | Quando |
 | --- | --- |
-| `lotto_id` | il lotto |
-| i **dieci conteggi**, nello stesso ordine della funzione | vedi il manuale della [funzione](/dbzero/vendite/manual/fn_get_lotto_segnalazioni_summary): sei storici (segnalazioni `C`/`W`/`I` per canale, righe di ponte in `ERRORE`), tre del banner (gesti, non allarmi), il decimo (esiti `ERRORE`) |
-| `fermo` | **il verdetto**: `(fatture_critical + lotto_critical) > 0 OR fatture_stato_esecuzione_errore > 0 OR esiti_stato_esecuzione_errore > 0` |
-| `fermo_motivo` | **quale** addendo, con la precedenza del banner: `CRITICHE` › `FATTURE_IN_ERRORE` › `ESITI_IN_ERRORE`. `NULL` se non è fermo. Vocabolario chiuso di tre valori — è una colonna di vista, un `CHECK` non può averlo |
-| `fermo_da` | il fatto **più recente** che lo ferma: `data_ora` della critica viva, `data_update` della riga di ponte in `ERRORE`, `errore_quando` dell'esito (con `data_update` a ripiego). Valorizzata ogni volta che `fermo` è vero |
+| `CRITICHE` | c'è almeno una critica viva, su una fattura del lotto o nel giornale del lotto |
+| `FATTURE_IN_ERRORE` | almeno una fattura del lotto ha lo stato d'esecuzione in `ERRORE` |
+| `ESITI_IN_ERRORE` | almeno un documento ha come ultimo esito un `ERRORE` |
 
-⚠️ **`fermo` è il verdetto su ogni lotto, qualunque sia il suo stato fiscale.**
-Un `DEFINITIVA` con un esito `ERRORE` è `fermo` qui come lo era per il Python.
-La spartizione sull'asse `pre_fiscale` la fanno i due **presidi**
-(`dbops.vw_lotti_fermi_da_guardare` per i pre-fiscali,
-`vw_lotti_congelati_con_gruppi_in_errore` per i congelati), non questa vista:
-una sede risponde a una domanda.
+Se più d'uno è vero, `fermo_motivo` nomina il primo in quest'ordine. È vuoto se il lotto non è fermo. I valori sono solo
+questi tre.
 
-#### ⭐ Perché il fatto più recente, e non il più vecchio
-
-Il presidio chiede *«da quanto nessuno lo rilancia né lo scioglie»*. Un rilancio
-che fallisce di nuovo scrive un fatto nuovo (un esito, una critica) e riparte
-l'orologio: chi ci sta mettendo le mani adesso non è un allarme. Il fatto più
-vecchio direbbe «da quando è rotto», che è un'altra domanda.
+⚠️ È il verdetto su **ogni** lotto, qualunque sia il suo stato fiscale. La spartizione fra pre-fiscali e congelati la
+fanno i due presidi, non questa vista: una sede risponde a una domanda.
 
 ---
 
-### Gli stessi filtri della funzione, uno per uno
+### ⭐ Da quando: il fatto più recente, non il più vecchio
 
-* `disabilitato IS FALSE` sui due registri di segnalazioni;
-* nel canale lotto, il `NOT EXISTS` su `ESCLUSO`: la segnalazione di un
-  documento **uscito dal giro** non conta più. ⚠️ Con `gruppo_key NULL` il `NOT
-  EXISTS` è vero e la riga **conta**: la critica del giro ferma il giro;
-* il denominatore (`documenti_presi_in_carico_count`) si conta sugli **esiti**,
-  non sul perimetro, che è vuoto sui giri di massa;
-* `ESCLUSO` non conta fra gli errori: è la via d'uscita dichiarata.
-
-Provata in `ROLLBACK` il 19-09 contro la funzione viva: 95 lotti su 95 con la
-stessa riga (fatto datato, dbdev).
+`fermo_da` risponde a «da quanto nessuno lo rilancia né lo scioglie». Un rilancio che fallisce di nuovo scrive un fatto
+nuovo e riparte l'orologio: chi ci sta mettendo le mani adesso non è un allarme. Il fatto più vecchio direbbe «da quando è
+rotto», che è un'altra domanda. È sempre valorizzato quando il lotto è fermo.
 
 ---
 
-### Come si legge, e quanto costa
+### Che cosa conta e che cosa no
 
-```sql
--- Un lotto: il predicato lotto_id = $1 viene spinto dentro le quattro GROUP BY
-SELECT * FROM vendite.vw_lotti_segnalazioni_summary WHERE lotto_id = 6260;
+* Le segnalazioni **ritirate** non contano.
+* Le segnalazioni di un documento **uscito dal giro** non contano. ⚠️ Quelle **senza documento** contano sempre: la
+  critica del giro ferma il giro.
+* Un documento `ESCLUSO` non conta fra gli errori: è la via d'uscita dichiarata.
+* I documenti **presi in carico** si contano sugli esiti, non sul perimetro, che è vuoto sui giri di massa.
 
--- Chi è fermo adesso, senza soglia
-SELECT lotto_id, fermo_motivo, now() - fermo_da AS da_quanto
-  FROM vendite.vw_lotti_segnalazioni_summary
- WHERE fermo;
-```
-
-Le quattro sottoquery sono `GROUP BY lotto_id` in `FROM` (non CTE): il planner
-spinge `lotto_id = $1` dentro ciascuna, e la lettura per un lotto è la stessa
-delle vecchie CTE — quattro letture per chiave, con l'indice FK di
-`fatturazione_lotti_log(lotto_id)` acceso lo stesso giorno. La lettura di tutti i
-lotti (il presidio) aggrega i quattro registri interi: è una lettura da digest e
-da pallino, non da riga di lista.
+Il significato dei conteggi, uno per uno, è nella pagina di
+[vendite.fn_get_lotto_segnalazioni_summary](/dbzero/vendite/funzioni/fn_get_lotto_segnalazioni_summary).
 
 ---
 
-### Chi vede che cosa
+### Quanto costa
 
-`security_invoker`: le quattro tabelle sono sotto RLS (via lotto, via fattura) e
-una persona legge il riepilogo dei **propri** lotti. Un lotto fuori perimetro
-**non è nella vista**, e la funzione lettrice risponde zeri e `fermo = false` —
-come prima. Il presidio in `dbops` la attraversa da proprietario con
-[`fn_conta_presidio`](/dbzero/dbops/manual/fn_conta_presidio).
+Chiedere un lotto legge solo le righe di quel lotto, nelle quattro tabelle. Chiederli tutti aggrega i quattro registri
+interi: è una lettura da digest, non da riga di lista.
 
 ---
 
-### Verifica
+### ⚠️ Chi vede che cosa
 
-`db/pgtap/vendite/test-lotti-fermi-verdetto-a-db-v1.sql` — coi builder, mai
-iterando sull'esistente: un caso per addendo, la ritirata, l'`ESCLUSO`, la
-precedenza, l'orologio, la parità funzione ↔ vista, la spartizione, la soglia, il
-`DEFINER` onesto.
+La vista segue la row security di chi legge: una persona vede il riepilogo dei **propri** lotti, e un lotto fuori
+perimetro **non c'è**. La funzione lettrice per quel lotto risponde zeri e «non fermo». Il presidio la conta da
+proprietario, e vede tutto.
 
-Origine: `docs/it/dev/work-done/2026/brief-db-osservabilita-lotto-fermo-r6-indici.md` §2;
-changeSet `20260919-01`.
+---
+
+### Test
+
+* `db/pgtap/vendite/test-lotti-fermi-verdetto-a-db-v1.sql` — un caso per motivo, la critica ritirata, il documento
+  uscito, la precedenza, l'orologio, la parità fra funzione e vista, la spartizione fra i due presidi.
+
+---
+
+### Note di migrazione
+
+* 2026-09-19 — nasce: i conteggi stavano nella funzione e il verdetto nel backend. Da qui la regola sta nel database, per
+  decisione di Tid (brief-db-osservabilita-lotto-fermo-r6-indici §2).
+
+---
 
 {% include-markdown "signature-core.md" %}

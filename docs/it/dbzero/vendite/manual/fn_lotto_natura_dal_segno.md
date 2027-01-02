@@ -1,60 +1,93 @@
-## 📘 Documentazione Concettuale – Funzione `vendite.fn_lotto_natura_dal_segno(p_lotto_id)`
+## 📘 Documentazione Concettuale – Funzione `vendite.fn_lotto_natura_dal_segno`
 
-> **Ultimo aggiornamento**: 1 novembre 2026
-
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-> [vendite.fn_build_fattura_key](/dbzero/vendite/manual/fn_build_fattura_key) ·
-> [vendite.fn_libera_attivita_fatturabili](/dbzero/vendite/manual/fn_libera_attivita_fatturabili) ·
-> [vendite.fn_popola_fatture_rettifiche](/dbzero/vendite/manual/fn_popola_fatture_rettifiche) ·
-> [Guida della fatturazione](/guide/fatturazione#la-natura-la-da-il-segno-del-documento)
+> Approfondimento tabelle:
+>
+> * [vendite.attivita_fatturabili](/dbzero/vendite/tabelle/attivita_fatturabili) — le attività, con la natura e la marca `natura_dal_segno`
+> * [config.nature_doc_fiscale](/dbzero/config/tabelle/nature_doc_fiscale) — fattura e nota di credito
+>
+> Approfondimento funzioni:
+>
+> * [vendite.fn_build_fattura_key](/dbzero/vendite/funzioni/fn_build_fattura_key) — la chiave di testata, la stessa che userà la fattura
+> * [vendite.fn_libera_attivita_fatturabili](/dbzero/vendite/funzioni/fn_libera_attivita_fatturabili) · [vendite.fn_emit_attivita_fatturabili_da_commessa](/dbzero/vendite/funzioni/fn_emit_attivita_fatturabili_da_commessa) — ritirano la marca
+> * [vendite.fn_popola_fatture_rettifiche](/dbzero/vendite/funzioni/fn_popola_fatture_rettifiche) — la nota cita le fatture dei pezzi stornati
+> * [vendite.fn_correzione_riprendi_attivita](/dbzero/vendite/funzioni/fn_correzione_riprendi_attivita) — la richiama quando una fattura si corregge
+>
+> Guide:
+>
+> * [La natura la dà il segno del documento](/guide/fatturazione#la-natura-la-da-il-segno-del-documento) — la regola, nel processo
 
-### 🎯 Scopo
-(31-10-2026 — brief `brief-db-contratto-righe-periodiche-in-commessa` §7.9, L17, decisione D-1 di Tid)
+---
 
-**Un documento che somma negativo è una nota di credito.** Il verbo, chiamato una volta per
-lotto, decide la natura delle attività prima che nascano le testate.
+### 🎯 Scopo Principale
 
-### Il percorso
+Decide la natura delle attività di un lotto prima che nascano le testate: **un documento che somma negativo è una nota di credito.**
+Restituisce quante attività sono diventate nota di credito.
 
-1. Il lotto. `p_lotto_id` NULL o `<= 0` → `E_VENDITE_CHIAMATA_NON_VALIDA`; lotto inesistente →
-   `E_LOTTO_NON_TROVATO`; natura `FATTURA` o `NOTA_CREDITO` assente dal vocabolario →
-   `E_CONFIG_MANCANTE`.
-2. **Rieseguibile**: le marche del lotto si ritirano (le attività tornano `FATTURA`), poi si decide
-   di nuovo.
-3. Le attività `FATTURA` del lotto (lucchetto del lotto, non fatturate) si raggruppano per **chiave
-   di testata**, calcolata da [`fn_build_fattura_key`](/dbzero/vendite/manual/fn_build_fattura_key),
-   la stessa che userà la testata. Si somma quantità × prezzo.
-4. Nei gruppi a totale negativo le attività diventano `NOTA_CREDITO` con la marca
-   `natura_dal_segno`. La testata nasce poi nota di credito dalla chiave, col suo registro e la sua
-   serie.
+---
 
-Ritorna quante attività sono diventate nota di credito.
+### Come decide
 
-### Regole
+1. **Ricomincia da capo.** Le marche già messe sul lotto si ritirano, e le attività tornano fattura: si può rieseguire.
+2. **Raggruppa** le attività fattura del lotto, bloccate e non ancora fatturate, per **chiave di testata**: la stessa che userà la
+   fattura, quindi i gruppi sono i documenti che nasceranno. Somma quantità per prezzo.
+3. **Nei gruppi sotto zero** le attività diventano nota di credito, con la marca. La testata nasce poi nota di credito dalla chiave, col
+   suo registro e la sua serie.
 
-* Il segno è del **documento** (il gruppo), non della commessa: una commessa può dare più documenti.
-* Il **misto** a totale negativo è una nota di credito con dentro la riga positiva; a totale zero o
-  positivo resta `FATTURA`.
-* Le attività nate `NOTA_CREDITO` (l'accredito di un reso) sono un gruppo loro e non si toccano: se
-  le battezzasse il segno, un accredito in una commessa con altri addebiti finirebbe compensato in
-  una fattura e perderebbe il legame con la riga che rettifica.
-* **Perché un verbo per lotto, e non dentro la chiave**: la chiave nasce un'attività alla volta, e il
-  totale del documento a quel punto non esiste. Calcolarlo dentro la chiave vorrebbe dire ricalcolare
-  le chiavi di tutto il lotto per ogni attività.
-* **Reversibile**: la marca la ritirano la liberazione
-  ([`fn_libera_attivita_fatturabili`](/dbzero/vendite/manual/fn_libera_attivita_fatturabili)) e la
-  riemissione dalla commessa (`fn_emit_attivita_fatturabili_da_commessa`).
-* La chiama il backend (`fatture_righe_service.generate_fatture_righe`) dopo «in lavorazione» e
-  prima delle testate, nella stessa transazione. La regola resta qui.
-* La nota di credito cita poi le fatture dei pezzi stornati:
-  [`fn_popola_fatture_rettifiche`](/dbzero/vendite/manual/fn_popola_fatture_rettifiche).
-* `SECURITY INVOKER`, EXECUTE a `zeroerp_app`.
+---
 
-### 🧪 Il presidio
+### Il segno è del documento
 
-`db/pgtap/vendite/test-lotto-natura-dal-segno-v1.sql`: soli storni, misto negativo, misto positivo,
-accredito di reso, rieseguibile, liberazione, citazione delle fatture.
+* Non è della commessa: una commessa può dare più documenti.
+* Il documento **misto** a totale negativo è una nota di credito con dentro la riga positiva. A totale zero o positivo resta una fattura.
+* ⛔ Le attività **nate** nota di credito, cioè l'accredito di un reso, sono un gruppo loro e non si toccano. Se le decidesse il segno, un
+  accredito in una commessa con altri addebiti finirebbe compensato in una fattura, e perderebbe il legame con la riga che rettifica.
+
+---
+
+### ⭐ Perché un verbo sul lotto, e non dentro la chiave
+
+La chiave nasce un'attività alla volta, e a quel punto il totale del documento non esiste. Calcolarlo lì vorrebbe dire ricalcolare le
+chiavi di tutto il lotto per ogni attività.
+
+---
+
+### Quando si chiama
+
+Nel giro della pipeline una volta per lotto, quando le attività sono già in lavorazione e prima delle testate, nella stessa
+transazione. Nella correzione di una fattura numerata si richiama dopo aver ripreso le attività: il segno deve ridire ciò che la fattura
+è già.
+
+---
+
+### La marca si ritira
+
+La natura decisa dal segno vale per quel documento. La ritirano la liberazione dell'attività e la riemissione dalla commessa: un'attività
+che torna libera è di nuovo una fattura, e il giro dopo decide da capo.
+
+---
+
+### Codici errore
+
+* `E_VENDITE_CHIAMATA_NON_VALIDA` — lotto mancante o non positivo.
+* `E_LOTTO_NON_TROVATO` — il lotto non esiste o non si vede.
+* `E_CONFIG_MANCANTE` — nel vocabolario manca la natura fattura o quella nota di credito.
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-lotto-natura-dal-segno-v1.sql` — soli storni, misto negativo, misto positivo, accredito di un reso,
+  rieseguibile, liberazione, citazione delle fatture.
+
+---
+
+### Note di migrazione
+
+* 2026-10-31 — nasce (regola decisa da Tid).
 
 ---
 

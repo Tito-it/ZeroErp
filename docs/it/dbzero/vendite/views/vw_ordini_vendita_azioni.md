@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/vendite/manual/vw_ordini_vendita_azioni.md" %}
 # 🔍 View `vw_ordini_vendita_azioni`
 
 > 📝 **Descrizione**

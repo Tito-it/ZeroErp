@@ -1,191 +1,123 @@
 ## 📘 Documentazione Concettuale – Vista `vendite.vw_resi_righe_dettaglio`
-### 🎯 Scopo Principale
-(latest review 09-12-2026)
 
-**Le righe di un reso, come le vede il drawer di dettaglio**: anagrafica di riga,
-copertura della ri-consegna, quota già accreditata e — dal 2026-08-25 — il
-**motivo per cui l'annullo dell'accredito è bloccato**.
-
-```sql
-SELECT * FROM vendite.vw_resi_righe_dettaglio
- WHERE reso_id = :reso AND attivo IS TRUE
- ORDER BY riga_nr, id;
-```
-
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-> [vendite.resi_righe](/dbzero/vendite/tabelle/resi_righe)
-> [vendite.vw_resi_da_accreditare](/dbzero/vendite/views/vw_resi_da_accreditare) — l'altra superficie dell'accredito
-> [script.fn_check_accredito_annullabile](/dbzero/script/funzioni/fn_check_accredito_annullabile)
-> [vendite.fn_resi_riga_accreditato_partita](/dbzero/vendite/funzioni/fn_resi_riga_accreditato_partita)
-> [vendite.fn_resi_riga_residuo_riconsegna](/dbzero/vendite/funzioni/fn_resi_riga_residuo_riconsegna)
-> [vendite.fn_annulla_accredito_riga_reso](/dbzero/vendite/funzioni/fn_annulla_accredito_riga_reso)
+> Approfondimento tabelle:
+>
+> * [vendite.resi_righe](/dbzero/vendite/tabelle/resi_righe) — le righe
+> * [vendite.resi](/dbzero/vendite/tabelle/resi) — la testata, da cui passa il perimetro
+> * [config.azioni_riga](/dbzero/config/tabelle/azioni_riga) — il registro delle azioni di riga, frecce comprese
+>
+> Approfondimento viste:
+>
+> * [vendite.vw_resi_da_riconsegnare](/dbzero/vendite/views/vw_resi_da_riconsegnare) — la coda delle riconsegne
+> * [vendite.vw_resi_da_accreditare](/dbzero/vendite/views/vw_resi_da_accreditare) — la coda degli accrediti
+>
+> Approfondimento funzioni:
+>
+> * [vendite.fn_resi_riga_residuo_riconsegna](/dbzero/vendite/funzioni/fn_resi_riga_residuo_riconsegna) — quanto resta da riconsegnare
+> * [vendite.fn_resi_riga_accreditato_partita](/dbzero/vendite/funzioni/fn_resi_riga_accreditato_partita) — quanto è già accreditato
+> * [script.fn_check_accredito_annullabile](/dbzero/script/funzioni/fn_check_accredito_annullabile) — perché l'accredito non si annulla
+> * [vendite.fn_annulla_accredito_riga_reso](/dbzero/vendite/funzioni/fn_annulla_accredito_riga_reso) — il verbo dietro quel pulsante
+> * [script.fn_check_documento_riga_scambiabile](/dbzero/script/funzioni/fn_check_documento_riga_scambiabile) — perché una freccia è spenta
+> * [vendite.fn_documento_riga_scambia](/dbzero/vendite/funzioni/fn_documento_riga_scambia) — il verbo delle frecce
+> * [script.fn_riga_sezione_documento](/dbzero/script/funzioni/fn_riga_sezione_documento) — la sezione della riga
+>
+> Guide:
+>
+> * [Le righe del documento](/guide/righe-del-documento) — righe, note e frecce
 
 ---
 
-### Perché esiste
+### 🎯 Scopo Principale
 
-Fino al 2026-08-25 le righe del reso erano l'**unico dettaglio documento servito
-da SQL scritto in Python** (`resi_repository.py::list_righe`) invece che da una
-vista.
+Le righe di un reso come le mostra il suo dettaglio: l'articolo, le quantità, quanto è stato rispedito o rinunciato, quanto è stato accreditato e quali azioni sono bloccate.
 
-Non era una questione di stile. Quando il team BE ha chiesto il motivo di blocco
-dell'annullo *«sia sulle righe del reso sia sulla coda accrediti»*, il database
-poteva consegnarlo **su una superficie sola** — e proprio non quella giusta:
-misurato lo stesso giorno, **le tre righe con un accredito sono tutte uscite
-dalla coda al verbo**, quindi il pulsante «Annulla l'accredito» vive **qui**.
-
-⭐ E finché quella query stava in Python, **ogni colonna derivata andava aggiunta
-due volte**.
-
-`list_righe` non aveva filtri dinamici: era una `SELECT` piatta con
-`WHERE rr.reso_id = %s AND rr.attivo IS TRUE ORDER BY rr.riga_nr, rr.id`. Era
-una vista, scritta nel posto sbagliato.
+La legge il backend per il dettaglio del reso, ed è la vista della lista configurabile delle righe (`vendite.reso_righe`): il catalogo delle liste ne controlla le colonne.
 
 ---
 
-### Le colonne, per gruppi
+### ⚠️ La vista mostra, chi legge filtra
 
-| Gruppo | Colonne |
+Se la riga è attiva è una **colonna**, non un filtro nascosto. Anche l'ordine lo sceglie chi legge. Una vista di dettaglio che tacesse delle righe darebbe un conteggio diverso da quello della tabella senza che niente lo dica.
+
+---
+
+### La riconsegna
+
+Ci sono la quantità rispedita, quella rinunciata, quella che resta, e uno stato calcolato:
+
+| Stato | Significato |
 | --- | --- |
-| **Identità** | `id`, `reso_id`, `riga_nr`, `attivo` |
-| **Origine** | `ddt_riga_id`, `ordine_riga_id` |
-| **Articolo** | `articolo_id`, `articolo_codice`, `articolo_descrizione`, `descrizione` |
-| **Quantità** | `quantita`, `qta_operativa`, `factor_to_base`, `uom_operativa_id`, `uom_codice` |
-| **Tipo reso** | `tipo_reso_id`, `tipo_reso_codice_interno`, `tipo_reso_descrizione`, `riapre_residuo`, `motivo` |
-| **Ri-consegna** | `qta_riconsegnata`, `qta_rinunciata`, `qta_residua`, `stato_riconsegna` |
-| **Accredito** | `gia_accreditato`, **`annullo_blocco_codice`** |
-| **Audit** | `meta`, `data_insert`, `data_update` |
+| `DA_RICONSEGNARE` | non è stato ancora fatto niente |
+| `PARZIALE` | una parte è rispedita o chiusa, e ne resta |
+| `COMPLETATA` | tutto rispedito |
+| `RINUNCIATA` | non resta niente, e almeno una parte è stata chiusa con una rinuncia |
 
-`stato_riconsegna` è allineato **1:1** a
-[`vw_resi_da_riconsegnare`](/dbzero/vendite/views/vw_resi_da_riconsegnare): la
-stessa semantica nel drawer e nella coda, `RINUNCIATA` quando la copertura si è
-chiusa per rinuncia e non per consegna. È `NULL` sui tipi di reso che non
-riaprono il residuo.
+È vuoto se il tipo di reso non prevede la riconsegna. La regola è la stessa di `vendite.vw_resi_da_riconsegnare`, che però mostra solo le righe ancora da lavorare: le ultime due si vedono solo qui. La regola è scritta in tutte e due le viste, che cambiano insieme.
+
+⚠️ Lo stato non guarda se il reso è confermato: su una bozza per riconsegna dice già `DA_RICONSEGNARE`.
 
 ---
 
-### ⚠️ La vista proietta, il chiamante filtra
+### L'annullo dell'accredito vive qui
 
-`attivo` è una **colonna**, non un filtro incorporato. Anche l'ordinamento resta
-al chiamante.
+Una riga accreditata per intero esce dalla coda degli accrediti nel momento del verbo. Per lei il pulsante «Annulla l'accredito» può stare solo sulle righe del reso.
 
-È una scelta: una vista chiamata «dettaglio» che nascondesse righe di nascosto
-darebbe un conteggio diverso da quello della tabella **senza che niente lo
-dica** — il genere di sorpresa che si scopre contando male mesi dopo. Il filtro
-resta dov'era, cioè esplicito in chi interroga.
+`annullo_blocco_codice` dice perché è spento. Vuoto: l'annullo è ammesso. Altrimenti:
 
-Presidiato dal **test 5**, che confronta il numero di righe della vista con
-quello della tabella a perimetro pari.
-
----
-
-### ⛔ Il perimetro: la vista passa da `vendite.resi`
-
-Misurato: `vendite.resi` ha `relrowsecurity = t`
-(`rls_resi_ef_whitelist`), `vendite.resi_righe` **no**.
-
-Una vista costruita sulle sole righe sarebbe leggibile per **qualunque
-`reso_id`**, anche fuori dal perimetro emittente di chi chiede. Il join alla
-testata — una chiave primaria — la riporta dentro il recinto per costruzione.
-
-⚠️ **E non basta che oggi il service autorizzi prima.** Un oggetto di database
-dev'essere sicuro da solo, perché **il prossimo consumatore non sa cosa faceva il
-primo**.
-
-⚠️ È la **stessa classe di difetto** trovata lo stesso giorno sugli archi
-`B`/`E`/`F`/`G` del grafo di genealogia (changeSet `20260825-19`): le tabelle
-figlie e le tabelle ponte non danno perimetro, lo danno le **testate**. Quando se
-ne trova una, si cercano i gemelli.
-
-Per la stessa ragione la vista è **`security_invoker=on`**: dev'essere la RLS di
-*chi chiede* a mordere, non quella del proprietario.
-
----
-
-### ⭐ `annullo_blocco_codice`, e la sede unica
-
-`NULL` = l'annullo dell'accredito è ammesso. Altrimenti il `reason` del **primo**
-motivo restituito da
-[`script.fn_check_accredito_annullabile`](/dbzero/script/funzioni/fn_check_accredito_annullabile):
-
-| valore | significa |
+| Valore | Significato |
 | --- | --- |
 | `NESSUN_ACCREDITO` | non c'è niente da annullare |
-| `FUORI_PERIMETRO` | alcune rettifiche non sono visibili con i permessi di chi guarda |
-| `RETTIFICA_EMESSA` | almeno una rettifica è già uscita dalla finestra |
+| `FUORI_PERIMETRO` | alcune rettifiche non si vedono coi permessi di chi guarda |
+| `RETTIFICA_EMESSA` | almeno una rettifica è già emessa, o è agganciata a una fattura o a un lotto |
 
-⭐ **È la stessa funzione che
-[`fn_annulla_accredito_riga_reso`](/dbzero/vendite/funzioni/fn_annulla_accredito_riga_reso)
-interroga per sollevare.** Lettura e guardia non possono divergere — che era il
-punto della richiesta del BE: *«non una seconda scrittura: se le due divergono si
-torna al punto di partenza, col pulsante spento su un annullo che sarebbe
-passato»*.
+⭐ Il motivo viene da `script.fn_check_accredito_annullabile`, la stessa funzione che ferma il verbo: pulsante e rifiuto non possono dire cose diverse.
 
-⚠️ Lo stesso vale per `gia_accreditato`, che arriva da
-`fn_resi_riga_accreditato_partita` e **non** da una somma rifatta qui: sui kit
-N righe portano la **stessa** quota padre, e sommarle la moltiplicherebbe.
+Anche la quota già accreditata viene dalla sua funzione e non da una somma rifatta qui: su un kit ogni componente porta la stessa quota, e sommarle la moltiplicherebbe.
 
 ---
 
-### 🔴 Non è una capability per riga
+### Le frecce
 
-`linee-guida-sql` §12.4: *«le capability stanno solo sul DETTAGLIO, mai per riga
-di lista; le liste fanno il gate sui codici che hanno già in riga»*.
+Quattro colonne dicono perché la freccia «su» o «giù» è spenta, le stesse di preventivo, ordine e bolla: la riga è la prima della sua sezione (`GIA_IN_CIMA`), o l'ultima (`GIA_IN_FONDO`). Vuoto vuol dire accesa.
 
-La riga porta il codice; il frontend spegne il pulsante e mostra il motivo con
-`labelOrCode`. Le tre chiamate scalari per riga (`residuo`, `accreditato`,
-`annullo`) sono in `CROSS JOIN LATERAL`: valutate **una volta** per riga e
-riusate: `STABLE` non garantisce il riuso fra occorrenze, e senza il `LATERAL`
-`qta_residua` e i tre rami della `CASE` farebbero tre chiamate invece di una.
+Il motivo è quello della check che il verbo dello scambio solleva. La vicina si cerca fra tutte le righe, attive o no, e i buchi della numerazione non contano. Un reso di soli articoli ha una sezione sola.
+
+«Solo in bozza» non è un motivo di queste colonne: lo dice la capability del documento.
 
 ---
 
-### Le frecce (2026-12-09)
+### ⭐ Il perimetro
 
-In coda quattro colonne, le stesse di preventivo, ordine e bolla:
+Vale la policy di chi legge (`security_invoker`), su tutte le tabelle che la vista incontra. Le righe e la testata del reso hanno la stessa regola, quella dell'azienda del reso.
 
-| Colonna | Che cosa |
-| --- | --- |
-| `sale_blocco_reason`, `sale_blocco_reason_key` | perché la freccia «su» è spenta: `GIA_IN_CIMA`, la riga è la prima della sua sezione. `NULL` = accesa |
-| `scende_blocco_reason`, `scende_blocco_reason_key` | perché la freccia «giù» è spenta: `GIA_IN_FONDO`, la riga è l'ultima della sua sezione. `NULL` = accesa |
-
-I motivi vengono da [script.fn_check_documento_riga_scambiabile](/dbzero/script/funzioni/fn_check_documento_riga_scambiabile),
-la stessa check che il verbo [vendite.fn_documento_riga_scambia](/dbzero/vendite/funzioni/fn_documento_riga_scambia)
-chiama e solleva: la freccia spenta e l'errore non possono dire cose diverse. Le due azioni sono iscritte nel
-registro [config.azioni_riga](/dbzero/config/tabelle/azioni_riga). La vicina si cerca fra tutte le righe, attive o
-no, e i buchi della numerazione non contano. Il «solo in bozza» non è un motivo di queste colonne: lo dice la
-capability del documento.
-
-La sezione della riga la dà [script.fn_riga_sezione_documento](/dbzero/script/funzioni/fn_riga_sezione_documento),
-come sugli altri documenti: un reso di soli articoli ha una sezione sola. La vista non la proietta.
+La vista passa comunque dalla testata: un oggetto del database dev'essere sicuro da solo, perché chi lo userà domani non sa che cosa controllava chi lo usa oggi.
 
 ---
 
-### Note operative
+### ⭐ Codici in riga, non capability per riga
 
-* **Consumatore previsto**: `resi_repository.py::list_righe`, che con questa
-  vista smette di contenere SQL.
-* ⚠️ **Il pulsante «Annulla l'accredito» vive qui, non nella coda.** Una riga
-  esce da `vw_resi_da_accreditare` **al verbo**, quindi un accredito completo la
-  fa sparire dalla coda: il reso è l'unica sede da cui si può ancora disfare.
-* 🔴 Le tre `reason_key` corrispondenti (`vendite.resi.annullo_blocco.*`) devono
-  esistere nei locales: `check_i18n_keys.py` fallisce se ne manca una, e un
-  tooltip vuoto è peggio del pulsante acceso.
-* Test: `db/pgtap/vendite/test-vw-resi-righe-dettaglio-v1.sql` (`plan(6)`) —
-  forma, `security_invoker`, **perimetro**, **nessun filtro nascosto**, e la
-  coerenza fra `annullo_blocco_codice` e la sede unica del predicato.
-* ⭐ **Prova di equivalenza** all'introduzione: `EXCEPT` nei due versi contro
-  l'SQL che sostituisce, su **tutti** i resi — 0 differenze su 17 righe. Una
-  vista che rimpiazza una query si verifica così, non leggendola.
-* changeSet `20260825-25`. Cantiere: `brief-design-note-credito-resi.md` §45.
+Le liste spengono i pulsanti con i codici che hanno già in riga, mai con una chiamata di capability per ogni riga. È il motivo per cui i blocchi escono come colonne. L'interfaccia traduce il codice in una frase.
+
+Le funzioni che li calcolano si valutano una volta per riga e il risultato si riusa nelle colonne che ne dipendono.
 
 ---
 
-<!-- rev-2026-09-28-liste-righe -->
-### 🔄 rev 2026-09-28 — brief-db-liste-righe-documento
+### Test
 
-È dichiarata come vista della lista configurabile `vendite.reso_righe` (`vista_sql`, 2026-09-28): il catalogo delle liste ne controlla le colonne al migrate. Nessun cambio al corpo.
+* `db/pgtap/vendite/test-vw-resi-righe-dettaglio-v1.sql` — le colonne, `security_invoker`, il perimetro, nessun filtro nascosto, il motivo uguale a quello della check.
+* `db/pgtap/vendite/test-righe-scambio-vicina-v1.sql` — le frecce.
+
+---
+
+### Note di migrazione
+
+* 2026-08-25 — nasce: le righe del reso erano l'unico dettaglio di documento scritto nel backend, e ogni colonna calcolata andava aggiunta due volte.
+* 2026-09-28 — è la vista della lista configurabile delle righe (brief-db-liste-righe-documento).
+* 2026-12-09 — arrivano le quattro colonne delle frecce.
 
 ---
 

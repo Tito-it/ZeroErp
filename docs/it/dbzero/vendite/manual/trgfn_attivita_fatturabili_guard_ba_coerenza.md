@@ -1,78 +1,68 @@
-## 📘 Documentazione Concettuale – Funzione `vendite.trgfn_attivita_fatturabili_guard_ba_coerenza`
+## 📘 Documentazione Concettuale – Trigger function `vendite.trgfn_attivita_fatturabili_guard_ba_coerenza`
 
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-**Approfondimento tabelle:**
+> Approfondimento tabelle:
 >
-• [vendite.attivita_fatturabili](/dbzero/vendite/tabelle/attivita_fatturabili)  
-> • [anagrafiche.billing_account](/dbzero/anagrafiche/tabelle/billing_account)  
+> * [vendite.attivita_fatturabili](/dbzero/vendite/tabelle/attivita_fatturabili) — la tabella su cui è montato
+> * [anagrafiche.billing_account](/dbzero/anagrafiche/tabelle/billing_account) — il conto che paga, col suo punto di fornitura
 >
-**Approfondimento funzioni:**
+> Approfondimento funzioni:
 >
-• [vendite.trgfn_attivita_fatturabili_normalize](/dbzero/vendite/funzioni/trgfn_attivita_fatturabili_normalize)  
-> • [vendite.trgfn_attivita_fatturabili_guard_commessa](/dbzero/vendite/funzioni/trgfn_attivita_fatturabili_guard_commessa)  
->
+> * [vendite.trgfn_attivita_fatturabili_guard_commessa](/dbzero/vendite/funzioni/trgfn_attivita_fatturabili_guard_commessa) — l'altra coerenza: l'attività e la sua commessa
+
+---
+
 ### 🎯 Scopo Principale
-(latest review 10-09-2026)
 
-Controlla che un'attività da fatturare e il suo **billing account** parlino dello
-stesso **punto di fornitura**: l'istanza di utility scritta sulla riga deve
-essere quella del billing account a cui la riga è intestata.
-
-È una guardia: se le due non coincidono, la scrittura non passa.
+Controlla che un'attività da fatturare e il suo billing account parlino dello stesso punto di fornitura: l'istanza di utility scritta
+sulla riga deve essere quella del billing account a cui la riga è intestata.
 
 ---
 
-### 🔴 Fino al 10-09-2026 questo controllo non veniva mai fatto
+### Che cosa verifica
 
-E vale la pena saperlo, perché è il tipo di difetto che non si vede.
+* Il billing account indicato **esiste**.
+* Il **punto di fornitura** della riga è quello di quel billing account.
 
-La funzione cominciava saltando il controllo per le righe che nascono da una
-**commessa** — con questa motivazione, scritta al suo interno: *«per quelle
-righe la coerenza è già garantita da chi le crea»*.
-
-Il problema è che **tutte** le righe nascono da una commessa: la colonna che le
-collega è obbligatoria. Quindi il salto valeva sempre, e la guardia usciva senza
-controllare niente. Una difesa che esisteva, era montata, non dava mai errore —
-e non stava difendendo nulla.
-
-⭐ Dal changeSet `20260910-26` il salto non c'è più: **il controllo si applica a
-ogni riga**.
-
-> ⚠️ E la ragione per cui è stato tolto non è che «oggi le righe da commessa
-> potrebbero essere incoerenti». È che *«qualcun altro se ne occupa»* è una
-> convenzione, non una garanzia. Una guardia esiste per il giorno in cui la
-> scrittura arriva da un'altra strada — ed è esattamente ciò a cui deve
-> sopravvivere.
+Il controllo si fa prima di ogni inserimento e di ogni modifica, e vale per ogni riga. L'errore dice quale valore ci si aspettava.
 
 ---
 
-### Che cosa verifica, in pratica
+### ⭐ «Ci ha già pensato chi la crea» non è una garanzia
 
-* il billing account indicato **esiste**;
-* il **punto di fornitura** della riga è quello di quel billing account.
-
-Se una delle due non è vera, l'operazione viene bloccata con un messaggio che
-dice quale valore ci si aspettava.
+Ogni attività nasce da una riga di commessa, e la commessa è già coerente col suo billing account. Il guard controlla lo stesso. Che
+qualcun altro se ne occupi è una convenzione: un guard esiste per il giorno in cui la scrittura arriva da un'altra strada.
 
 ---
 
-### Quando entra in gioco
+### Il billing account non può mancare
 
-Prima di ogni inserimento e di ogni modifica di una riga da fatturare. Non
-produce nessun risultato quando va tutto bene: si fa sentire solo per fermare.
+È obbligatorio sulle attività fatturabili: se un'attività è *fatturabile*, qualcuno la deve pagare. Il billing account rappresenta quel
+qualcuno anche prima che esista un cliente anagrafico, come per l'allaccio di un'utenza nuova.
 
 ---
 
-### ⭐ Una cosa che da oggi non serve più controllare
+### Codici errore
 
-Il billing account **non può più mancare**: dal 10-09-2026 è obbligatorio sulle
-attività da fatturare (changeSet `20260910-25`). Il motivo sta nel dominio — se
-un'attività è *fatturabile*, qualcuno la deve pagare, e il billing account esiste
-proprio per rappresentare quel qualcuno anche prima che esista un cliente
-anagrafico (l'utility del gas che fattura un allaccio).
+* `E_PARAMETRI_TABELLA` — il billing account non esiste, o chi scrive non lo vede.
+* `E_COERENZA_ID` — il punto di fornitura della riga non è quello del billing account.
 
-Origine: `docs/it/dev/work-done/2026/brief-db-perimetro-emittente-righe-documento.md` §11.13.
+---
+
+### Test
+
+* `db/pgtap/vendite/test-af-billing-account-obbligatorio-v1.sql` — il billing account obbligatorio, e il punto di fornitura diverso
+  rifiutato.
+
+---
+
+### Note di migrazione
+
+* 2026-09-10 — il controllo comincia a valere davvero: prima saltava le righe nate da una commessa, cioè tutte. Nello stesso giorno il
+  billing account diventa obbligatorio (brief-db-perimetro-emittente-righe-documento).
 
 ---
 

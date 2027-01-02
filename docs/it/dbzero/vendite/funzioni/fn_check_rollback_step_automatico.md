@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/vendite/manual/fn_check_rollback_step_automatico.md" %}
 # ⚙️ Funzione `fn_check_rollback_step_automatico`
 
 ```sql

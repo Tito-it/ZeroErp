@@ -1,27 +1,34 @@
 ## 📘 Documentazione Concettuale – Trigger function `vendite.trgfn_doc_guard_delete_solo_bozza`
 
-> **Ultimo aggiornamento**: 1 dicembre 2026
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
 > 👀 **Vedi anche**
 >
-> [vendite.trgfn_dlt_block_ordrig_ddtrig](/dbzero/vendite/funzioni/trgfn_dlt_block_ordrig_ddtrig) — il guard gemello, sulle righe
-> [vendite.trgfn_doc_righe_lock_fuori_bozza](/dbzero/vendite/funzioni/trgfn_doc_righe_lock_fuori_bozza) — le righe si toccano solo in bozza
-> [script.fn_get_stato_testata_documento](/dbzero/script/funzioni/fn_get_stato_testata_documento) — il lettore dello stato e dell'etichetta
-> [script.fn_doc_stato_iniziale_id](/dbzero/script/funzioni/fn_doc_stato_iniziale_id) — lo stato in cui la testata nasce, dal suo vocabolario
-> [vendite.trgfn_offerte_commerciali_rientro_padre](/dbzero/vendite/funzioni/trgfn_offerte_commerciali_rientro_padre) — la revisione d'offerta cancellata riporta la madre
-> [vendite.preventivi](/dbzero/vendite/tabelle/preventivi) · [vendite.offerte_commerciali](/dbzero/vendite/tabelle/offerte_commerciali) · [vendite.commesse](/dbzero/vendite/tabelle/commesse) ·
-> [vendite.ordini](/dbzero/vendite/tabelle/ordini) · [vendite.ddt](/dbzero/vendite/tabelle/ddt) · [vendite.resi](/dbzero/vendite/tabelle/resi) · [vendite.contratti](/dbzero/vendite/tabelle/contratti)
+> Approfondimento tabelle:
+>
+> * [vendite.preventivi](/dbzero/vendite/tabelle/preventivi) · [vendite.offerte_commerciali](/dbzero/vendite/tabelle/offerte_commerciali) · [vendite.contratti](/dbzero/vendite/tabelle/contratti) · [vendite.ordini](/dbzero/vendite/tabelle/ordini) · [vendite.ddt](/dbzero/vendite/tabelle/ddt) · [vendite.resi](/dbzero/vendite/tabelle/resi) · [vendite.commesse](/dbzero/vendite/tabelle/commesse) · [config.email_outbox](/dbzero/config/tabelle/email_outbox) — dove è montato
+>
+> Approfondimento funzioni:
+>
+> * [vendite.trgfn_doc_righe_lock_fuori_bozza](/dbzero/vendite/funzioni/trgfn_doc_righe_lock_fuori_bozza) — le righe si toccano solo in bozza
+> * [vendite.trgfn_dlt_block_ordrig_ddtrig](/dbzero/vendite/funzioni/trgfn_dlt_block_ordrig_ddtrig) — il guard sulla cancellazione delle righe
+> * [script.fn_get_stato_testata_documento](/dbzero/script/funzioni/fn_get_stato_testata_documento) — il lettore dello stato e dell'etichetta
+> * [script.fn_doc_stato_iniziale_id](/dbzero/script/funzioni/fn_doc_stato_iniziale_id) — lo stato in cui la testata nasce, dal suo vocabolario
+> * [vendite.trgfn_offerte_commerciali_rientro_padre](/dbzero/vendite/funzioni/trgfn_offerte_commerciali_rientro_padre) — la revisione d'offerta cancellata riporta la madre
+>
+> Guide:
+>
+> * [Il modello del documento di vendita](/guide/modello-documento-di-vendita) — annullare e cancellare
 
 ---
 
 ### 🎯 Scopo Principale
 
-**Un documento si elimina solo se è una bozza vuota**: nello stato in cui nasce,
-e senza contenuto.
+Un documento si elimina solo se è una bozza vuota: nello stato in cui nasce, e
+senza contenuto.
 
-Trigger `BEFORE DELETE` sulle testate di preventivo, offerta, contratto, ordine,
-DDT, reso e commessa, e sulla bozza di una mail (che non ha righe: per lei vale
-solo la regola di stato). Se il documento è uscito dalla bozza, o ha ancora del
+Vale per preventivo, offerta, contratto, ordine, bolla, reso e commessa, e per la
+bozza di una mail. Se il documento è uscito dalla bozza, o ha ancora del
 contenuto, la cancellazione viene rifiutata.
 
 Eliminare un documento serve a una cosa sola: togliere la bozza **abbandonata**,
@@ -32,30 +39,13 @@ annulla, oppure se ne tolgono prima le righe.
 
 ---
 
-### ⭐ La regola c'era già: qui cambia solo dove vive
+### ⭐ La regola vive nel database, e in nessun altro posto
 
-Non è una restrizione nuova. Il backend la applicava già (`elimina_ordine`,
-`elimina_ddt`, `elimina_reso`, `elimina_preventivo`: stato iniziale e zero righe
-attive; `elimina_offerta`: il solo stato). Da quando la regola è nel database il
-backend non la ripete: riporta la frase del database (Tid, 2026-11-08: «perché
-ripetere la regola»).
-
-Il problema era che viveva **solo lì**. La rispetta chi passa da quei servizi, e
-la salta chiunque altro: una funzione del database, uno script di bonifica, una
-riconciliazione, un backend futuro.
+Il backend non la ripete: riporta la frase del database. Una regola scritta solo
+nei servizi la rispetta chi passa da quei servizi, e la salta chiunque altro: una
+funzione del database, uno script di bonifica, una riconciliazione.
 
 > Una regola applicata da chi la conosce non è una regola: è una consuetudine.
-
-È scesa nel database in due tempi, per decisione di Tid:
-
-* **2026-08-26**: la metà «in bozza», per ordine e DDT;
-* **2026-11-06**: la metà «vuota», e reso e contratto. Un reso confermato si
-  cancellava lasciando orfani i suoi movimenti di magazzino; il contratto non
-  aveva nessuna regola, e prende quella delle altre testate (scartata
-  l'alternativa «il contratto non si cancella mai, solo l'annullo»);
-* **2026-11-08**: preventivo, offerta e commessa. Un preventivo accettato si
-  cancellava con un `DELETE` diretto, e un'offerta in bozza si portava via le sue
-  eccezioni. La regola è una per tutti i documenti di vendita.
 
 ---
 
@@ -75,6 +65,15 @@ righe disattivate si elimina, e quelle righe la seguono nella cascata.
 
 ---
 
+### La bozza di una mail con una storia non si cancella
+
+La mail non ha righe, ma può avere **tentativi di invio** nel registro: una bozza
+torna tale anche dopo un invio fallito. Allora ha una storia, e si annulla. La
+chiave esterna del registro rifiuterebbe comunque; il guard dice prima il perché,
+e quanti sono i tentativi.
+
+---
+
 ### ⭐ Lo stato in cui si nasce lo dice il vocabolario
 
 La bozza non è un codice scritto qui: è lo **stato iniziale** del vocabolario
@@ -91,8 +90,8 @@ bozza nel suo ramo.
 Quando nasce una revisione, l'offerta madre diventa **superata**. Se la
 revisione, ancora bozza vuota, viene eliminata, la madre torna nello stato
 d'emissione, come quando la revisione si annulla: lo fa
-[`trgfn_offerte_commerciali_rientro_padre`](/dbzero/vendite/funzioni/trgfn_offerte_commerciali_rientro_padre)
-(2026-11-08). La madre, invece, non è mai una bozza, e non si elimina.
+[`trgfn_offerte_commerciali_rientro_padre`](/dbzero/vendite/funzioni/trgfn_offerte_commerciali_rientro_padre).
+La madre, invece, non è mai una bozza, e non si elimina.
 
 ---
 
@@ -101,11 +100,9 @@ d'emissione, come quando la revisione si annulla: lo fa
 Un contratto può dichiarare il suo **contratto precedente**
 (`parent_contratto_id`). Il precedente non si elimina finché qualche contratto
 lo dichiara, nemmeno se è una bozza vuota: i successori perderebbero il
-riferimento da cui nascono, senza che nessuno se ne accorga (Tid, 2026-11-07).
+riferimento da cui nascono, senza che nessuno se ne accorga.
 
-A rifiutare è la **chiave esterna** `fk_contratti_parent`, che dal 2026-11-07 è
-`ON DELETE NO ACTION`: prima era `SET NULL`, e staccava i successori in silenzio.
-Il guard dice prima il perché, con lo stesso predicato della FK e il numero dei
+A rifiutare è la **chiave esterna** `fk_contratti_parent`. Il guard dice prima il perché, con lo stesso predicato della FK e il numero dei
 successori. È la stessa coppia del fulfillment delle righe: la FK è la
 protezione, il guard la frase.
 
@@ -118,8 +115,8 @@ evidente.
 
 Le righe di documento sono in `ON DELETE CASCADE` dalla loro testata. In un
 `BEFORE DELETE` di riga innescato da un cascade **la testata risulta già
-cancellata** — verificato il 2026-08-26 con tabelle temporanee: in un `DELETE`
-diretto sulla riga la testata si vede, in un cascade no.
+cancellata**: in un `DELETE` diretto sulla riga la testata si vede, in un cascade
+no.
 
 Il guard di riga non può quindi leggerne lo stato, e la sua unica risposta
 corretta è *«di questo risponde la testata»*. Senza un guard **sulla** testata,
@@ -127,9 +124,7 @@ cancellare il documento diventerebbe il modo di cancellare le righe di un
 documento chiuso senza che nessuno abbia controllato niente.
 
 ⭐ **I due guard sono una coppia.** Togliendone uno, l'altro non diventa più
-debole: diventa **aggirabile**. Il montaggio lo presidiano il test 10 di
-`test-delete-righe-documento-bozza-v1` e il test 1 di
-`test-delete-testate-solo-bozza-vuota-v1`.
+debole: diventa **aggirabile**.
 
 ---
 
@@ -178,12 +173,13 @@ iniziale. Su un verbo distruttivo il default è il no.
 | Codice | Classe | Quando |
 | --- | --- | --- |
 | `E_DELETE_DOC_NON_BOZZA` | `CONFLITTO_STATO` | il documento non è più in bozza |
-| `E_DELETE_DOC_CON_RIGHE` | `CONFLITTO_STATO` | il documento è in bozza ma ha ancora del contenuto: righe o eccezioni attive, attività o documenti collegati. Un codice solo per tutti i documenti (Tid, 2026-11-08): il documento lo nomina l'etichetta |
+| `E_DELETE_DOC_CON_RIGHE` | `CONFLITTO_STATO` | il documento è in bozza ma ha ancora del contenuto: righe o eccezioni attive, attività o documenti collegati. Un codice solo per tutti i documenti: il documento lo nomina l'etichetta |
 | `E_DELETE_CONTRATTO_CON_SUCCESSIVI` | `CONFLITTO_STATO` | il contratto è il precedente di altri contratti |
+| `E_DELETE_EMAIL_CON_TENTATIVI` | `CONFLITTO_STATO` | la bozza di una mail ha già dei tentativi di invio |
 | `E_DOC_TIPO_NON_GESTITO` | `TECNICO` | il trigger è montato su una tabella che la funzione non conosce |
 
 * **Nei segnaposti va l'etichetta del documento** (e, per la bozza, il suo
-  stato; per il contratto precedente, il numero dei successori): sono le cose che servono a capire il rifiuto e che cosa fare. Nessun
+  stato; per il contratto precedente, il numero dei successori; per la mail, quello dei tentativi): sono le cose che servono a capire il rifiuto e che cosa fare. Nessun
   nome di tabella, nessun id di riga: quelli viaggiano nel contesto.
 * **Nessuna chiave `campo` nel contesto**: su un `CONFLITTO_STATO` non c'è nessun
   campo da accendere in un form, è la *situazione* a non consentire
@@ -202,11 +198,27 @@ iniziale. Su un verbo distruttivo il default è il no.
   il collegamento è sbagliato si corregge prima sui successori.
 * **L'indice della FK** (`ix_contratti_parent_contratto_id`, parziale
   `IS NOT NULL`) lo governa `dbops.fk_index_policy`: guard e controllo
-  referenziale cercano i successori a ogni cancellazione di un contratto. Se è appena stato emesso per
-  sbaglio e il suo stato lo consente, si riporta in bozza.
+  referenziale cercano i successori a ogni cancellazione di un contratto.
 
-> 📎 changeSet `20260826-22` (ordine e DDT, insieme a `20260826-20` e
-> `20260826-21`), `20260925-72` (la bozza email), `20261106-88` … `20261106-91`
-> (la bozza vuota, reso e contratto, il contratto precedente), `20261109-25` …
-> `20261109-27` (preventivo, offerta e commessa; lo stato iniziale dal
-> vocabolario; la revisione d'offerta cancellata).
+---
+
+### Test
+
+* `db/pgtap/vendite/test-delete-testate-solo-bozza-vuota-v1.sql` — i sette documenti: lo stato, il contenuto, la cascata, il montaggio.
+* `db/pgtap/vendite/test-delete-righe-documento-bozza-v1.sql` — la coppia col guard di riga.
+* `db/pgtap/config/test-email-guard-solo-bozza.sql` — la bozza della mail.
+
+---
+
+### Note di migrazione
+
+* 2026-08-26 — nasce con la metà «in bozza», per ordine e bolla; il 2026-09-25 si aggiunge la bozza della mail. Prima la regola stava solo
+  nel backend.
+* 2026-11-06 — entra la metà «vuota», con il reso e il contratto. Un reso confermato si cancellava lasciando orfani i suoi movimenti di
+  magazzino.
+* 2026-11-07 — la chiave verso il contratto precedente rifiuta la cancellazione; prima staccava i successori in silenzio.
+* 2026-11-08 — entrano preventivo, offerta e commessa, e lo stato iniziale si legge dal vocabolario.
+
+---
+
+{% include-markdown "signature-core.md" %}

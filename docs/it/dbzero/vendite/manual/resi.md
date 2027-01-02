@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `vendite.resi`
 
-> **Ultimo aggiornamento**: 25 dicembre 2026
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
 > 👀 **Vedi anche**
 >
@@ -97,8 +97,8 @@ Dev'essere un magazzino della stessa azienda del reso, e dopo la conferma non ca
 (`E_RESO_MAGAZZINO_INCOERENTE`, `E_RESO_MAGAZZINO_IMMUTABILE`). È obbligatorio alla conferma solo
 se il reso fa rientrare merce. Se il magazzino della bolla nel frattempo è stato
 [ritirato](/dbzero/magazzino/tabelle/magazzini), il reso nasce senza, e chi lo fa sceglie dove
-mettere la merce; e un reso confermato lì non si annulla più, finché il magazzino resta ritirato
-(`E_MAG_MAGAZZINO_RITIRATO`).
+mettere la merce. Un reso confermato in un magazzino poi ritirato non si annulla: un magazzino ritirato
+è vuoto, quindi la merce da stornare non c'è più (`E_RESO_ANNULLO_MERCE_USCITA`).
 
 **Che cosa rientra** — i rientri, sotto le righe
 ([vendite.resi_righe_rientri](/dbzero/vendite/tabelle/resi_righe_rientri)). Il reso non sceglie di
@@ -122,6 +122,34 @@ reso confermato; l'annullo di una bozza chiede solo il permesso sul reso (guida
 
 Se un reso confermato restasse senza carico, lo segnala il presidio
 [dbops.vw_resi_confermati_senza_carico](/dbzero/dbops/views/vw_resi_confermati_senza_carico).
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+**Le righe possono non essere della bolla che il reso dichiara.** La testata dice da quale bolla il reso
+nasce, ogni riga nomina la sua riga di bolla, e nessun controllo del database impone che siano la stessa
+bolla: lo fa il backend. Cliente, azienda e stato della bolla seguono la testata; la merce che rientra e la
+fattura da rettificare seguono la riga. (RE-1)
+
+---
+
+### Codici errore
+
+* `E_RESO_SORGENTE_NON_DDT`, `E_DOC_CLIENTE_DIVERSO_DA_SORGENTE`, `E_DOC_SORGENTE_NON_TROVATA` — la provenienza e il cliente.
+* `E_RESO_DDT_NON_CONSEGNATO`, `E_RESO_DA_DDT_TRASFERIMENTO` — la bolla non genera un reso.
+* `E_DOC_SORGENTE_FUORI_BOZZA`, `E_RESO_MAGAZZINO_IMMUTABILE` — la testata è ferma fuori bozza.
+* `E_RESO_MAGAZZINO_INCOERENTE` — il magazzino è di un'altra azienda.
+* `E_DOC_STATO_SOLO_DAL_VERBO`, `E_STATO_RESO_TRANSIZIONE_NON_VALIDA` — lo stato si cambia solo dalle operazioni, e solo lungo la matrice.
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-resi-motore-v1.sql` — il giro completo del reso.
+* `db/pgtap/vendite/test-sorgente-testate-bolle-resi-v1.sql` — la provenienza.
+* `db/pgtap/magazzino/test-reso-carico-v1.sql` — il magazzino proposto e la merce che rientra.
+* `db/pgtap/rls/test-rls-resi-ef-whitelist-write.sql` — il perimetro.
 
 ---
 

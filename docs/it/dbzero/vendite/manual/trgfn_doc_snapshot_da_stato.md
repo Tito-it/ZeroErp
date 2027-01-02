@@ -1,6 +1,6 @@
-## 📘 Documentazione Concettuale – Funzione `vendite.trgfn_doc_snapshot_da_stato()`
+## 📘 Documentazione Concettuale – Trigger function `vendite.trgfn_doc_snapshot_da_stato`
 
-> **Ultimo aggiornamento**: 14 novembre 2026
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
 > 👀 **Vedi anche**
 >
@@ -24,10 +24,7 @@ leggere un'altra tabella.
 | `vendite.contratti` | `is_abortito_snapshot`, `is_draft_snapshot` | `config.stati_doc_contratti.is_abortito`, `iniziale` (la bozza è lo stato iniziale) | la colonna `GENERATED` `partecipa_overlap_snapshot` (anti-sovrapposizione) e `uq_contratti_sorgente_offerta` |
 | `vendite.ordini` | `is_abortito_snapshot` | `config.stati_doc_ordini.is_abortito` | `uq_ordini_v_sorgente_offerta` |
 
-⭐ È un building block per la **regola del 2**: la prima copia era
-`trgfn_contratti_sync_is_abortito_snapshot` (contratto); la seconda serviva
-all'ordine, per l'indice «un'offerta genera al più un ordine **vivo**». Alla
-seconda si è estratto, e la copia del contratto si è ritirata.
+⭐ È un blocco comune: la stessa copia serve al contratto e all'ordine, e un documento nuovo la monta con i suoi argomenti.
 
 Sui due documenti lo snapshot di abortito regge la stessa regola: gli indici unici
 sulla provenienza da un'offerta (`uq_contratti_sorgente_offerta`,
@@ -66,8 +63,7 @@ tocca lo stato, rompe anti-sovrapposizione e unicità **senza nessun errore**.
 
 Montato `BEFORE INSERT OR UPDATE`, **senza** `UPDATE OF stato`: ricalcola gli
 snapshot a ogni scrittura. Un `UPDATE` che scrive `is_abortito_snapshot` a mano
-viene riportato al valore dello stato. La copia del contratto era `UPDATE OF
-stato_doc_contratto_id` e lasciava quella porta aperta.
+viene riportato al valore dello stato: montato sul solo cambio dello stato, lascerebbe quella porta aperta.
 
 ---
 
@@ -106,11 +102,10 @@ ammette uno stato inesistente.
 
 * 2026-10-11 — estratto come building block dalla copia del contratto
   (`trgfn_contratti_sync_is_abortito_snapshot`) quando serviva anche all'ordine
-  (brief-db-annullo-documento-con-legami, D-6).
+  con l'indice «un'offerta genera al più un ordine vivo».
 * 2026-11-06 — gli indici che lo snapshot serve diventano `uq_contratti_sorgente_offerta` e
   `uq_ordini_v_sorgente_offerta`, sulla provenienza `sorgente_*`, al posto di
-  `uq_contratti_offerta_id` e `uq_ordini_v_documento_origine_offerta`
-  (brief-db-sorgente-documento-e-riga).
+  `uq_contratti_offerta_id` e `uq_ordini_v_documento_origine_offerta`.
 
 ---
 

@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/vendite/manual/fn_dichiara_lotto_inviato.md" %}
 # ⚙️ Funzione `fn_dichiara_lotto_inviato`
 
 ```sql

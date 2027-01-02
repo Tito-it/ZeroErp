@@ -1,35 +1,35 @@
 ## 📘 Documentazione Concettuale – Trigger function `vendite.trgfn_commesse_guard_chiave_immutabile`
 
-> **Ultimo aggiornamento**: 25 novembre 2026
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
 > 👀 **Vedi anche**
 >
 > Approfondimento tabelle:
 >
-> * [vendite.commesse](/dbzero/vendite/tabelle/commesse) · [vendite.attivita_fatturabili](/dbzero/vendite/tabelle/attivita_fatturabili) — la commessa e le attività collegate
+> * [vendite.commesse](/dbzero/vendite/tabelle/commesse) — la tabella su cui è montato
+> * [vendite.commesse_attivita](/dbzero/vendite/tabelle/commesse_attivita) — le righe che rendono ferma la chiave
 >
 > Approfondimento funzioni:
 >
-> * [vendite.fn_get_or_create_commessa](/dbzero/vendite/funzioni/fn_get_or_create_commessa) — costruisce la chiave a 10 dimensioni
+> * [vendite.fn_get_or_create_commessa](/dbzero/vendite/funzioni/fn_get_or_create_commessa) — costruisce la chiave, di undici elementi
 > * [vendite.fn_resolve_termini_pagamento](/dbzero/vendite/funzioni/fn_resolve_termini_pagamento) — legge le condizioni dalla commessa
 > * [vendite.fn_porta_reset_lotto_aperta](/dbzero/vendite/funzioni/fn_porta_reset_lotto_aperta) — la porta del reset del lotto: la GUC e il proprietario
 
 ---
+
 ### 🎯 Scopo Principale
 
 Impedisce di modificare le **condizioni di pagamento** di una commessa
 (`termine_pagamento_id`, `modalita_pagamento_id`) quando la commessa **ha già
 attività collegate**.
 
-Codice: **`E_COMMESSA_CHIAVE_IMMUTABILE` (576)**.
-
 ---
 
 ### 🔑 Perché quelle due colonne sono «chiave»
 
-Dalla decisione D-R, termine e modalità sono **elementi della chiave di
-raggruppamento** di `fn_get_or_create_commessa` — che da allora ha **10
-dimensioni**. Due documenti con condizioni diverse aprono commesse diverse.
+Termine e modalità sono due degli undici **elementi della chiave di
+raggruppamento** di `fn_get_or_create_commessa`. Due documenti con condizioni
+diverse aprono commesse diverse.
 
 Cambiarle a posteriori su una commessa che ha già raccolto lavoro significa
 **spostare sotto una chiave nuova ciò che era stato raggruppato sotto quella
@@ -58,11 +58,8 @@ che non cambia nulla non deve fallire.
 Il trigger si sveglia **solo** quando quelle due colonne sono nell'elenco
 dell'`UPDATE`. Tutto il resto della commessa resta liberamente modificabile.
 
-⚠️ È anche ciò che ha reso sicuro introdurlo: verificato che **nessuno scrittore
-esistente e nessun pgTAP** tocchi quelle due colonne — erano nate il giorno prima
-— quindi sugli `UPDATE` già in circolazione (`fn_cambia_stato_commessa`, i test su
-`commesse`) il guard **non si sveglia**. Un guard restrittivo si introduce dopo
-aver misurato chi passa di lì, non prima.
+⭐ Il perimetro è stretto per prudenza: gli aggiornamenti che già girano sulla commessa, come il cambio di
+stato, non nominano quelle due colonne e non svegliano il guard.
 
 ---
 
@@ -73,10 +70,9 @@ Il guard lascia passare la scrittura quando la **porta del reset del lotto** è 
 risponde sì solo se la GUC `zeroerp.maintenance_reset_lotto_draft` è accesa **e** chi scrive è il
 proprietario della tabella.
 
-La GUC la accende solo la pulizia del lotto,
-[`vendite.fn_cleanup_fatture_by_ids`](/dbzero/vendite/funzioni/fn_cleanup_fatture_by_ids), riservata
-al proprietario, e la spegne prima di uscire: la porta è aperta solo mentre la pulizia lavora. ⛔ Per
-l'applicazione la porta è sempre chiusa: accendere la GUC da sé e scrivere diretta non apre niente.
+La aprono solo funzioni che girano coi diritti del proprietario: la pulizia di un lotto, la correzione o
+l'eliminazione di una fattura. ⛔ Per l'applicazione la porta è sempre chiusa: accendere la GUC da sé e
+scrivere diretta non apre niente.
 
 ---
 
@@ -85,13 +81,27 @@ l'applicazione la porta è sempre chiusa: accendere la GUC da sé e scrivere dir
 Il termine «personalizzato» di un documento **non si insegue a valle** risalendo
 dalla fattura alla sorgente: **spacca la commessa alla fonte**.
 
-Misurato prima di decidere: una commessa arriva a **32 sorgenti di 4 tipi**
-(preventivi, ordini, contratti, DDT), e **contratti e DDT non hanno colonne di
-pagamento**. Risalire avrebbe spaccato le fatture per *assenza del campo*, non per
+Una commessa raccoglie documenti di tipi diversi, e **contratti e DDT non hanno colonne di
+pagamento**. Risalire spaccherebbe le fatture per *assenza del campo*, non per
 una scelta di qualcuno.
 
 Decidendo alla fonte, la divergenza si vede al push. Questo guard è ciò che
 impedisce di annullarla dopo.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+* **Gli altri elementi della chiave.** Con le attività dentro restano modificabili il tipo di commessa, la politica
+  di fatturazione, la fatturazione immediata, la priorità operativa, il periodo di competenza e l'utility. La ragione
+  del guard, non spostare sotto una chiave nuova ciò che è già raggruppato, vale anche per loro. Azienda e billing
+  account hanno un guard che li tiene coerenti fra loro, non fermi (CO-10).
+
+---
+
+### Codici errore
+
+* `E_COMMESSA_CHIAVE_IMMUTABILE` — si cambia una condizione di pagamento su una commessa con attività.
 
 ---
 
@@ -104,6 +114,7 @@ impedisce di annullarla dopo.
 
 ### Note di migrazione
 
+* 2026-08-01 — nasce quando le condizioni di pagamento entrano nella chiave della commessa.
 * 2026-11-25 — la porta del reset si legge da `vendite.fn_porta_reset_lotto_aperta` e chiede anche
   il proprietario; prima bastava la GUC, che l'applicazione poteva accendere da sé
   (brief-db-porte-aperte-dalla-sola-guc, giro 1-7).

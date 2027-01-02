@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/vendite/manual/fn_origine_prezzo_ammessa.md" %}
 # ⚙️ Funzione `fn_origine_prezzo_ammessa`
 
 ```sql

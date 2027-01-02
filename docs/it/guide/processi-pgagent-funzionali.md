@@ -1,6 +1,6 @@
 # Guida — Processi pgAgent funzionali
 
-> **Ultimo aggiornamento**: 16 dicembre 2026
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
 > Destinatari: sviluppatori database, backend, analisti funzionali
 >
@@ -65,13 +65,13 @@ corretta.
 * **Schedule**: **ogni ora, al minuto 5**, anche se il nome dice «daily». Il giorno di una scadenza è quello dell'azienda (`script.fn_data_operativa()`, nel suo fuso), non l'orologio del server: la prima sveglia dopo la mezzanotte dell'azienda accoda il lavoro, le altre del giorno lo trovano già accodato o fatto e non accodano niente. Semantica `valido_al` = ultimo giorno **incluso**. Lo step parte solo se `maintenance.fn_sveglia_accesa('chiusura_scadenze_daily')` è vero.
 * **Classe**: il processo `chiusura_scadenze_daily` del catalogo `dbops.processi` è di classe `DOMINIO`, sul canale `CODA_AUTOMATICA`: tocca i dati delle aziende, e gira con l'identità tecnica di ciascuna dentro la RLS. Per lo stesso motivo il registro dei bersagli ammette solo bersagli `DOMINIO`.
 * **Tabelle attualmente configurate**:
-  * `vendite.contratti` (`tipo_stato=FK`, lookup `config.stati_doc_contratti.codice_interno`, ciclo `DRAFT -> ATTIVO -> CESSATO`; `SOSPESO` fuori scope operativo; sotto la porta: chiude il verbo `vendite.fn_cessa_contratti_scaduti`)
-  * `vendite.preventivi` (`tipo_stato=FK`, lookup `config.stati_doc_preventivi.codice_interno`, `EMESSO -> SCADUTO` sulla colonna `validita_al`; sotto la porta: chiude il verbo `vendite.fn_chiudi_preventivi_scaduti`; dal 31-10-2026, brief-db-scadenza-preventivi)
+  * `vendite.contratti` (`tipo_stato=FK`, lookup `config.stati_doc_contratti.codice_interno`, ciclo `DRAFT -> ATTIVO -> CESSATO`; sotto la porta: chiude il verbo `vendite.fn_cessa_contratti_scaduti`)
+  * `vendite.preventivi` (`tipo_stato=FK`, lookup `config.stati_doc_preventivi.codice_interno`, `EMESSO -> SCADUTO` sulla colonna `validita_al`; sotto la porta: chiude il verbo `vendite.fn_chiudi_preventivi_scaduti`)
 * **La versione di listino non c'è**: che sia finita lo dice la sua fine validità, senza un cambio di stato.
 * **Pre-check**: prima di chiudere la fn verifica la classe del bersaglio, l'esistenza di schema/tabella/colonne, il verbo dichiarato (o la sua assenza sotto la porta) e, per FK, la tabella di lookup e i codici. Errore tipato `E_AUTOMAZIONE_CHIUSURA_CONFIG_INVALIDA` in caso di config invalida (no exec parziale).
 * **Idempotenza**: la query seleziona solo righe ancora attive con `valido_al` scaduto; esecuzioni ripetute nella stessa giornata sono no-op.
 * **Interazione con guard tabella-specifici**: i due bersagli di oggi si chiudono col loro verbo, che passa dalla porta del modello; il ramo `UPDATE` diretto attraversa i guard di transizione della tabella. La scadenza si confronta con `script.fn_data_operativa()`, non con `CURRENT_DATE`. Nessun bypass, nessun GUC, nessun privilegio elevato: la funzione è `SECURITY INVOKER` e chiude solo ciò che vede l'identità dell'azienda.
-* **Effetto sulla UX**: fra `PATCH valido_al = oggi` e la prima sveglia dopo la mezzanotte dell'azienda (più il tempo del drenatore della coda) lo stato del contratto resta `ATTIVO`. L'**applicabilita' operativa** (resolver prezzi, lookup contratti operativi) e' gia' scaduta perche' basata su `validita @> data`, non sullo stato.
+* **Effetto sulla UX**: fra `PATCH valido_al = oggi` e la prima sveglia dopo la mezzanotte dell'azienda (più il tempo del drenatore della coda) lo stato del contratto resta `ATTIVO`. Per i giorni dopo la fine il contratto non da' comunque piu' prezzi: la ricerca chiede che il suo periodo contenga la data del documento. ⚠️ Chiede pero' anche che sia attivo in quel momento: dopo la chiusura un contratto `CESSATO` non da' piu' il prezzo nemmeno ai documenti datati quando valeva.
 * **SQL dinamico sicuro**: `format(%I)` per identificatori, `format(%L)` per valori. I codici nella config sono comunque amministrativamente controllati (Liquibase seed).
 * **Audit**: a giro finito `fn_apply_chiusura_scadenze` scrive una riga in `dbops.audit_log` con `dbops.fn_audit_log_once`, status `OK`, con il riepilogo nei `params`. La scrittura è best-effort: se fallisce l'errore si inghiotte, e il riepilogo arriva comunque all'handler, che lo scrive nel risultato del lavoro di coda.
 * **Migration job**: [85_pgagent/20260905-25-replace-pgagent-job-chiusura-scadenze-accoda-mctit.yaml](/migrations_v2/85_pgagent/20260905-25-replace-pgagent-job-chiusura-scadenze-accoda-mctit.yaml).

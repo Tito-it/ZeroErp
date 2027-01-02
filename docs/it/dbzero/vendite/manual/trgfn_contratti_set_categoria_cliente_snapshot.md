@@ -1,66 +1,56 @@
-## 📘 Documentazione Concettuale – Funzione `vendite.trgfn_contratti_set_categoria_cliente_snapshot()`
+## 📘 Documentazione Concettuale – Trigger function `vendite.trgfn_contratti_set_categoria_cliente_snapshot`
 
-> **Ultimo aggiornamento**: 14 novembre 2026
-
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-Approfondimento tabelle:
-> • [vendite.contratti](/dbzero/vendite/tabelle/contratti)
-> • [anagrafiche.billing_account](/dbzero/anagrafiche/tabelle/billing_account)
+> Approfondimento tabelle:
 >
-Approfondimento funzioni:
-> • [vendite.trgfn_doc_testata_lock_fuori_bozza](/dbzero/vendite/funzioni/trgfn_doc_testata_lock_fuori_bozza) — il lock che congela la categoria fuori bozza
+> * [vendite.contratti](/dbzero/vendite/tabelle/contratti) — la tabella su cui è montato
+> * [anagrafiche.billing_account](/dbzero/anagrafiche/tabelle/billing_account) — la categoria di partenza
+>
+> Approfondimento funzioni:
+>
+> * [vendite.trgfn_doc_testata_lock_fuori_bozza](/dbzero/vendite/funzioni/trgfn_doc_testata_lock_fuori_bozza) — il lucchetto che ferma la categoria fuori bozza
 
 ---
+
 ### 🎯 Scopo Principale
 
-Alla **nascita** del contratto riempie `categoria_cliente_id_snapshot`, copiandola dal billing
-account, se chi crea non l'ha passata. Un valore passato esplicitamente non viene toccato.
-
-È lo schema classico dello snapshot: il valore si prende dall'anagrafica una volta sola, poi
-diventa un fatto del contratto. Se il cliente viene riclassificato l'anno dopo, il contratto
-già attivo continua a valere sulle condizioni con cui è stato firmato.
+Alla nascita di un contratto copia la categoria del cliente dal billing account, se chi crea non l'ha indicata.
 
 ---
 
-### Aggancio
+### ⭐ Una fotografia
 
-Trigger `trg_contratti_a10_set_categoria_cliente_snapshot_ins` — fase `_a10_`, `BEFORE INSERT` su
-`vendite.contratti`.
+Il valore si prende dall'anagrafica una volta sola, poi è un fatto del contratto. Se il cliente viene riclassificato l'anno dopo, il contratto già attivo continua a valere sulle condizioni con cui è stato firmato.
 
----
-
-### Chi congela la categoria
-
-Non questa funzione. In bozza la categoria si cambia: la riclassificazione del billing account
-mentre il contratto si prepara è legittima. Fuori bozza (`ATTIVO`, `CESSATO`, `ANNULLATO`) la
-blocca il **lock della testata** (`trg_contratti_a05_lock_fuori_bozza_upd`), che la elenca fra le
-colonne delle condizioni, senza eccezioni di stato: il rifiuto è `E_DOC_CONDIZIONI_FUORI_BOZZA`.
-La bozza è lo stato iniziale del vocabolario.
-
-Fino al 14 novembre 2026 lo diceva anche un ramo `UPDATE` di questa funzione, con
-`E_CONTRATTO_CATEGORIA_SNAPSHOT_IMMUTABILE`: una seconda copia della regola, che non parlava mai
-perché il lock arriva prima (`a05` prima di `a10`). È stato ritirato, e il codice resta a catalogo
-con `obsoleto_dal`.
-
-⚠️ Il lock guarda la colonna del **contratto**, non quella del billing account: dopo una
-riclassificazione BA e contratto dicono cose diverse, ed è voluto. Per il contratto vale la sua.
+Dopo una riclassificazione billing account e contratto dicono quindi cose diverse, ed è voluto: per il contratto vale la sua.
 
 ---
 
-### ⚠️ Se il billing account non ha categoria, lo snapshot nasce vuoto
+### Chi la ferma
 
-Il valore viene copiato così com'è: se il BA ha `categoria_cliente_id` nulla, lo snapshot resta
-`NULL`, senza errori. Fuori bozza il lock impedisce di correggerlo, perché anche passare da `NULL` a
-un valore è un cambio: la finestra per rimediare è la bozza.
+Non questa funzione, che lavora solo alla nascita. In bozza la categoria si cambia: una riclassificazione mentre il contratto si prepara è legittima. Fuori bozza la ferma il lucchetto della testata, con le altre condizioni (`E_DOC_CONDIZIONI_FUORI_BOZZA`).
+
+---
+
+### ⚠️ Se il billing account non ha categoria, resta vuota
+
+Il valore si copia così com'è, senza errori. Fuori bozza non si può più rimediare, perché anche riempire un vuoto è un cambio: la finestra per farlo è la bozza.
 
 ---
 
 ### Test
 
-* `db/pgtap/vendite/test-contratto-stati-dal-vocabolario-v1.sql` — la categoria si cambia in bozza e
-  non fuori (parla il lock), anche con la marca `iniziale` spostata; il trigger è solo
-  `BEFORE INSERT`; alla nascita la categoria viene dal billing account.
+* `db/pgtap/vendite/test-contratto-stati-dal-vocabolario-v1.sql` — la copia alla nascita; la categoria si cambia in bozza e non fuori.
+
+---
+
+### Note di migrazione
+
+* 2026-11-14 — si ritira il ramo che fermava la categoria fuori bozza: era una seconda copia del lucchetto, che parla prima. Il suo codice, `E_CONTRATTO_CATEGORIA_SNAPSHOT_IMMUTABILE`, resta a catalogo come obsoleto
+  (brief-db-stati-documento-dal-vocabolario).
 
 ---
 

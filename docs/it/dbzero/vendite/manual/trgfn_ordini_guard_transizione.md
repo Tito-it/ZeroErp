@@ -1,116 +1,118 @@
-## 📘 Documentazione Concettuale – Funzione `vendite.trgfn_ordini_guard_transizione()`
+## 📘 Documentazione Concettuale – Trigger function `vendite.trgfn_ordini_guard_transizione`
 
-> **Ultimo aggiornamento**: 14 novembre 2026
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
 > 👀 **Vedi anche**
 >
-Approfondimento tabelle:
-> [vendite.ordini](/dbzero/vendite/tabelle/ordini)
-> [vendite.ordini_righe](/dbzero/vendite/tabelle/ordini_righe)
-> [config.stati_doc_ordini](/dbzero/config/tabelle/stati_doc_ordini)
-> [config.transizioni_stati_ordini](/dbzero/config/tabelle/transizioni_stati_ordini)
-> [config.messaggi_errore](/dbzero/config/tabelle/messaggi_errore)
+> Approfondimento tabelle:
 >
-Approfondimento funzioni:
-> [script.fn_log_and_raise_error](/dbzero/script/funzioni/fn_log_and_raise_error)
-> [script.fn_available_actions_ordine](/dbzero/script/funzioni/fn_available_actions_ordine)
-> [`script.fn_check_ordine_annullabile`](/dbzero/script/funzioni/fn_check_ordine_annullabile) — Regola 3
-> [`script.fn_check_ordine_confermabile`](/dbzero/script/funzioni/fn_check_ordine_confermabile) — Regola 4
-> [`script.fn_check_prezzi_autorizzati`](/dbzero/script/funzioni/fn_check_prezzi_autorizzati) — Regola 5
+> * [vendite.ordini](/dbzero/vendite/tabelle/ordini) — la tabella su cui è montata
+> * [config.transizioni_stati_ordini](/dbzero/config/tabelle/transizioni_stati_ordini) — i passaggi ammessi
+> * [config.stati_doc_ordini](/dbzero/config/tabelle/stati_doc_ordini) — che cosa vuol dire ogni stato
 >
-Pattern correlato (domini gemelli):
-> [vendite.trgfn_preventivi_guard_transizione](/dbzero/vendite/funzioni/trgfn_preventivi_guard_transizione)
-> [vendite.trgfn_offerte_commerciali_guard_transizione](/dbzero/vendite/funzioni/trgfn_offerte_commerciali_guard_transizione)
+> Approfondimento funzioni:
+>
+> * [script.fn_available_actions_ordine](/dbzero/script/funzioni/fn_available_actions_ordine) — i pulsanti, dalle stesse regole
+> * [script.fn_check_ordine_annullabile](/dbzero/script/funzioni/fn_check_ordine_annullabile) — che cosa vieta l'annullo
+> * [script.fn_check_ordine_confermabile](/dbzero/script/funzioni/fn_check_ordine_confermabile) — che cosa vieta la conferma
+> * [script.fn_check_prezzi_autorizzati](/dbzero/script/funzioni/fn_check_prezzi_autorizzati) — i prezzi in attesa o rifiutati
+> * [vendite.fn_cambia_stato_ordine](/dbzero/vendite/funzioni/fn_cambia_stato_ordine) — il verbo dell'operatore, che controlla il permesso
+> * [vendite.fn_ordine_proietta_stato_evasione](/dbzero/vendite/funzioni/fn_ordine_proietta_stato_evasione) — il verbo di processo
+> * [vendite.trgfn_preventivi_guard_transizione](/dbzero/vendite/funzioni/trgfn_preventivi_guard_transizione) — la gemella del preventivo
+> * [vendite.trgfn_offerte_commerciali_guard_transizione](/dbzero/vendite/funzioni/trgfn_offerte_commerciali_guard_transizione) — la gemella dell'offerta
+>
+> Guide:
+>
+> * [Gestione ordini](/guide/gestione-ordini) — il ciclo di vita dell'ordine
+
+---
 
 ### 🎯 Scopo Principale
 
-La trigger function **`vendite.trgfn_ordini_guard_transizione()`** giudica ogni cambio di
-stato dell'ordine di vendita. La monta il trigger `trg_ordini_a10_guard_transizione_upd`
-(`BEFORE UPDATE OF stato_doc_ordine_id`), dopo la porta
-(`trg_ordini_a05_stato_solo_dal_verbo_upd`): lo stato lo scrivono solo i verbi
-dell'ordine, e qui si decide se il passaggio si può fare.
+Giudica ogni cambio di stato di un ordine: decide se il passaggio si può fare, e solleva il motivo se no.
 
-Il grafo lo legge dalla matrice `config.transizioni_stati_ordini`, e il **significato**
-degli stati dal vocabolario `config.stati_doc_ordini`: lo stato iniziale (`iniziale`), lo
-stato di emissione (`emissione`) e lo stato di annullo (`is_abortito`). Nessun codice di
-stato è scritto nel corpo: i codici vanno solo nel contesto degli errori. Le regole sono
-le stesse con cui [`script.fn_available_actions_ordine`](/dbzero/script/funzioni/fn_available_actions_ordine)
-spegne i pulsanti, quindi il pulsante e il guard non possono dire cose diverse.
+Chi può scrivere lo stato lo decide prima la porta: solo i verbi. Qui si decide se **quel** passaggio, su **quell'**ordine, è lecito. Il permesso dell'operatore non si guarda qui: lo controlla il verbo.
 
 ---
 
-### Regole applicate
+### Le cinque regole
 
-| # | Quando | Regola | Errore |
-|---|--------|--------|--------|
-| 1 | sempre | la coppia (partenza, destinazione) esiste attiva in `config.transizioni_stati_ordini` | `E_ORDINE_TRANSIZIONE_NON_AMMESSA` |
-| 2 | dallo stato iniziale allo stato di emissione | l'ordine ha almeno una riga **attiva**; nessun vincolo su quantità e prezzo | `E_ORDINE_CONFERMA_SENZA_RIGHE` |
-| 3 | verso lo stato di annullo | il primo motivo di `script.fn_check_ordine_annullabile` | primo motivo (oggi `E_ORD_ANNULLA_CON_DDT`) |
-| 4 | verso lo stato di emissione, **da qualunque partenza** | il primo motivo di `script.fn_check_ordine_confermabile`: una riga attiva che porta un prezzo porta anche l'aliquota | primo motivo (`E_ORDINE_RIGA_IVA_MANCANTE`, `E_ORDINE_CONFERMA_SOLO_ONERI`) |
-| 5 | dallo stato iniziale allo stato di emissione | il primo motivo di `script.fn_check_prezzi_autorizzati`: nessun componente BoM attivo col prezzo in attesa o rifiutato | `E_DOC_PREZZO_PENDENTE` / `E_DOC_PREZZO_RIFIUTATO` |
+| # | Quando | Regola |
+|---|--------|--------|
+| 1 | sempre | il passaggio c'è nella matrice, ed è attivo |
+| 2 | dalla bozza alla conferma | l'ordine ha almeno una riga **attiva**; nessun vincolo su quantità e prezzo |
+| 3 | verso l'annullo | niente a valle lo vieta: una bolla non annullata, una riga di commessa già emessa |
+| 4 | verso la conferma, **da qualunque stato** | c'è almeno una riga di merce fra quelle attive, e ogni riga col prezzo ha l'aliquota |
+| 5 | dalla bozza alla conferma | nessun componente acceso ha il prezzo in attesa o rifiutato |
 
-Col vocabolario di oggi lo stato iniziale è `DRAFT`, quello di emissione `CONFERMATO`,
-quello di annullo `ANNULLATO`.
+Parla il primo motivo; l'elenco completo viaggia nel contesto dell'errore.
 
-### Perché le regole 4 e 5 hanno perimetri diversi
-
-La matrice fa **rientrare** l'ordine nello stato di emissione da `EVASO` e
-`PARZIALMENTE_EVASO`, in automatico, quando l'evasione torna indietro (una bolla
-annullata). Quel rientro non conferma niente di nuovo:
-
-* la **Regola 5** (i prezzi) vale solo dallo stato iniziale. Un prezzo rimasto non
-  autorizzato bloccherebbe il rientro, e con lui l'annullamento a valle;
-* la **Regola 4** (l'aliquota) vale per ogni ingresso nello stato di emissione: protegge il
-  riepilogo IVA, che non sa da dove si arriva.
+Un salvataggio che non cambia lo stato non fa scattare niente.
 
 ---
 
-### La matrice (seed)
+### ⭐ Le regole 4 e 5 hanno perimetri diversi, ed è voluto
 
-| Da | A | Manuale |
-|----|---|:-------:|
-| DRAFT | CONFERMATO | sì (conferma) |
-| DRAFT | ANNULLATO | sì (annulla) |
-| CONFERMATO | ANNULLATO | sì (annulla) |
-| CONFERMATO | PARZIALMENTE_EVASO, EVASO | no (evasione) |
-| PARZIALMENTE_EVASO | CONFERMATO, EVASO | no (evasione) |
-| EVASO | CONFERMATO, PARZIALMENTE_EVASO | no (evasione) |
+L'ordine **rientra** a confermato da evaso, in automatico, quando una bolla si annulla. Quel rientro non conferma niente di nuovo:
 
-I passaggi non manuali li scrive [`vendite.fn_ordine_proietta_stato_evasione`](/dbzero/vendite/funzioni/fn_ordine_proietta_stato_evasione),
-il verbo di processo dell'ordine.
+* la **regola 5** (i prezzi) vale solo dalla bozza. Un prezzo rimasto non autorizzato bloccherebbe il rientro, e con lui l'annullo della bolla;
+* la **regola 4** (l'aliquota) vale per ogni ingresso: protegge il riepilogo IVA, che non sa da dove si arriva.
 
 ---
 
-### Algoritmo
+### Il significato degli stati sta nel vocabolario
 
-1. **No-op** se lo stato non cambia.
-2. **Una lettura del vocabolario**: i due `codice_interno` (per il contesto), `iniziale`
-   della partenza, `emissione` e `is_abortito` della destinazione.
-3. **Regola 1**, poi le regole 2-5 nell'ordine della tabella. Ognuna solleva il **primo**
-   motivo con `script.fn_raise_primo_motivo_se_presente`, che mette nel contesto l'elenco
-   completo.
-4. `RETURN NEW`.
+Le regole non nominano codici di stato. Leggono dal vocabolario qual è lo stato iniziale, quale l'emissione, quale l'annullo. Oggi sono `DRAFT`, `CONFERMATO` e `ANNULLATO`.
+
+---
+
+### I passaggi
+
+| Da | A | Chi |
+|----|---|-----|
+| `DRAFT` | `CONFERMATO` | l'operatore: conferma |
+| `DRAFT`, `CONFERMATO` | `ANNULLATO` | l'operatore: annulla |
+| `CONFERMATO` | `PARZIALMENTE_EVASO`, `EVASO` | il processo: una bolla |
+| `PARZIALMENTE_EVASO` | `CONFERMATO`, `EVASO` | il processo |
+| `EVASO` | `CONFERMATO`, `PARZIALMENTE_EVASO` | il processo |
+
+Sono righe di configurazione. Un ordine evaso, anche in parte, non si annulla.
+
+---
+
+### ⭐ Il pulsante e il guard non possono dire due cose diverse
+
+Le regole 3, 4 e 5 stanno in funzioni che elencano i motivi, e le stesse funzioni spengono i pulsanti dell'ordine. Il guard solleva soltanto.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+* **Due frasi dicono una cosa sbagliata.** Il rifiuto della regola 1 mostra l'id dell'ordine al posto dello stato di partenza, e lo stato di partenza al posto della destinazione. Quello della regola 2 mostra l'id al posto del numero dell'ordine. Il
+  rifiuto è giusto, e i valori veri stanno nel contesto dell'errore. (OR-2)
+* **Non sa se un passaggio dell'operatore è arrivato dal processo.** Una bozza portata a confermato dalla proiezione dell'evasione passa, se righe, aliquote e prezzi sono a posto: il permesso lo controlla solo il verbo dell'operatore. (OR-1)
 
 ---
 
 ### Codici errore
 
-| Codice | id | Quando |
-|--------|----|--------|
-| `E_ORDINE_TRANSIZIONE_NON_AMMESSA` | 470 | il passaggio non è nella matrice, o non è attivo |
-| `E_ORDINE_CONFERMA_SENZA_RIGHE` | 471 | dallo stato iniziale allo stato di emissione, senza righe attive |
-| `E_ORDINE_RIGA_IVA_MANCANTE` | 1013 | verso lo stato di emissione, una riga col prezzo senza aliquota |
-| `E_DOC_PREZZO_PENDENTE` | 1119 | dallo stato iniziale allo stato di emissione, un componente col prezzo in attesa |
-| `E_DOC_PREZZO_RIFIUTATO` | 1120 | dallo stato iniziale allo stato di emissione, un componente col prezzo rifiutato |
-
-I motivi dell'annullo sono quelli di `script.fn_check_ordine_annullabile`.
+* `E_ORDINE_TRANSIZIONE_NON_AMMESSA` — il passaggio non è nella matrice, o non è attivo.
+* `E_ORDINE_CONFERMA_SENZA_RIGHE` — si conferma un ordine senza righe attive.
+* `E_ORD_ANNULLA_CON_DDT`, `E_SORGENTE_CON_RIGHE_EMESSE` — si annulla un ordine che ha una bolla viva, o righe di commessa già emesse.
+* `E_ORDINE_CONFERMA_SOLO_ONERI` — l'ordine ha solo oneri e nessuna merce.
+* `E_ORDINE_RIGA_IVA_MANCANTE` — una riga col prezzo non ha l'aliquota.
+* `E_DOC_PREZZO_PENDENTE`, `E_DOC_PREZZO_RIFIUTATO` — un componente ha il prezzo in attesa, o rifiutato.
 
 ---
 
 ### Test
 
-* `db/pgtap/vendite/test-ordini-guard-transizione-v1.sql`: i passaggi ammessi e negati, la
-  riga attiva;
-* `db/pgtap/vendite/test-ordini-guard-conferma-iva.sql`: l'aliquota (Regola 4);
-* `db/pgtap/vendite/test-ordine-stati-dal-vocabolario-v1.sql`: le regole seguono le marche
-  del vocabolario (con `emissione` spostata, la Regola 2 segue la marca).
+* `db/pgtap/vendite/test-ordini-guard-transizione-v1.sql` — i passaggi ammessi e negati, la riga attiva.
+* `db/pgtap/vendite/test-ordini-guard-conferma-iva.sql` — l'aliquota.
+* `db/pgtap/vendite/test-ordine-onere-evasione-v1.sql` — l'ordine di soli oneri.
+* `db/pgtap/script/test-fn-check-prezzi-autorizzati-v1.sql` — i prezzi non autorizzati.
+* `db/pgtap/vendite/test-ordine-stati-dal-vocabolario-v1.sql` — le regole seguono il vocabolario, non i codici.
+
+---
+
+{% include-markdown "signature-core.md" %}

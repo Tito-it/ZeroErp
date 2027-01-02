@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/vendite/manual/fatturazione_lotti_esiti.md" %}
 # 📚 Tabella `fatturazione_lotti_esiti`
 
 > 📝 **Descrizione**

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_link_commessa_sorgente`
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
 > 👀 **Vedi anche**
 >
@@ -62,6 +62,13 @@ quella. La riga d'origine, se il chiamante la passa, la valida il guard unico su
 * `vendite.fn_upsert_commessa_attivita`, per ogni riga che viene da un documento spinto in
   commessa (tipo con `scope = 'PUSH_COMMESSA'` in `config.sorgenti`): **il link nasce con la
   riga**, nel DB.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+* **La commessa che non c'è, o che chi chiama non vede**, risponde `E_VALORE_MANCANTE`, «dato obbligatorio», e non
+  che non è stata trovata (CO-6).
 
 ---
 

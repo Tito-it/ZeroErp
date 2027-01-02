@@ -1,56 +1,95 @@
 ## 📘 Documentazione Concettuale – Vista `vendite.vw_listini_versioni_azioni`
 
-> **Ultimo aggiornamento**: 16 dicembre 2026
-
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-> [config.azioni_riga](/dbzero/config/tabelle/azioni_riga) ·
-> [script.fn_check_versione_listino_attivabile](/dbzero/script/funzioni/fn_check_versione_listino_attivabile) ·
-> [vendite.fn_attiva_versione_listino](/dbzero/vendite/funzioni/fn_attiva_versione_listino) ·
-> [vendite.fn_programma_chiusura_versione_listino](/dbzero/vendite/funzioni/fn_programma_chiusura_versione_listino)
+> Approfondimento tabelle:
+>
+> * [vendite.listini_versioni](/dbzero/vendite/tabelle/listini_versioni) — le versioni di cui dice le azioni
+> * [config.azioni_riga](/dbzero/config/tabelle/azioni_riga) — il registro delle azioni
+>
+> Approfondimento viste:
+>
+> * [vendite.vw_listini_righe_azioni](/dbzero/vendite/views/vw_listini_righe_azioni) — le azioni di una riga che c'è, rettifica compresa
+>
+> Approfondimento funzioni:
+>
+> * [script.fn_check_versione_listino_attivabile](/dbzero/script/funzioni/fn_check_versione_listino_attivabile) — la regola di «Attiva»
+> * [script.fn_check_versione_listino_eliminabile](/dbzero/script/funzioni/fn_check_versione_listino_eliminabile) — la regola di «Elimina»
+> * [script.fn_check_versione_listino_chiudibile](/dbzero/script/funzioni/fn_check_versione_listino_chiudibile) — la regola di «Chiudi»
+> * [script.fn_check_listino_riga_scrivibile](/dbzero/script/funzioni/fn_check_listino_riga_scrivibile) — la regola «solo in bozza» delle scritture
+> * [script.fn_doc_azioni_permesse](/dbzero/script/funzioni/fn_doc_azioni_permesse) — chi può attivare, e da quale stato
+>
+> Guide:
+>
+> * [Gestione listini](/guide/gestione-listini) — la vita di una versione
 
-### 🎯 Scopo
-(28-10-2026 — brief `brief-modello-documento-vendita` §16, L-4)
+---
 
-**Le azioni di riga «Attiva», «Elimina» e «Chiudi» delle versioni di listino.** Per ogni versione
-dice se qualcosa ne vieta l'attivazione, l'eliminazione o la chiusura, e perché. È la superficie
-delle azioni `ATTIVA_VERSIONE_LISTINO`, `ELIMINA_VERSIONE_LISTINO` (dal 28-10-2026, §16.11) e
-`CHIUDI_VERSIONE_LISTINO` (dal 29-10-2026, §16.14) nel registro
-[`config.azioni_riga`](/dbzero/config/tabelle/azioni_riga). «Clona» non ha colonne: si copia da
-qualunque stato.
+### 🎯 Scopo Principale
 
-| Colonna | Cosa dice |
+Dice, per ogni versione di listino, quali azioni si possono fare e, se non si possono, perché.
+
+È ciò che l'interfaccia legge per accendere i pulsanti. Per ogni azione c'è il motivo, con la sua chiave di traduzione; un motivo vuoto vuol dire che
+niente la vieta.
+
+---
+
+### Le azioni sulla versione
+
+| Azione | Quando è spenta |
 | --- | --- |
-| `versione_id`, `listino_id` | la versione |
-| `attivazione_blocco_reason` | il motivo per cui «Attiva» è spento; `NULL` = niente lo vieta |
-| `attivazione_blocco_reason_key` | la chiave di traduzione dello stesso motivo |
-| `eliminazione_blocco_reason` | il motivo per cui «Elimina» è spento (non in bozza, usata da un documento); `NULL` = si elimina |
-| `eliminazione_blocco_reason_key` | la chiave di traduzione dello stesso motivo |
-| `chiusura_blocco_reason` | il motivo per cui «Chiudi» è spento (la versione è in bozza; è finita con una successiva; è finita e una sua riga oggi non sarebbe ammessa); `NULL` = la fine si cambia, e una finita si riapre |
-| `chiusura_blocco_reason_key` | la chiave di traduzione dello stesso motivo |
-| `aggiunta_riga_blocco_reason` | il motivo per cui «Aggiungi riga» è spento: `VERSIONE_CHIUSA` (la versione è finita) o `VERSIONE_NON_IN_BOZZA`, il primo motivo di `script.fn_check_listino_riga_scrivibile` senza riga, lo stesso che il guard di stato delle righe solleva sull'INSERT; `NULL` = la riga si aggiunge (la versione è in bozza) |
-| `aggiunta_riga_blocco_reason_key` | la chiave di traduzione dello stesso motivo |
-| `variazione_blocco_reason` / `_key` | «Variazione %» dei prezzi delle righe: lo stesso motivo, sollevato dal verbo [`vendite.fn_varia_prezzi_versione_listino`](/dbzero/vendite/manual/fn_varia_prezzi_versione_listino) per la versione, anche nell'anteprima e anche quando il gesto non prende righe |
-| `prezzi_bundle_blocco_reason` / `_key` | i prezzi dei componenti di un kit (il dialog bundle): lo stesso motivo, sollevato dal guard di `vendite.listini_righe_componenti` |
-| `periodicita_kit_blocco_reason` / `_key` | la periodicità di un kit (`vendite.listini_kit`): lo stesso motivo, sollevato dal guard del kit |
+| **Attiva** (`ATTIVA_VERSIONE_LISTINO`) | la versione è spenta, non ha prezzi, ha una quota fissa a canone senza periodicità, o un prezzo in un'unità che non si converte per tutto il periodo |
+| **Elimina** (`ELIMINA_VERSIONE_LISTINO`) | non è in bozza, o un documento la usa |
+| **Chiudi** (`CHIUDI_VERSIONE_LISTINO`) | è in bozza; è finita, con una versione successiva; è finita, e una sua riga oggi non sarebbe ammessa |
 
-### Regole
+Su una versione finita che è l'ultima del listino «Chiudi» è acceso: la riapre. Si legge **senza una data**: che la fine scelta non stia nel passato lo
+giudica il verbo, quando la data c'è.
 
-* Il motivo è il **primo** della `fn_check` dell'azione
-  ([attivabile](/dbzero/script/funzioni/fn_check_versione_listino_attivabile),
-  [eliminabile](/dbzero/script/funzioni/fn_check_versione_listino_eliminabile),
-  [chiudibile](/dbzero/script/funzioni/fn_check_versione_listino_chiudibile)): è quello con cui
-  il verbo e il guard rifiutano.
-* **Le scritture della versione si fanno solo in bozza**: aggiunta di righe, variazione, prezzi dei
-  componenti e periodicità dei kit hanno quattro coppie di colonne (un'azione, le sue colonne) e
-  una regola sola, `script.fn_check_listino_riga_scrivibile`, calcolata una volta. Il prezzo
-  sbagliato di una riga in uso si **rettifica**: la superficie è
-  [`vendite.vw_listini_righe_azioni`](/dbzero/vendite/manual/vw_listini_righe_azioni).
-* «Chiudi» si legge senza data: la fine nel passato la giudica il verbo con la data scelta nel
-  dialogo.
-* Lo stato non c'è: chi può attivare da quale stato lo dice la riga lista
-  (`script.fn_doc_azioni_permesse`).
-* `security_invoker`: i soli listini del proprio perimetro. Si filtra per `listino_id`.
+«Clona» non ha una voce: si copia da qualunque stato.
+
+---
+
+### Le scritture dentro la versione
+
+| Azione | Che cosa scrive |
+| --- | --- |
+| **Aggiungi riga** (`AGGIUNGI_RIGA_LISTINO`) | una riga nuova |
+| **Variazione %** (`VARIA_PREZZI_LISTINO`) | i prezzi delle righe, tutti o in parte |
+| **Prezzi dei componenti** (`PREZZI_BUNDLE_LISTINO`) | i prezzi di un kit |
+| **Periodicità del kit** (`PERIODICITA_KIT_LISTINO`) | il ritmo di un kit |
+
+Si fanno tutte **solo in bozza**, con una regola sola: `VERSIONE_CHIUSA` se la versione è finita, `VERSIONE_NON_IN_BOZZA` se è attivata e non finita. Hanno
+comunque una voce per ciascuna, perché il registro lega ogni azione alle sue colonne e al suo verbo.
+
+Il prezzo sbagliato di una riga in uso si **rettifica**: quell'azione è della riga, e sta nell'altra vista.
+
+---
+
+### ⭐ Il motivo è quello dell'errore
+
+La vista chiama le stesse regole con cui i verbi e i guard rifiutano, e ne prende il primo motivo. Il pulsante spento e il rifiuto non possono dire due
+cose diverse.
+
+---
+
+### Che cosa non dice
+
+* **Chi** può attivare, e da quale stato: lo dice la lista, con i permessi sul passaggio.
+* Lo stato della versione.
+
+Mostra i soli listini del proprio perimetro. Si filtra per listino o per versione.
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-listino-versione-al-modello-v1.sql` — «Attiva» e il suo motivo.
+* `db/pgtap/vendite/test-fn-elimina-versione-listino-v1.sql` — «Elimina».
+* `db/pgtap/vendite/test-fn-chiudi-clona-versione-listino-v1.sql` — «Chiudi».
+* `db/pgtap/vendite/test-listino-riga-scrivibile-v1.sql` — le quattro scritture.
+* `db/pgtap/vendite/test-listino-versione-finita-dalle-date-v1.sql` — «Chiudi» sulla versione finita.
 
 ---
 

@@ -1,6 +1,6 @@
-## 📘 Documentazione Concettuale – Funzione `vendite.trgfn_event_log_append_only()`
+## 📘 Documentazione Concettuale – Trigger function `vendite.trgfn_event_log_append_only`
 
-> **Ultimo aggiornamento**: 6 dicembre 2026
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
 > 👀 **Vedi anche**
 >
@@ -23,15 +23,8 @@ Rende `vendite.event_log` **append-only**: la storia non si modifica e non si ca
 scaduto si ritira.
 
 `event_log` è lo stream temporale degli eventi tecnici e funzionali dei domini vendite: pipeline,
-commesse, SDI, fatture. Il suo valore sta nel fatto che sia **immodificabile**: un registro che si
+commesse, fatture. Il suo valore sta nel fatto che sia **immodificabile**: un registro che si
 può riscrivere non racconta cosa è successo, racconta cosa qualcuno preferisce che risulti.
-
----
-
-### Aggancio
-
-Trigger `trg_event_log_a03_append_only_upd_dlt` — `BEFORE UPDATE OR DELETE` su `vendite.event_log`, `FOR EACH
-ROW`. `INSERT` non è agganciato: l'inserimento passa senza costi.
 
 ---
 
@@ -72,7 +65,7 @@ mappa dalla tassonomia.
 ### Test
 
 * `db/pgtap/vendite/test-event-log-append-only.sql` — l'`UPDATE` rifiutato, la riga viva rifiutata
-  anche con la porta di manutenzione accesa dall'applicazione.
+  anche con la porta di manutenzione accesa dall'applicazione, la riga scaduta che si cancella.
 
 ---
 
@@ -81,11 +74,9 @@ mappa dalla tassonomia.
 * fino al 2026-08-22 — append-only senza eccezioni, con una `RAISE EXCEPTION` diretta: nessun codice,
   nessuna traccia in `error_log`.
 * 2026-08-22 — la riga scaduta si cancella (retention), la porta di manutenzione dei log gemelli
-  vale anche qui, e i rifiuti passano da `fn_log_and_raise_error` con un codice
-  (`brief-db-event-log-scope-e-riga-parlante`).
+  vale anche qui, e i rifiuti passano da `fn_log_and_raise_error` con un codice.
 * 2026-11-17 — la porta di manutenzione passa da `script.fn_porta_manutenzione_aperta`: solo il
-  migratore la apre, con la riga nel diario (`brief-db-seed-primo-impianto-non-si-riscrive`). La
-  pagina descriveva ancora il corpo di prima del 2026-08-22: riscritta sul corpo vivo.
+  migratore la apre, con la riga nel diario.
 
 ---
 

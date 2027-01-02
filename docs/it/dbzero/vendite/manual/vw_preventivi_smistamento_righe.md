@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Vista `vendite.vw_preventivi_smistamento_righe`
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
 > 👀 **Vedi anche**
 >
@@ -62,13 +62,26 @@ fatturazione della merce segue il ciclo ordine → bolla).
 
 ---
 
-### Note operative
+### Una riga sola per ogni riga del preventivo
 
-* `security_invoker = on`: la vista applica le policy di chi la interroga.
-* I rami commessa e attività fatturabile sono valutati con `EXISTS`: niente moltiplicazioni da
-  segmenti o righe ripetute.
-* Solo righe `attivo IS TRUE`.
-* Test: `db/pgtap/vendite/test-vw-preventivi-smistamento-v1.sql`.
+Un kit può avere più righe di commessa, una per componente: la riga del preventivo resta una, perché del
+ramo commessa si guarda solo se c'è qualcosa. Le righe spente non compaiono. La vista applica il
+perimetro di chi la interroga.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+* **`RESIDUA` non vuol dire sempre «si può smistare».** Un servizio con quantità o prezzo negativo qui è
+  residuo, ma la vista delle righe da mandare in commessa non lo prende: resta residuo per sempre,
+  anche a preventivo evaso (PR-7).
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-vw-preventivi-smistamento-v1.sql` — ogni stato, e la riga che torna residua.
+* `db/pgtap/vendite/test-annullo-commessa-v1.sql` — la riga mandata e non ancora emessa, e l'annullo.
 
 ---
 

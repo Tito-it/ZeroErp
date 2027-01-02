@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_list_commessa_attivita`
 
-> **Ultimo aggiornamento**: 26 dicembre 2026
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
 > 👀 **Vedi anche**
 >
@@ -33,12 +33,11 @@ Restituisce il dettaglio righe di una commessa (`commesse_attivita`) con filtri 
 
 * Funzione read-only (`STABLE`).
 * `p_commessa_id` obbligatorio (`> 0`).
-* Errore esplicito se la commessa non esiste.
 * Filtri opzionali:
   * `p_stato_emissione`
   * `p_stato_approvazione`
   * `p_competenza_mese` (normalizzato al primo giorno del mese)
-  * `p_tipo_movimento` (dal 20-08-2026) — `NORMALE` | `RETTIFICA` | `ONERE`;
+  * `p_tipo_movimento` — `NORMALE` | `RETTIFICA` | `ONERE`;
     `NULL`/vuoto = tutti i movimenti.
     ⚠️ Un valore **fuori vocabolario solleva** `E_PARAMETRO_INVALIDO`, non filtra
     a vuoto: una lista vuota si legge come *«non c'è niente»*, cioè il difetto si
@@ -65,21 +64,20 @@ Restituisce il dettaglio righe di una commessa (`commesse_attivita`) con filtri 
 > qui sopra `p_tipo_movimento` è il quarto perché è così che si legge il
 > comportamento; nella firma è l'ultimo perché è così che non si rompe niente.
 >
-> ⚠️ È comunque un `DROP + CREATE`: aggiungere un parametro a una funzione
-> **non la sostituisce**, ne crea un **overload** — e con otto parametri
-> opzionali le due firme renderebbero ambigua ogni chiamata. La `RETURNS TABLE`
-> invece non cambia.
+> ⚠️ Un parametro in più **non sostituisce** la funzione, ne crea una seconda
+> accanto, e con tanti parametri facoltativi ogni chiamata diventerebbe
+> ambigua: la firma vecchia si toglie sempre.
+
 * Paginazione:
   * `p_limit` default `1000`, massimo `10000`
   * `p_offset` minimo `0`
-* Ordinamento (dal 02-08-2026, esteso il 16 e il 20-08-2026):
+* Ordinamento:
   * `p_order_by` — nome della colonna, **whitelist chiusa** di 16 voci:
     `data_attivita`, `competenza_mese`, `segment_key`, `quantita`,
-    `prezzo_snapshot`, `stato_approvazione`, `stato_emissione` (più `id`);
-    `fatturata_il`, `fattura_numero` (16-08); `tipo_movimento`,
-    `articolo_codice`, `articolo_descrizione`, `sorgente_etichetta` (era
-    `sorgente_codice` fino al 21-10-2026), `sorgente_documento_numero`,
-    `gruppo_key` (20-08).
+    `prezzo_snapshot`, `stato_approvazione`, `stato_emissione`, `id`,
+    `fatturata_il`, `fattura_numero`, `tipo_movimento`, `articolo_codice`,
+    `articolo_descrizione`, `sorgente_etichetta`, `sorgente_documento_numero`,
+    `gruppo_key`.
   * `p_order_dir` — `asc` (default) o `desc`.
   * ⭐ **`sorgente_documento_numero` non si ordina per testo.** Nella stessa commessa stanno righe di ordini, bolle, resi e
     preventivi: vengono per tipo di documento, poi per anno, serie e progressivo del registro
@@ -106,18 +104,15 @@ Restituisce il dettaglio righe di una commessa (`commesse_attivita`) con filtri 
 > `LIMIT/OFFSET` vivono nella stessa funzione: ordinare a valle ordinerebbe **la
 > pagina già estratta**, non la lista. Sarebbe un ordinamento che sembra
 > funzionare e mente — peggio di una colonna non ordinabile, perché non ripiega:
-> risponde sbagliato. È il motivo per cui `CommessaGestioneDrawer` non era
-> convertibile a `<ListaConfigurabile>` prima di questa revisione.
+> risponde sbagliato.
 >
 > ℹ️ L'`ORDER BY` non è parametrizzabile, quindi la query passa da `format()`.
 > È sicuro perché l'espressione **non viene mai dal parametro**: viene da un
 > `CASE` chiuso che mappa nome → espressione. I valori restano parametri.
 >
-> ⚠️ **`NULLS LAST` esplicito in entrambi i versi** (dal 16-08-2026). La nota
-> precedente — «nessun `NULLS LAST`: tutte le colonne ordinabili sono `NOT
-> NULL`» — è **superata**: da agosto la whitelist contiene colonne nullable
-> (`fatturata_il`, `sorgente_documento_numero`), e sul `DESC` il default di
-> PostgreSQL mette i `NULL` in **testa**. Chi ordina per una colonna vuole
+> ⚠️ **I vuoti stanno in fondo in tutti e due i versi.** Alcune colonne possono essere
+> vuote (`fatturata_il`, `sorgente_documento_numero`), e nel verso discendente
+> PostgreSQL le metterebbe in **testa**. Chi ordina per una colonna vuole
 > vedere per prime le righe che quel valore ce l'hanno; scriverlo per entrambi
 > i versi evita che l'ordinamento si comporti in due modi a seconda della
 > freccia.
@@ -137,8 +132,17 @@ Elenco righe `commesse_attivita` della commessa con i principali campi operativi
   tipo**, in testo, risolto dal BB: non la colonna omonima della riga, che porta la chiave solo
   per i tipi a chiave `uid`
 * legame con la fattura (`fatturata`, `fatturata_il`, `fattura_id`,
-  `fattura_numero`, `fattura_stato`) — dal 16-08-2026
+  `fattura_numero`, `fattura_stato`) — vedi sotto «Fatturata, e in quale fattura»
 * `meta` e `data_update`
+
+#### Fatturata, e in quale fattura
+
+Sono due domande. **Se** la riga è fatturata lo dice la sua attività fatturabile, e chi vede la
+commessa vede anche quella. **In quale** fattura lo dice la fattura, che può essere fuori dal perimetro
+di chi legge: allora la riga risulta fatturata con le colonne del documento vuote. Ricavare la prima
+risposta dalla seconda direbbe «da fatturare» a una riga già fatturata.
+
+`fatturata_il` è il momento in cui è nata la riga di fattura, non l'ultimo aggiornamento.
 
 #### Il tipo dell'origine
 
@@ -151,17 +155,13 @@ e ognuna risponde a una domanda sola:
 | `sorgente_apribile` | **se** il documento si apre: alcuni tipi una pagina non ce l'hanno |
 | `sorgente_etichetta` | **mostrarlo** all'utente («DDT», «Fattura»…): è la colonna «Tipo origine» della lista, e anche la chiave per ordinarla |
 
-> ⚠️ **Perché non `codice`.** Fino al 21-10-2026 usciva `sorgente_codice`, cioè
-> `config.sorgenti.codice`: è il nome che l'operatore può cambiare. Un
-> documento che si apre da un valore modificabile smette di aprirsi il giorno
+> ⚠️ **Perché non `codice`.** `config.sorgenti.codice` è il nome che
+> l'operatore può cambiare. Un documento che si apre da un valore modificabile smette di aprirsi il giorno
 > in cui qualcuno lo rinomina. `codice_interno` è l'unico protetto dal lock.
 > Oggi sulle sorgenti seminate i due valori coincidono, ed è il motivo per cui
 > il pgTAP costruisce una sorgente rinominata invece di guardare quelle che ci
 > sono (`test-fn-list-commessa-attivita-sorgente-codice-interno-v1`).
 >
-> ℹ️ `sorgente_etichetta` è **l'ultima** colonna della `RETURNS TABLE`: è
-> arrivata dopo, ed è stata messa in coda per non spostare le altre.
-
 #### La provenienza della riga
 
 Cinque colonne che rispondono a **da dove viene questa riga**, ed è la domanda
@@ -170,8 +170,8 @@ fattura per documento sorgente.
 
 | Colonna | Cosa dice |
 | --- | --- |
-| `tipo_movimento` | `NORMALE` / `RETTIFICA` / `ONERE`. Prima una rettifica si distingueva **solo** perché la quantità è negativa |
-| `articolo_codice`, `articolo_descrizione` | di cosa parla la riga: prima usciva il solo `articolo_id` uuid |
+| `tipo_movimento` | `NORMALE` / `RETTIFICA` / `ONERE`: una rettifica si riconosce da qui, non dalla quantità negativa |
+| `articolo_codice`, `articolo_descrizione` | di cosa parla la riga |
 | `sorgente_documento_numero` | il numero che l'operatore legge (`DDT0010839`), accanto all'id nudo |
 | `gruppo_key` | l'unità con cui nasce la fattura, da `vendite.fn_gruppo_fatturabile_key_di_attivita` (che compone `vendite.fn_build_gruppo_fatturabile_key`) |
 
@@ -199,6 +199,21 @@ fattura per documento sorgente.
 >
 > ⚠️ Entrambe sono `NULL` anche quando il documento **esiste ma non è visibile**
 > a chi chiede (RLS): l'azione «apri» va nascosta, e il numero non si mostra.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+* **La commessa che non c'è, o che chi chiama non vede**, risponde `E_VALORE_MANCANTE`, «dato obbligatorio», e non che
+  non è stata trovata (CO-6).
+* **`prezzo_da_riallineare` è sempre falso**: la lista mostra il segnale, ma oggi nessuno lo accende (CO-27).
+
+---
+
+### Codici errore
+
+* `E_PARAMETRO_INVALIDO` — manca la commessa, oppure l'ordinamento o il tipo di movimento sono fuori elenco.
+* `E_VALORE_MANCANTE` — la commessa non esiste o non si vede.
 
 ---
 

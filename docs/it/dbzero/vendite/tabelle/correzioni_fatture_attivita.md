@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/vendite/manual/correzioni_fatture_attivita.md" %}
 # 📚 Tabella `correzioni_fatture_attivita`
 
 > 📝 **Descrizione**

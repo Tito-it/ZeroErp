@@ -1,111 +1,87 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_get_scope_fatture_lotto`
 
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-> **Chi la usa:**
+> Approfondimento tabelle:
 >
-> • [vendite.fn_genera_fondi_fattura_lotto](/dbzero/vendite/funzioni/fn_genera_fondi_fattura_lotto) — ne prende le **chiavi distinte**
-> • [vendite.fn_applica_fondi_lotto](/dbzero/vendite/funzioni/fn_applica_fondi_lotto) — ne prende le **fatture**
+> * [vendite.fatturazione_lotti_fatture](/dbzero/vendite/tabelle/fatturazione_lotti_fatture) — le fatture del lotto
+> * [vendite.fatture](/dbzero/vendite/tabelle/fatture) — i cinque elementi della chiave
 >
-> **Tabelle:**
+> Approfondimento funzioni:
 >
-> • [vendite.fatturazione_lotti_fatture](/dbzero/vendite/tabelle/fatturazione_lotti_fatture)
-> • [vendite.fatture](/dbzero/vendite/tabelle/fatture) — ⚠️ è lei a portare la RLS
->
-> **Piano:** [brief-db-fondo-fattura-ricalcolo-e-governo](/dev/work-done/2026/brief-db-fondo-fattura-ricalcolo-e-governo) §8.3 R-3
+> * [vendite.fn_genera_fondi_fattura_lotto](/dbzero/vendite/funzioni/fn_genera_fondi_fattura_lotto) — ne prende le **chiavi distinte**
+> * [vendite.fn_applica_fondi_lotto](/dbzero/vendite/funzioni/fn_applica_fondi_lotto) — ne prende le **fatture**
+> * [vendite.fn_genera_fondi_fattura_source](/dbzero/vendite/funzioni/fn_genera_fondi_fattura_source) — filtra le fatture con la stessa chiave
 
 ---
 
 ### 🎯 Scopo Principale
-(latest review 15-08-2026)
 
-**Quali fatture ha questo lotto, e con che chiave.**
-
-Una riga per fattura, ordinata per id, con i cinque elementi che i giri di
-fatturazione usano come chiave:
-
-```text
-fattura_id · billing_account_id · utility_id
-tipo_doc_fiscale_id · emittente_soggetto_ruolo_id · valuta_id
-```
+Dice quali fatture ha un lotto, e con che chiave i giri le lavorano: una riga per fattura, ordinata per id, con conto,
+utility, tipo di documento, emittente e valuta.
 
 ---
 
-### ⭐ Perché esiste: era una regola di dominio scritta in Python
+### ⭐ È la definizione unica dello scope del lotto
 
-Lo scope del lotto viveva in `apps/vendite/db/pipeline_repository.py`
-(`_SCOPE_FATTURE_LOTTO_SQL`) e serviva a tre cose — validare i campi, generare i
-fondi, applicarli. Con le due madri per lotto i lettori diventano quattro.
-
-*Una regola di dominio con quattro lettori non sta fuori dal database.*
+Serve a validare i campi, a generare i fondi e ad applicarli. Una regola di dominio con più lettori non sta fuori dal
+database, e non si riscrive in ognuno.
 
 ---
 
-### 🔴 La utility è quella della FATTURA, e non è un dettaglio
+### ⛔ La utility è quella della fattura, e non è un dettaglio
 
-La versione Python la ricavava da `COALESCE(fl.utility_id, ba.utility_id)` — dal
-**lotto** o dal **billing account**. Ma
-[fn_genera_fondi_fattura_source](/dbzero/vendite/funzioni/fn_genera_fondi_fattura_source)
-filtra su `f.utility_id`, la colonna **della fattura**.
+Non si ricava dal lotto né dal conto. Chi genera i fondi filtra sulla utility **della fattura**: passargliene un'altra
+non darebbe un errore né una riga di log, ma nessun fondo. È la forma peggiore di difetto: il task risulta eseguito, il
+lotto lavorato, e la fattura esce senza il fondo che le spettava.
 
-```text
-utility passata:   quella del lotto
-utility filtrata:  quella della fattura
-        divergono → nessun errore, nessun log, NESSUN FONDO
-```
-
-Un no-op muto è la forma peggiore di difetto: il task risulta eseguito, il lotto
-risulta lavorato, e la fattura esce senza il fondo che le spettava.
-
-> ⚠️ **E il controllo che avrebbe dovuto accorgersene non poteva.** La
-> validazione Python guarda il valore **già coalescizzato**, e
-> `billing_account.utility_id` è `NOT NULL`: quel ramo non scattava mai. Qui la
-> colonna si legge nuda, e il controllo torna a significare qualcosa.
-
-✅ Misurato su dev il 2026-08-15: 12 fatture in lotto, **zero** divergenze e zero
-utility mancanti. La correzione è per «può succedere» —
-`vendite.fatture.utility_id` è nullable, ed è esattamente il motivo per cui il
-Python faceva `COALESCE`.
+Per la stessa ragione la colonna si legge nuda. Riempire un vuoto con la utility del conto renderebbe inutile il
+controllo che dovrebbe accorgersene.
 
 ---
 
-### ⚠️ Perché una `fn_get_*` può sollevare
+### ⚠️ Perché una funzione di lettura può sollevare
 
 Due casi, e in entrambi restituire zero righe direbbe una cosa falsa:
 
-| Caso | Errore | Perché non «zero righe» |
-| --- | --- | --- |
-| lotto **inesistente** | `E_LOTTO_NON_TROVATO` | «vuoto» e «inesistente» sono risposte diverse: la prima è legittima, la seconda è un errore del chiamante, e zero righe non le distingue |
-| **scope incompleto** | `E_PIPELINE_SCOPE_INCOMPLETE` | lo scope di un documento rotto non è vuoto: **non esiste**. Il contesto porta gli id delle fatture colpevoli |
+* **il lotto non esiste**, o chi chiede non lo vede. «Vuoto» e «inesistente» sono risposte diverse: la prima è
+  legittima, la seconda è un errore del chiamante;
+* **lo scope è incompleto**. Basta una fattura senza utility o senza tipo di documento, e il giro si **ferma**. È
+  deliberato: una fattura emessa senza il fondo che le spettava non se ne accorge nessuno, un task rosso sì. Il contesto
+  dell'errore porta gli id delle fatture colpevoli.
 
-⚠️ **Cambio di comportamento** rispetto a prima: una fattura di lotto senza
-`utility_id` adesso **ferma il giro**, mentre il `COALESCE` la faceva proseguire
-a vuoto. È fail-closed di proposito — *una fattura emessa senza il fondo che le
-spettava non se ne accorge nessuno, un task rosso sì.*
-
-ℹ️ Si controllano le **tre colonne nullable** della chiave (`utility_id`,
-`tipo_doc_fiscale_id`, `valuta_id`). Billing account ed emittente sono `NOT NULL`
-a schema: aggiungerli sarebbe una riga che non può scattare, e una riga che non
-può scattare insegna a chi legge una cosa falsa sul modello.
+Utility e tipo di documento sono i due elementi della chiave che sulla fattura possono mancare. Conto, emittente e
+valuta sono obbligatori. Il controllo nomina anche la valuta, ma per quella non può scattare.
 
 ---
 
-### ⚠️ RLS: il perimetro è quello del chiamante
+### ⚠️ Il perimetro è quello di chi chiama
 
-`SECURITY INVOKER` (il default): `vendite.fatture` ha la RLS operatori, quindi un
-lotto che contiene fatture di un altro emittente ne mostra solo la parte
-visibile. È corretto — è quella che il chiamante può lavorare.
+La funzione legge sotto la row security di chi chiama: delle fatture del lotto restituisce la sola parte visibile. È
+corretto, perché è quella che il chiamante può lavorare.
 
 ---
 
-### Esempio d'uso
+### Codici errore
 
-```sql
--- Le chiavi distinte di un lotto: quante volte gira davvero la generazione.
-SELECT DISTINCT billing_account_id, utility_id, tipo_doc_fiscale_id,
-       emittente_soggetto_ruolo_id, valuta_id
-  FROM vendite.fn_get_scope_fatture_lotto(1234);
-```
+* `E_PARAMETRO_INVALIDO` — lotto non indicato o non positivo.
+* `E_LOTTO_NON_TROVATO` — il lotto non esiste o è fuori dal perimetro.
+* `E_PIPELINE_SCOPE_INCOMPLETE` — almeno una fattura senza un elemento della chiave.
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-fondi-fattura-lotto.sql` — lo scope dentro la generazione e l'applicazione dei fondi.
+
+---
+
+### Note di migrazione
+
+* 2026-08-15 — prende il posto della lettura che viveva nel backend, e che ricavava la utility dal lotto o dal conto: una
+  fattura senza utility passava a vuoto, oggi ferma il giro (brief-db-fondo-fattura-ricalcolo-e-governo §8.3).
 
 ---
 

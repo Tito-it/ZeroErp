@@ -1,6 +1,6 @@
 # Guida — Gestione Listini e Pricing
 
-> **Ultimo aggiornamento**: 30 dicembre 2026
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
 > **Destinatari**: analisti funzionali, sviluppatori backend/frontend, DBA
 >
@@ -43,7 +43,7 @@
 Il sistema pricing v5 risponde deterministicamente attraverso **3 stadi** valutati in sequenza:
 
 1. **STADIO 0 — PROMO**: esiste una promozione temporanea attiva su quella coppia (articolo, uom)? Se sì, vince.
-2. **STADIO 1 — CONTRATTO**: il cliente ha un contratto individuale attivo? Se sì, il prezzo viene dal contratto (modalità A/B/C).
+2. **STADIO 1 — CONTRATTO**: il cliente ha un contratto individuale attivo? Se sì, il prezzo viene dal contratto: dalle sue eccezioni di riga, altrimenti dal suo listino (§2.4).
 3. **STADIO 2 — CATEGORIA**: in assenza di contratto, il cliente ha una categoria commerciale? Se sì, la matrice categoria→listino determina il prezzo base.
 
 Non ci sono tie-break: la struttura dati **garantisce** che ogni stadio produca al massimo una risposta.
@@ -256,18 +256,24 @@ Esiste riga in promo_articoli (articolo, uom, data) attiva?
 ```text
 Esiste contratto ATTIVO per (ba, utility, data)?
   → SÌ:
-      Esiste riga override per (articolo, uom) con prezzo_unitario NOT NULL?
-        → SÌ: prezzo = prezzo_unitario; origine = CONTRATTO_OVERRIDE
-              (CONTRATTO_AGGIUNTA se la riga e' un'AGGIUNTA: un articolo
-              che il listino del contratto non porta)
-        → NO: se contratto ha listino_id (modalità A o B senza override):
+      Il contratto ha un'eccezione accesa per l'articolo?
+        → OVERRIDE:   prezzo = quello della riga; origine = CONTRATTO_OVERRIDE
+        → AGGIUNTA:   prezzo = quello della riga; origine = CONTRATTO_AGGIUNTA
+                      (un articolo che il listino del contratto non porta)
+        → ESCLUSIONE: ERRORE E_ARTICOLO_ESCLUSO_DA_CONTRATTO
+        → ADESIONE, o nessuna eccezione:
+             se il contratto ha un listino:
+               versione = quella fissata (prezzi bloccati), o quella in vigore alla data
                prezzo_base = riga listino
                applica variazione_globale se presente
                origine = CONTRATTO_LISTINO
-             altrimenti (modalità C senza riga):
+             altrimenti:
                ERRORE E_ARTICOLO_NON_NEGOZIATO_SU_CONTRATTO_C
   → NO: vai allo STADIO 2
 ```
+
+L'eccezione si cerca per articolo: l'unità di misura chiesta non conta. L'ADESIONE non ha un prezzo suo, perché il
+cliente prende l'articolo al prezzo del listino.
 
 ### STADIO 2 — Categoria cliente
 
@@ -283,6 +289,18 @@ BA ha categoria_cliente_id (sempre sì: default STANDARD)?
         applica variazione matrice se presente
         origine = CATEGORIA
 ```
+
+### Quando chi chiede sa già la versione, o il contratto
+
+Di norma il resolver cerca da sé il contratto. Ci sono due strade per chi ha già la risposta; sono alternative, e indicarle
+insieme è un errore.
+
+* **La versione di listino** (l'anteprima delle righe di un contratto o di un'offerta). Il contratto non si cerca: niente
+  eccezioni e niente variazione globale. Una versione in bozza è un errore (`E_PREZZO_LISTINO_VERSIONE_BOZZA`). Se
+  l'articolo non è in quella versione, il calcolo passa allo STADIO 2: lo dice l'origine, che diventa `CATEGORIA`.
+* **Il contratto** (ciò che un contratto addebita). Si usa quello indicato, in qualunque stato, purché sia dello stesso
+  billing account. Il prezzo del listino si converte alla periodicità della sua adesione a canone. Un articolo che il suo
+  listino non ha è un errore, senza passare alla categoria.
 
 ### Output
 
@@ -307,9 +325,12 @@ Le variazioni di tipo `PERCENTUALE` e `VALORE_FISSO` sono **firmate**:
 | ---------------------- | ----------------------------------------------- |
 | **Negativo** (es. -10) | Sconto (10%  di riduzione o -10€ di correzione) |
 | **Positivo** (es. +5)  | Maggiorazione                                   |
-| **Zero**               | Vietato dal service (no-op inutile)             |
+| **Zero**               | Nessuno: il backend lo rifiuta (no-op inutile)  |
 
-`PREZZO_FISSO` (ammesso solo in promo) è un prezzo assoluto ≥ 0 che **sostituisce** il prezzo base.
+`PREZZO_FISSO` (ammesso solo in promo) è un prezzo assoluto che **sostituisce** il prezzo base. Il backend lo vuole da zero in su.
+
+⚠️ Il no allo zero e il prezzo fisso da zero in su sono regole del **backend**: il database chiede solo un numero finito. Nemmeno
+il prezzo che esce dal calcolo ha un limite nel resolver: uno sconto più grande del prezzo dà un prezzo negativo.
 
 Formule applicate dal resolver:
 
@@ -544,7 +565,7 @@ Quando l'operatore richiede un prezzo che viola i limiti L2, può **richiedere a
 **Trigger DB di guardia**:
 
 * [`script.fn_check_prezzi_autorizzati`](/dbzero/script/funzioni/fn_check_prezzi_autorizzati) (dal 2026-09-24): un prezzo in attesa (`PENDING`) o rifiutato (`REJECTED`), su righe o componenti BoM attivi, blocca l'uscita dalla bozza e l'accettazione di preventivi, contratti, offerte, ordini e DDT (`E_DOC_PREZZO_PENDENTE` / `E_DOC_PREZZO_RIFIUTATO`); l'annullamento resta sempre possibile. Sul preventivo la chiede [`vendite.trgfn_preventivi_guard_transizione`](/dbzero/vendite/funzioni/trgfn_preventivi_guard_transizione), che ha preso il posto del trigger ritirato `trgfn_preventivi_guard_transizione_approvazione`
-* `trgfn_preventivi_righe_guard_pending`: blocca modifica struttura riga PENDING; permette solo transizione di stato approvazione (`E_RIGA_PREZZO_PENDENTE`)
+* [`script.trgfn_righe_guard_pending`](/dbzero/script/funzioni/trgfn_righe_guard_pending): una riga in attesa non si modifica, su nessun documento; passano l'esito, la pratica e i metadati (`E_RIGA_PREZZO_PENDENTE`). È lo stesso guard dei componenti (§6.1)
 
 **Endpoint API**:
 
@@ -658,8 +679,8 @@ Tutti i clienti della stessa categoria, utility, emittente condivideranno la reg
 
 ### 8.3 Contratto individuale
 
-1. Commerciale: stipula contratto con BA, scegliendo modalità A/B/C
-2. Inserisce righe (se C: obbligatorie per ogni articolo preventivabile)
+1. Commerciale: stipula il contratto con il BA, con o senza un listino, e con una variazione globale se serve
+2. Inserisce le eccezioni: OVERRIDE, ESCLUSIONE e ADESIONE sugli articoli del listino, AGGIUNTA su quelli fuori. Senza listino sono tutte AGGIUNTA: ne serve almeno una col prezzo per attivare, e un articolo senza riga non ha un prezzo
 3. Transizione DRAFT → ATTIVO → il resolver STADIO 1 userà il contratto
 
 ### 8.4 Promo
@@ -686,7 +707,7 @@ Il database rafforza la determinismo con vincoli espliciti (non è "responsabili
 | `script.fn_check_listino_riga_scrivibile` (guard di righe, componenti e kit) | check + trigger | Le righe, i prezzi dei componenti e i kit di una versione si scrivono solo in bozza |
 | `vendite.fn_rettifica_riga_listino` (porta del guard delle righe) | verbo + trigger | Fuori dalla bozza solo la rettifica del prezzo, col motivo, sulla versione in vigore |
 | `script.fn_check_articolo_riga` (guard `script.trgfn_righe_guard_articolo_ammesso`) | check + trigger | Articolo e listino della stessa tipologia; niente solo componente; il kit coi componenti (dal 2026-10-13) |
-| `trgfn_contratti_modalita_c_righe_complete`   | trigger                     | Modalità C: attivazione blocca se righe incomplete                            |
+| `vendite.trgfn_contratti_freeze_listino_versione` | trigger                 | Un contratto senza listino si attiva solo con almeno un'AGGIUNTA col prezzo; uno con listino, solo se il listino ha una versione in vigore |
 | `script.fn_check_articolo_riga` (guard su `promo_articoli`) | check + trigger | Nessuna promo su un articolo solo componente (dal 2026-10-14) |
 | `trgfn_contratti_utilities_guard_tipo_classe` | trigger                     | Tipo/classe utenza coerenti con ambito (NULL per COMMERCIO)                   |
 
@@ -700,10 +721,12 @@ Nessun fallback silenzioso. Ogni scenario non risolvibile produce un errore stru
 
 | Codice                                    | Quando                                                                                                                                     |
 | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `E_PREZZO_LISTINO_NON_TROVATO`            | BA senza contratto e senza categoria mappata                                                                                               |
 | `E_CATEGORIA_LISTINO_NON_MAPPATA`         | Categoria esistente ma nessuna riga in matrice per la quadrupla                                                                            |
 | `E_PREZZO_LISTINO_RIGA_NON_TROVATA`       | Listino risolto ma nessuna riga prezzo per (articolo, uom)                                                                                 |
-| `E_ARTICOLO_NON_NEGOZIATO_SU_CONTRATTO_C` | Contratto modalità C senza riga per l'articolo richiesto                                                                                   |
+| `E_LISTINO_VERSIONE_NON_ATTIVA`           | Listino risolto, ma nessuna sua versione è in vigore alla data                                                                             |
+| `E_PREZZO_LISTINO_VERSIONE_BOZZA`         | La versione di listino indicata da chi chiede è in bozza (§3)                                                                              |
+| `E_ARTICOLO_NON_NEGOZIATO_SU_CONTRATTO_C` | Contratto senza listino, e nessuna riga per l'articolo richiesto                                                                           |
+| `E_ARTICOLO_ESCLUSO_DA_CONTRATTO`         | Il contratto ha un'ESCLUSIONE per l'articolo richiesto                                                                                     |
 | `E_ARTICOLO_TIPOLOGIA_INCOMPATIBILE`      | Articolo in listino di tipologia diversa                                                                                                   |
 | `E_LISTINO_KIT_NON_COMPOSITO`             | Periodicità di kit su un articolo che non è composito: la sua periodicità sta sulla riga di listino                                        |
 | `E_LISTINO_VERSIONE_QUOTA_FISSA_SENZA_PERIODICITA` | Attivazione di una versione con una quota fissa a canone (riga o kit) senza periodicità                                           |

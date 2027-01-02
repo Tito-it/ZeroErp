@@ -1,65 +1,71 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_get_commessa_stato`
 
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-**Approfondimento tabelle:**
+> Approfondimento tabelle:
 >
-• [vendite.commesse](/dbzero/vendite/tabelle/commesse)  
-> • [vendite.stati_commessa](/dbzero/vendite/tabelle/stati_commessa)  
-> • [vendite.commesse_attivita](/dbzero/vendite/tabelle/commesse_attivita)  
+> * [vendite.commesse](/dbzero/vendite/tabelle/commesse) — la testata
+> * [vendite.stati_commessa](/dbzero/vendite/tabelle/stati_commessa) — i significati dello stato
+> * [vendite.commesse_attivita](/dbzero/vendite/tabelle/commesse_attivita) — le righe che si contano
 >
-**Approfondimento funzioni:**
+> Approfondimento funzioni:
 >
-• [vendite.fn_get_or_create_commessa](/dbzero/vendite/funzioni/fn_get_or_create_commessa)  
-> • [vendite.fn_list_commesse_emittibili](/dbzero/vendite/funzioni/fn_list_commesse_emittibili)  
->
+> * [vendite.fn_annulla_commessa_attivita](/dbzero/vendite/funzioni/fn_annulla_commessa_attivita) — da dove vengono le righe annullate
+> * [script.fn_available_actions_commessa](/dbzero/script/funzioni/fn_available_actions_commessa) — che cosa si può fare sulla commessa
+
+---
+
 ### 🎯 Scopo Principale
-(latest review 26-02-2026)  
-Restituisce in una singola query lo stato operativo di una commessa:
 
-* identificativo stato (`stato_commessa_id`)
-* codice stato (compatibilita` retroattiva)
-* flag di governance (`chiude_commessa`, `emittibile`, `modificabile`)
-* principali contatori delle righe `commesse_attivita`
+Dà in una lettura sola la testata di una commessa com'è adesso: chi è, in che stato è, che cosa quello stato permette, e quante righe ha
+a ogni passo.
 
 ---
 
-### Regole principali
+### Chi è, e in che stato
 
-* `p_commessa_id` obbligatorio e `> 0`.
-* Errore esplicito se la commessa non esiste.
-* `stato_commessa` viene letto da `vendite.stati_commessa.codice`.
-* I contatori sono aggregati su `vendite.commesse_attivita`:
-  * `total_attivita`
-  * `total_approvate` / `total_non_approvate`
-  * `total_emesse` / `total_non_emesse`
-  * `total_prezzo_da_riallineare`
-* **Righe annullate (rev 2026-07-28)**: i contatori del **funnel**
-  (`total_approvate`, `total_non_approvate`, `total_non_emesse`,
-  `total_prezzo_da_riallineare`) **escludono** le righe con
-  `stato_emissione = 'ANNULLATA'`, coerentemente con tutte le altre porte del
-  dominio. `total_attivita` resta invece il conteggio **fisico** delle righe:
-  una riga annullata esiste, ed è l'unico numero da cui si vede che qualcosa è
-  stato annullato (`totale > approvate + non approvate`).
-  Il filtro esplicito serve perché `stato_approvazione` di una riga annullata
-  resta `APPROVATA`: approvazione ed emissione sono due assi distinti.
-  Vedi [vendite.fn_annulla_commessa_attivita](/dbzero/vendite/funzioni/fn_annulla_commessa_attivita).
-* `last_update` e` il massimo tra update testata commessa e update ultima riga attivita`.
+* Il **codice della commessa** e il **nome del cliente**. Il nome si compone come nel cruscotto della competenza, così la stessa
+  commessa si chiama allo stesso modo ovunque. Se il cliente non si risolve resta vuoto, e la riga esce lo stesso.
+* Lo **stato** e i suoi tre significati: se chiude la commessa, se la rende emittibile, se permette ancora di modificarne le righe.
+
+⚠️ `stato_commessa` è il codice dello **stato**, `commessa_codice` quello della **commessa**.
 
 ---
 
-### Output
+### ⭐ I contatori del percorso non vedono le righe annullate, il totale sì
 
-Una sola riga con metadati testata + metriche aggregate, utile a dashboard, orchestratori backend e controlli pre-emissione.
+Approvate, non approvate e non emesse escludono le righe annullate, come fa ogni altra porta del dominio. Il filtro serve perché una
+riga annullata conserva la sua approvazione: sono due assi distinti.
+
+`total_attivita` conta invece tutte le righe che esistono. È l'unico numero da cui si vede che qualcosa è stato annullato: il totale è
+più alto della somma di approvate e non approvate.
+
+L'ultimo aggiornamento è il più recente fra quello della testata e quello delle righe.
 
 ---
 
-### Esempio d'uso
+### ⚠️ Che cosa oggi non copre
 
-```sql
-SELECT *
-FROM vendite.fn_get_commessa_stato(12345);
-```
+* **La commessa che non c'è, o che chi chiama non vede**, risponde `E_VALORE_MANCANTE`, «dato obbligatorio», e non che non è stata
+  trovata (CO-6).
+* **Le righe col prezzo da riallineare sono sempre zero.** Il contatore legge un segnale che oggi nessuno accende: zero non vuol dire
+  che i prezzi sono allineati (CO-27).
+
+---
+
+### Codici errore
+
+* `E_PARAMETRO_INVALIDO` — manca la commessa.
+* `E_VALORE_MANCANTE` — la commessa non esiste o non si vede.
+
+---
+
+### Note di migrazione
+
+* 2026-07-24 — arrivano il codice della commessa e il nome del cliente.
+* 2026-07-28 — i contatori del percorso escludono le righe annullate (brief-annullamento-righe-manuali-commessa).
 
 ---
 

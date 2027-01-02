@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/vendite/manual/fn_riga_documento_dell_attivita.md" %}
 # ⚙️ Funzione `fn_riga_documento_dell_attivita`
 
 ```sql

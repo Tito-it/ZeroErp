@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `vendite.trgfn_ddt_normalize`
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
 > 👀 **Vedi anche**
 >
@@ -29,7 +29,8 @@ Normalizza la testata della bolla di vendita, `BEFORE INSERT` e `BEFORE UPDATE` 
 ### Le regole, in ordine
 
 1. **Anno e data**: all'inserimento, se il numero c'è e anno o data mancano, prende quelli del
-   giorno operativo (`script.fn_data_operativa`).
+   giorno operativo (`script.fn_data_operativa`). Di norma non serve: il numero lo dà l'emissione,
+   con il suo anno.
 2. **Eredità dall'ordine**: all'inserimento, se la bolla dichiara come provenienza un
    **ordine di vendita** (tipo `ORDINE_VENDITA`, riconosciuto per `codice_interno`), prende
    dall'ordine i campi che mancano — `billing_account_id`, `valuta_id`, `emittente_fiscale_id` —
@@ -45,7 +46,9 @@ Normalizza la testata della bolla di vendita, `BEFORE INSERT` e `BEFORE UPDATE` 
    segue il cliente nuovo. Un cliente tolto toglie la utility (le due vanno insieme) e lascia il
    destinatario, che senza cliente è libero.
 4. **Emittente dal cliente**: all'inserimento, se dopo i passi precedenti l'emittente manca e c'è
-   un cliente, lo risolve con `anagrafiche.fn_get_emittente_fiscale_pk`.
+   un cliente, lo risolve con `anagrafiche.fn_get_emittente_fiscale_pk`. Su una bolla senza documento
+   d'origine succede di rado: prima di questo trigger l'emittente l'ha già messo il predefinito
+   dell'operatore.
 
 Non sovrascrive mai un valore che il chiamante ha scritto, salvo la copia che segue il cliente
 nuovo.
@@ -60,6 +63,28 @@ la bolla stessa: con un tipo diverso l'eredità non scatta.
 
 L'`emittente_fiscale_id` ereditato è la chiave del perimetro della bolla: obbligatorio, guard di
 scrittura `script.trgfn_guard_emittente_scope`, policy `rls_ddt_ef_whitelist`.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+* **L'anno di un numero arrivato da fuori non guarda la data della bolla.** Chi crea una bolla col numero e senza
+  l'anno riceve l'anno del giorno operativo, anche se la data della bolla è di un altro anno, e l'anno fa parte
+  della chiave del documento. Nessun verbo di oggi passa il numero. (DD-7)
+
+---
+
+### Codici errore
+
+* `E_DOC_CLIENTE_DIVERSO_DA_BA` — destinatario o utility non sono quelli del cliente scelto.
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-esecutivi-ba-coppia-v1.sql` — utility e destinatario che seguono il cliente, e quelli che dissentono.
+* `db/pgtap/vendite/test-fn-genera-ddt-da-ordine-v1.sql` — il cliente ereditato dall'ordine.
+* `db/pgtap/vendite/test-ddt-da-ordine-emittente-prima-dei-lettori-v1.sql` — l'emittente ereditato, prima di chi lo legge.
 
 ---
 

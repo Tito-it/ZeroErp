@@ -1,58 +1,84 @@
 ## 📘 Documentazione Concettuale – Vista `vendite.vw_preventivi_righe_smistabili_ordine`
 
-> **Ultimo aggiornamento**: 3 novembre 2026
-
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-[vw_preventivi_righe_smistabili_commessa](vw_preventivi_righe_smistabili_commessa.md) (gemella, ramo servizi)
-> [vendite.fn_preventivo_ha_residuo_ordine](/dbzero/vendite/funzioni/fn_preventivo_ha_residuo_ordine)
-> [vendite.fn_push_preventivo_a_ordine](/dbzero/vendite/funzioni/fn_push_preventivo_a_ordine)
+> Approfondimento tabelle:
+>
+> * [vendite.preventivi_righe](/dbzero/vendite/tabelle/preventivi_righe) — le righe
+> * [vendite.ordini_righe](/dbzero/vendite/tabelle/ordini_righe) — chi le ha già prese
+>
+> Approfondimento viste:
+>
+> * [vendite.vw_preventivi_righe_smistabili_commessa](/dbzero/vendite/views/vw_preventivi_righe_smistabili_commessa) — la gemella dei servizi
+>
+> Approfondimento funzioni:
+>
+> * [vendite.fn_push_preventivo_a_ordine](/dbzero/vendite/funzioni/fn_push_preventivo_a_ordine) — lo smistamento, che copia da qui
+> * [vendite.fn_preventivo_ha_residuo_ordine](/dbzero/vendite/funzioni/fn_preventivo_ha_residuo_ordine) — se resta merce da ordinare
+> * [script.fn_natura_e_merce](/dbzero/script/funzioni/fn_natura_e_merce) — che cosa è merce
+>
+> Guide:
+>
+> * [Gestione preventivi](/guide/gestione-preventivi) — lo smistamento
 
 ---
+
 ### 🎯 Scopo Principale
 
-Vista **predicato unico** del ramo ordine: le righe preventivo **eleggibili**
-allo smistamento merce→ordine. Capability (`fn_preventivo_ha_residuo_ordine`),
-push (`fn_push_preventivo_a_ordine`) e Pannello Smistamento leggono da qui la
-stessa verita' (brief-preventivi-ordini.md D8).
+Elenca le righe di preventivo che si possono ancora portare in un ordine: la merce non ancora ordinata.
 
 ---
 
-### Predicato di riga
+### ⭐ La regola sta qui, e solo qui
 
-Una riga e' eleggibile se:
-
-* attiva (`COALESCE(attivo, true) IS TRUE`);
-* natura di riga merce, cioè
-  [script.fn_natura_e_merce](/dbzero/script/funzioni/fn_natura_e_merce)`(natura_vendita_id) IS TRUE`
-  (destinazione `ORDINE_VENDITA`). Le righe a natura NULL, che il modello tratta
-  come COMMESSA/pregresso, restano fuori: il building block dà NULL e `IS TRUE`
-  le scarta;
-* non gia' allocata a un ordine (`NOT EXISTS` su
-  `ordini_righe.preventivo_riga_id`) — idempotenza di riga, garantita anche
-  dal vincolo UNIQUE.
+Lo smistamento copia le righe da questa vista, e la domanda «resta merce da ordinare?» la legge lei pure. Da quella domanda dipendono il
+pulsante e lo stato del preventivo.
 
 ---
 
-### Note operative
+### Quando una riga c'è
 
-* `security_invoker = on` (policy RLS).
-* I servizi (`COMMESSA`) sono esclusi: il loro predicato e'
-  `vw_preventivi_righe_smistabili_commessa`.
+* è attiva;
+* è **merce**, cioè la sua natura ha per destinazione l'ordine. Una riga senza natura, di prima che la natura esistesse, resta fuori: si
+  tratta come un servizio;
+* nessuna riga d'ordine l'ha già presa. Una riga sta in un ordine solo, e lo garantisce anche un vincolo di unicità.
 
-### 🔄 rev 2026-09-13 — porta anche la data richiesta dal cliente
+Annullato l'ordine, la sua riga lascia quella del preventivo, che torna qui.
 
-Colonna in coda: `data_consegna_richiesta_cliente` (`20260913-16`). È da questa
-vista che `fn_push_preventivo_a_ordine` copia le righe, con un elenco esplicito
-di colonne: senza, la data che il cliente ha chiesto sul preventivo si perdeva
-nel passaggio all'ordine. Un secondo lettore delle righe dentro la funzione
-sarebbe stato una seconda sede dello stesso predicato — che questa vista esiste
-per evitare. Brief: `brief-db-modifiche-certe-ciclo-vendita-e-articolo`,
-sezione 5.2.
+Lo stato del documento non si guarda: lo fa chi legge.
 
-### 🔄 rev 2026-11-03 — «è merce» dal building block
+---
 
-Il filtro merce era il JOIN con `config.nature_vendita` e la destinazione scritta
-qui; ora è `script.fn_natura_e_merce`, la sede unica del predicato (regola del 2,
-`20261103-19`). Stesse righe di prima, provato in transazione annullata. Brief:
-`brief-db-addebito-trasporto-ordine` §8.1.
+### Porta anche la data chiesta dal cliente
+
+⚠️ Lo smistamento copia la riga da qui: una colonna che l'ordine deve ricevere e che la vista non espone si perde nel passaggio, senza un
+errore.
+
+La vista applica il perimetro di chi la interroga.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+* **La merce con quantità negativa compare come da ordinare, ma non si può ordinare.** La vista non guarda la quantità, e la riga d'ordine
+  ammette solo valori positivi: lo smistamento che la comprende si ferma (PR-2).
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-date-consegna-ordine-v1.sql` — la data chiesta dal cliente.
+* `db/pgtap/vendite/test-annullo-documento-con-legami-v1.sql` — la riga che torna da ordinare dopo l'annullo.
+
+---
+
+### Note di migrazione
+
+* 2026-09-13 — si aggiunge la data chiesta dal cliente, che nel passaggio all'ordine si perdeva.
+* 2026-11-03 — «è merce» viene dalla funzione comune; prima il filtro era scritto qui.
+
+---
+
+{% include-markdown "signature-core.md" %}

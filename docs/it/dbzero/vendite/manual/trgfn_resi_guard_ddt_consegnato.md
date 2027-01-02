@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `vendite.trgfn_resi_guard_ddt_consegnato`
 
-> **Ultimo aggiornamento**: 14 novembre 2026
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
 > 👀 **Vedi anche**
 >
@@ -20,8 +20,9 @@
 
 ### 🎯 Scopo Principale
 
-**«Non si rende ciò che non è stato consegnato»**: `BEFORE INSERT` su `vendite.resi`, ammette il
-reso solo se dalla bolla d'origine nasce un reso. La regola non è scritta qui: sta in
+Impedisce di creare un reso da una bolla che non lo ammette: non si rende ciò che non è stato consegnato.
+
+Parla quando il reso nasce. La regola non è scritta qui: sta in
 [`script.fn_check_ddt_rendibile`](/dbzero/script/funzioni/fn_check_ddt_rendibile), e il trigger
 solleva il primo motivo. La stessa check dà `can_genera_reso` nella capability della bolla: il
 pulsante «Genera reso» e il rifiuto dicono la stessa cosa.
@@ -54,6 +55,13 @@ pulsante «Genera reso» e il rifiuto dicono la stessa cosa.
 
 * `E_RESO_DA_DDT_TRASFERIMENTO` — la bolla è un trasferimento fra depositi.
 * `E_RESO_DDT_NON_CONSEGNATO` — la bolla non è `CONSEGNATO`.
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-reso-stati-dal-vocabolario-v1.sql` — il rifiuto, e la capability che dice la stessa cosa.
+* `db/pgtap/vendite/test-resi-motore-v1.sql` — il reso da una bolla non consegnata.
 
 ---
 

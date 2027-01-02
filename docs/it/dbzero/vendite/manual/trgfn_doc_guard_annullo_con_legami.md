@@ -1,128 +1,119 @@
-## 📘 Documentazione Concettuale – Funzione `vendite.trgfn_doc_guard_annullo_con_legami`
+## 📘 Documentazione Concettuale – Trigger function `vendite.trgfn_doc_guard_annullo_con_legami`
 
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-**Approfondimento funzioni:**
+> Approfondimento funzioni:
 >
-• [vendite.fn_documento_legami](/dbzero/vendite/funzioni/fn_documento_legami) — che cosa si riapre  
-> • [vendite.fn_documento_ritira_legami](/dbzero/vendite/funzioni/fn_documento_ritira_legami) — la conferma e il ritiro  
-> • [vendite.fn_doc_porta_ritiro_ammette](/dbzero/vendite/funzioni/fn_doc_porta_ritiro_ammette) — la porta  
-> • [vendite.trgfn_doc_guard_chiusura_sorgente](/dbzero/vendite/funzioni/trgfn_doc_guard_chiusura_sorgente) — il freno sulle righe emesse  
+> * [vendite.fn_documento_legami](/dbzero/vendite/funzioni/fn_documento_legami) — che cosa si riapre
+> * [vendite.fn_documento_ritira_legami](/dbzero/vendite/funzioni/fn_documento_ritira_legami) — la conferma e il ritiro
+> * [vendite.fn_doc_porta_ritiro_ammette](/dbzero/vendite/funzioni/fn_doc_porta_ritiro_ammette) — la porta
+> * [vendite.trgfn_doc_guard_chiusura_sorgente](/dbzero/vendite/funzioni/trgfn_doc_guard_chiusura_sorgente) — il freno sulle righe già emesse
+> * [vendite.fn_annulla_ddt](/dbzero/vendite/funzioni/fn_annulla_ddt) · [vendite.fn_annulla_ordine](/dbzero/vendite/funzioni/fn_annulla_ordine) · [vendite.fn_annulla_preventivo](/dbzero/vendite/funzioni/fn_annulla_preventivo) · [vendite.fn_annulla_contratto](/dbzero/vendite/funzioni/fn_annulla_contratto) · [vendite.fn_annulla_commessa](/dbzero/vendite/funzioni/fn_annulla_commessa) · [vendite.fn_annulla_offerta](/dbzero/vendite/funzioni/fn_annulla_offerta) — i verbi che confermano
+>
+> Guide:
+>
+> * [Il modello del documento di vendita](/guide/modello-documento-di-vendita) — l'annullo che riapre si conferma
 
 ---
 
 ### 🎯 Scopo Principale
-(2026-10-11, brief-db-annullo-documento-con-legami, D-1/D-4/D-5)
 
-**L'avviso.** Un documento nato consumando qualcosa di un altro documento non si
-annulla in silenzio: annullarlo restituisce ciò che aveva consumato, e chi
-annulla deve vedere che cosa si riapre e **confermare**.
+Impedisce di annullare in silenzio un documento che ha consumato qualcosa di un altro documento. Annullarlo restituisce ciò che aveva
+consumato, e chi annulla deve vedere che cosa si riapre e confermare.
 
-Entrare in uno stato abortito (`is_abortito` dal vocabolario, non `'ANNULLATO'`
-cablato) con legami è rifiutato con **`E_DOC_ANNULLO_CON_LEGAMI`**, che dice
-quanti sono. Vale su ogni strada che cambia lo stato: l'`UPDATE` diretto del
-backend come il verbo di stato.
+È un **avviso**, non un divieto: rifiuta il cambio di stato diretto e dice quanti legami ci sono. L'annullo vero passa dal verbo del
+documento, che chiede la conferma.
 
-Montato su bolla, ordine, preventivo, contratto e, dal 2026-10-12, commessa
-(`trg_<tabella>_m10_guard_annullo_con_legami_upd`;
-brief-db-annullo-a-valle-riapre-a-monte).
+---
+
+### Su quali documenti
+
+Bolla, ordine, preventivo, contratto, commessa e offerta. Su ogni strada che cambia lo stato: la scrittura diretta come il verbo.
+
+Sull'**offerta** il legame è la revisione precedente: annullando l'ultima revisione viva, quella di prima torna emessa.
+
+Il **reso** non ce l'ha, ed è voluto: un reso che ha già prodotto qualcosa non si annulla, e non c'è niente da confermare.
+
+Che uno stato sia di annullo lo dice la bandiera `is_abortito` del vocabolario, non il nome dello stato: un secondo stato di annullo sarebbe
+coperto da solo. Conta solo l'ingresso in quello stato.
 
 ---
 
 ### Il percorso, dal pulsante alla conferma
 
-1. L'operatore preme «Annulla»; il backend cambia lo stato come sempre.
-2. Il documento ha legami: questo guard rifiuta con `E_DOC_ANNULLO_CON_LEGAMI`
-   (409, conferma richiesta).
-3. Il backend legge i legami
-   ([`fn_documento_legami`](/dbzero/vendite/funzioni/fn_documento_legami)) e
-   mostra la finestra: «riga 1, ordine 12, 10 pz».
-4. Alla conferma chiama il verbo del documento — `fn_annulla_ddt`,
-   `fn_annulla_ordine`, `fn_annulla_preventivo`, `fn_annulla_contratto`,
-   [`fn_annulla_commessa`](/dbzero/vendite/funzioni/fn_annulla_commessa) —
-   passando **quanti legami ha mostrato**.
-5. Il verbo conferma, ritira i consumi, apre la porta e cambia lo stato: qui
-   arriva senza consumi, e passa.
+1. L'operatore preme «Annulla».
+2. Il documento ha legami: il rifiuto dice che serve una conferma, e quanti sono.
+3. La finestra mostra che cosa si riapre, riga per riga, da `vendite.fn_documento_legami`.
+4. Alla conferma si chiama il verbo di annullo, passando **quanti legami si sono mostrati**.
+5. Il verbo ritira ciò che va ritirato, apre la porta e cambia lo stato: qui il documento arriva senza consumi, e passa.
 
-Se nel frattempo i legami sono cambiati, il verbo rifiuta con lo stesso codice e
-la finestra si ripresenta aggiornata: chi conferma dichiara ciò che ha visto
-(stampo di `E_CREDENZIALE_DA_CONFERMARE`).
+Se nel frattempo i legami sono cambiati, il verbo rifiuta con lo stesso codice e la finestra si ripresenta aggiornata: chi conferma
+dichiara ciò che ha visto.
 
 ---
 
 ### Le due regole
 
-* **Ciò che va ritirato rifiuta sempre**, porta aperta o no: ogni legame che
-  non è provenienza (consumo e, sulla commessa, l'onere di natura `ANNULLO`). Il verbo li
-  ritira prima di cambiare stato: se ne resta uno, qualcosa si ritirerebbe in
-  silenzio, o non si ritirerebbe affatto.
-* **La sola provenienza** (l'offerta di un contratto o di un ordine, che non si
-  ritira) passa con la porta del ritiro aperta per **questo** documento, cioè
-  dopo la conferma.
+* **Ciò che va ritirato rifiuta sempre**, porta aperta o no. È ogni legame che non è di sola provenienza: il consumo e, sulla commessa,
+  l'onere. Il verbo lo ritira prima di cambiare stato; se ne resta uno, qualcosa si perderebbe in silenzio.
+* **La sola provenienza** passa con la porta del ritiro aperta per **questo** documento, cioè dopo la conferma. È il caso dell'offerta da
+  cui nascono un contratto o un ordine, e della revisione precedente di un'offerta: non si ritira.
 
 ---
 
-### ⭐ Perché sulla tabella, e non nei servizi (l'argomento di Q-10)
+### ⭐ Perché sulla tabella, e non nei servizi
 
-Lo stato di una testata si cambia da **molti** posti, e con una regola nei
-servizi basta **uno** distratto perché il buco torni. L'argomento viene dal
-ritiro automatico dalla commessa che questo guard ha sostituito
-(`trgfn_doc_ritira_commessa_attivita`, lotto L7 / Q-10 di
-`brief-db-lavoro-che-non-torna-indietro`): la regola stava già nella struttura.
+Lo stato di una testata si cambia da molti posti, e con una regola nei servizi ne basta uno distratto perché il buco torni.
 
-Quello che è cambiato è il **prezzo**. Il ritiro automatico agiva *a distanza*:
-chi chiudeva l'ordine non vedeva che stava annullando anche righe di commessa, e
-il registro riga per riga era l'unico modo di saperlo dopo. Con D-5 il ritiro
-non è più silenzioso: le righe `NON_EMESSA` sono legami, l'annullo chiede
-conferma, e il ritiro lo fa il verbo — con la stessa primitiva e lo stesso
-registro ([`fn_ritira_commessa_attivita_da_sorgente`](/dbzero/vendite/funzioni/fn_ritira_commessa_attivita_da_sorgente)).
+Un ritiro automatico chiuderebbe lo stesso buco, ma agirebbe a distanza: chi chiude l'ordine non vedrebbe che sta annullando anche delle
+righe di commessa. Qui il ritiro non è mai silenzioso.
 
-⚠️ `ANNULLATA`, sulle righe di commessa, resta **irreversibile**: riaprire un
-documento non le riporta indietro, le rifà il push.
+⚠️ Una riga di commessa ritirata resta annullata: riaprire il documento non la riporta indietro, la rifà l'invio in commessa.
 
 ---
 
-### ⚠️ La fascia `_m10_`: dopo i guard `_a10_`
+### ⚠️ Parla dopo i divieti
 
-Prima parla ciò che **vieta** (la matrice degli stati, le righe di commessa già
-`EMESSA`, i figli vivi di un preventivo), poi ciò che **chiede conferma**.
-Altrimenti l'operatore conferma, e si sente dire che non poteva.
+Scatta dopo gli altri guard della testata: prima ciò che **vieta** (il passaggio di stato non ammesso, le righe di commessa già emesse, i
+figli ancora vivi), poi ciò che **chiede conferma**. Altrimenti l'operatore confermerebbe per sentirsi dire che non poteva.
 
-`_m10_` è la fascia intermedia che le linee guida dei trigger riservano: dopo
-ogni `_a10_`, prima dei `_z90_` `BEFORE` (lo snapshot dello stato). Lo storico è `AFTER` e scatta dopo tutti.
+Viene però prima della copia delle bandiere di stato sulla riga, che chiude la sequenza.
 
 ---
 
-### Montaggio
+### Gli argomenti del montaggio
 
-| Argomento | Cosa |
-| --- | --- |
-| `TG_ARGV[0]` | documento: `DDT`, `ORDINE`, `PREVENTIVO`, `CONTRATTO`, `COMMESSA` |
-| `TG_ARGV[1]` | colonna di stato |
-| `TG_ARGV[2]` | vocabolario degli stati (`schema.tabella`) |
-
-`BEFORE UPDATE`, con `WHEN` sul cambio della colonna di stato. Un montaggio
-sbagliato è `E_VENDITE_CHIAMATA_NON_VALIDA`.
+Il documento, col codice della sua sorgente; la colonna di stato; il vocabolario degli stati. I sei codici ammessi sono `DDT_VENDITA`,
+`ORDINE_VENDITA`, `PREVENTIVO`, `CONTRATTO`, `COMMESSA` e `OFFERTA_COMMERCIALE`: ogni altro valore è un montaggio sbagliato.
 
 ---
 
 ### Codici errore
 
-| Codice | Quando |
-| --- | --- |
-| `E_DOC_ANNULLO_CON_LEGAMI` | annullo con legami senza conferma (valori: etichetta del documento, numero di legami; contesto: documento, id, legami, consumi) |
-| `E_VENDITE_CHIAMATA_NON_VALIDA` | montaggio sbagliato |
+* `E_DOC_ANNULLO_CON_LEGAMI` — l'annullo di un documento con legami, senza conferma. Il contesto dice quanti sono e quanti vanno
+  ritirati.
+* `E_VENDITE_CHIAMATA_NON_VALIDA` — il montaggio è sbagliato.
 
 ---
 
-### Note operative
+### Test
 
-* Sulla bolla prende il posto della Regola 4 di `vendite.trgfn_ddt_guard_transizione`
-  e del codice `E_DDT_ANNULLO_CON_LEGAMI`, ritirato (`obsoleto_dal`).
-* Test: `db/pgtap/vendite/test-annullo-documento-con-legami-v1.sql`,
-  `db/pgtap/vendite/test-ritiro-alla-chiusura-documento-v1.sql`,
-  `db/pgtap/vendite/test-ddt-righe-evase-dall-ordine-v1.sql` (scenario H),
-  `db/pgtap/vendite/test-annullo-commessa-v1.sql` (la commessa).
+* `db/pgtap/vendite/test-annullo-documento-con-legami-v1.sql` — l'avviso, la conferma e la provenienza.
+* `db/pgtap/vendite/test-ritiro-alla-chiusura-documento-v1.sql` — le righe di commessa del documento.
+* `db/pgtap/vendite/test-ddt-righe-evase-dall-ordine-v1.sql` — la bolla coi suoi ordini.
+* `db/pgtap/vendite/test-annullo-commessa-v1.sql` — la commessa.
+* `db/pgtap/vendite/test-offerta-al-modello-v1.sql` — l'offerta.
+
+---
+
+### Note di migrazione
+
+* 2026-10-11 — nasce come avviso comune. Prende il posto del ritiro automatico dalla commessa e della regola che stava sulla sola bolla,
+  con il suo codice `E_DDT_ANNULLO_CON_LEGAMI`, ritirato.
+* 2026-10-12 — entra la commessa.
+* 2026-10-26 — entra l'offerta.
 
 ---
 

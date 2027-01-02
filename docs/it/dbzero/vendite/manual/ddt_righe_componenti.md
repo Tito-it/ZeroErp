@@ -1,154 +1,139 @@
 ## 📘 Documentazione Concettuale – Tabella `vendite.ddt_righe_componenti`
 
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-> **Tabelle correlate:**
+> Approfondimento tabelle:
 >
-> • [vendite.ddt_righe](/dbzero/vendite/tabelle/ddt_righe) — riga padre composita (FK ON DELETE CASCADE)
-> • [catalogo.articoli_componenti](/dbzero/catalogo/tabelle/articoli_componenti) — riga BoM (`articolo_componente_id`)
-> • [catalogo.articoli](/dbzero/catalogo/tabelle/articoli) — articolo componente (`componente_id`)
-> • [config.iva](/dbzero/config/tabelle/iva) — aliquota IVA del componente
-> • [catalogo.unita_misura](/dbzero/catalogo/tabelle/unita_misura) — UoM operativa del componente
-> • [pratiche.pratiche](/dbzero/pratiche/tabelle/pratiche) — pratica approvazione prezzo L3
+> * [vendite.ddt_righe](/dbzero/vendite/tabelle/ddt_righe) — la riga del kit
+> * [vendite.ddt_righe_prelievi](/dbzero/vendite/tabelle/ddt_righe_prelievi) — da dove esce il componente, quando a muoversi è lui
+> * [catalogo.articoli_componenti](/dbzero/catalogo/tabelle/articoli_componenti) — la distinta base
+> * [pratiche.pratiche](/dbzero/pratiche/tabelle/pratiche) — la pratica che approva un prezzo
 >
-> **Funzioni/trigger correlati:**
+> Approfondimento funzioni:
 >
-> • [vendite.fn_ddt_riga_componenti_init](/dbzero/vendite/funzioni/fn_ddt_riga_componenti_init) — popola i componenti dopo INSERT riga padre
-> • [script.trgfn_componenti_guard_coerenza_bom](/dbzero/script/funzioni/trgfn_componenti_guard_coerenza_bom) — guard BoM (4 controlli; quello sulla data solo quando il legame nasce o cambia)
-> • [script.trgfn_componenti_ricalcola_padre](/dbzero/script/funzioni/trgfn_componenti_ricalcola_padre) — aggiorna prezzo padre dopo ogni modifica
-> • [script.trgfn_componenti_calcola_quantita](/dbzero/script/funzioni/trgfn_componenti_calcola_quantita) — calcola quantita componente da coeff × qta padre
-> • [script.trgfn_componenti_propaga_qta](/dbzero/script/funzioni/trgfn_componenti_propaga_qta) — propaga cambio quantita padre ai figli
+> * [vendite.fn_ddt_riga_componenti_init](/dbzero/vendite/funzioni/fn_ddt_riga_componenti_init) — scrive i componenti di una riga nuova
+> * [script.trgfn_componenti_guard_coerenza_bom](/dbzero/script/funzioni/trgfn_componenti_guard_coerenza_bom) — il componente è della distinta
+> * [script.trgfn_componenti_guard_obbligatorio](/dbzero/script/funzioni/trgfn_componenti_guard_obbligatorio) — il componente obbligatorio non si toglie
+> * [script.trgfn_righe_guard_pending](/dbzero/script/funzioni/trgfn_righe_guard_pending) — il componente in attesa di approvazione è fermo
+> * [script.fn_ricalcola_prezzo_padre_da_componenti](/dbzero/script/funzioni/fn_ricalcola_prezzo_padre_da_componenti) — il prezzo del kit
+> * [vendite.fn_check_ddt_riga_richiede_prezzo](/dbzero/vendite/funzioni/fn_check_ddt_riga_richiede_prezzo) — quando il prezzo serve
 >
-> **Tipo ENUM:**
+> Guide:
 >
-> • `config.stato_approvazione_prezzo` — PENDING/APPROVED/REJECTED per workflow L3
->
-> **Guide:**
->
-> • [Gestione Listini v5 §5.2](/guide/gestione-listini) — BoM CASO A vs CASO B
+> * [Gestione DDT](/guide/gestione-ddt) — i kit sulla bolla
+> * [Gestione listini](/guide/gestione-listini) — il prezzo dei componenti e la sua approvazione
 
 ---
 
 ### 🎯 Scopo Principale
 
-`vendite.ddt_righe_componenti` modella il **prezzo negoziabile per singolo componente** di un articolo composito CASO A nell'ambito di un DDT: una riga per ogni componente attivo e valido della distinta (modello unificato del 2026-05-13). L'esposizione del componente in fattura (`catalogo.articoli_componenti.esposizione_in_fattura`) è una regola di presentazione della fattura, non un filtro su queste righe.
+I componenti di una riga di bolla il cui articolo è un kit: una riga per componente della distinta, con la sua quantità e il suo prezzo.
 
-Per ogni riga padre composita CASO A in `ddt_righe`, questa tabella contiene **N righe figlie** (una per componente attivo della distinta), ciascuna con prezzo proprio soggetto ai meccanismi di approvazione L1/L2/L3. Il prezzo della riga padre viene aggiornato automaticamente come `SUM(prezzo_unitario_comp × coeff_qta_snapshot)` tramite trigger.
-
-Il modello garantisce snapshot pricing: al push su commessa i prezzi vengono propagati direttamente da questa tabella, **senza ri-invocare il resolver di listino**.
+Un articolo che non è un kit non ha righe qui: il suo prezzo sta sulla riga di bolla.
 
 ---
 
-### Modello BoM CASO A
+### Una copia della distinta, non un rimando
 
-Dal modello unificato del 2026-05-13 la distinzione dipende solo dall'articolo (`catalogo.articoli.is_composito`), e la applica `vendite.fn_ddt_riga_componenti_init`:
+Ogni componente cita la voce della distinta da cui viene e ne copia il coefficiente. La distinta può cambiare dopo: la bolla tiene la sua.
 
-| Caso | Condizione | Modello |
-|---|---|---|
-| **CASO A** | articolo composito (`is_composito = TRUE`) | N righe in `ddt_righe_componenti`, una per componente attivo e valido, prezzo padre calcolato |
-| **CASO B** | articolo non composito | Riga padre con prezzo unico, nessuna riga componente |
+Quando il componente nasce, la voce dev'essere nella distinta dell'articolo della riga, in vigore alla data della bolla. Una voce spenta o chiusa più tardi non ferma le
+modifiche che non toccano quel legame. Nella stessa riga un componente compare una volta sola.
 
-Fino al 2026-05-13 il CASO A era «≥ 1 componente con `esposto_in_fattura = TRUE`»; quel flag è diventato una regola di presentazione, e dal 2026-10-01 è `esposizione_in_fattura` a tre modi (`NASCOSTO` | `DESCRITTIVO` | `VALORIZZATO`), letto dalla vista di rappresentazione della fattura.
-
-Questa tabella è **solo CASO A**. Per CASO B la riga padre ha il prezzo direttamente e non genera figli.
+La copia dell'articolo componente è ridondante di proposito, e un controllo la tiene uguale alla voce della distinta.
 
 ---
 
-### Colonne chiave
+### Le quantità
 
-| Colonna | Ruolo |
-|---|---|
-| `riga_ddt_id` | FK alla riga padre (`ddt_righe.id`) con ON DELETE CASCADE |
-| `articolo_componente_id` | FK alla riga BoM (`articoli_componenti.id`) — identifica il componente nella distinta base |
-| `componente_id` | FK all'articolo componente (`articoli.id`) — denormalizzato per query dirette, coerenza garantita da guard |
-| `coeff_qta_snapshot` | Snapshot di `articoli_componenti.coeff_qta` al momento della creazione — isolato da evoluzioni BoM future |
-| `quantita` | Calcolata dal trigger `_m50_calcola_quantita` come `coeff_qta_snapshot × quantita_padre` |
-| `uom_operativa_id` | UoM **del componente** (non del kit), `NOT NULL` dal 2026-10-02 (`20261002-66`): la valorizza la funzione `_init` dalla UoM dell'articolo componente. Un kit può essere fatto di unità diverse (pezzi, metri, ore); il ripiego sulla UoM del padre è ritirato |
-| `prezzo_unitario` | Prezzo del componente (suggerito dal resolver, modificabile dall'operatore L1/L2/L3). ⚠️ **Può mancare** dal 2026-08-19, vedi sotto |
-| `origine_prezzo` | Traccia l'origine: una delle origini dell'elenco unico `vendite.fn_origine_prezzo_ammessa` (quelle del resolver, più `MANUALE` e `COMPONENTI`). ⚠️ **Può mancare** insieme al prezzo |
-| `prezzo_resolver_context` | JSONB con contesto chiamata resolver (emittente, BA, data, utility); in fallback contiene `error`/`sqlstate` |
-| `stato_approvazione_prezzo` | ENUM `config.stato_approvazione_prezzo` per workflow L3: `PENDING`/`APPROVED`/`REJECTED` |
+La quantità del componente è quella della riga per il coefficiente, e la scrive il database. Se cambia la riga, i componenti la seguono.
+
+L'unità di misura è quella **del componente**, non del kit: un kit può essere fatto di pezzi, metri e ore.
 
 ---
 
-### Relazione con la riga padre
+### Il prezzo del kit viene da qui
 
-> ## ⚠️ Rev 2026-08-19 — su QUESTA tabella il prezzo può mancare
->
-> `prezzo_unitario` e `origine_prezzo` sono diventati **facoltativi**, e solo
-> qui: sulle gemelle di preventivi, ordini, contratti e offerte restano
-> obbligatori — lì un prezzo mancante è un difetto vero.
->
-> **Perché.** Un kit è merce come il resto, e la merce si muove anche quando non
-> si vende: conto visione, campionatura, riparazione, trasferimento. Su quei
-> documenti pretendere un prezzo per ogni componente significa chiedere un dato
-> che per essi non ha significato. Era l'ultima ragione per cui un kit non
-> poteva viaggiare senza vendersi.
->
-> **Le due colonne mancano sempre insieme**: nessun prezzo, nessuna origine. Non
-> esiste un valore `NON_RISOLTO` — sarebbe entrato nel vocabolario di cinque
-> tabelle per dire ciò che l'assenza dice già. Il motivo tecnico della mancata
-> risoluzione sta in `prezzo_resolver_context->>'esito_codice'`.
->
-> ⛔ **E il prezzo del padre diventa `NULL`, non la somma dei figli rimasti.** Un
-> kit a prezzo assente lo ferma il gate all'emissione; un kit a prezzo
-> **parziale** il gate lo passa e arriva in fattura. Vedi
-> [script.fn_ricalcola_prezzo_padre_da_componenti](/dbzero/script/funzioni/fn_ricalcola_prezzo_padre_da_componenti).
->
-> **Cosa resta in piedi**: il divieto del prezzo **zero** sui componenti
-> obbligatori vale ancora — ma solo se il DDT ha una causale fatturabile
-> (clausola `WHEN` del trigger, su
-> [vendite.fn_check_ddt_riga_richiede_prezzo](/dbzero/vendite/funzioni/fn_check_ddt_riga_richiede_prezzo)).
-> E il gate all'emissione ferma comunque il DDT che vende con componenti non
-> valorizzati.
+Il prezzo della riga è la somma dei prezzi dei componenti accesi per il loro coefficiente, e si ricalcola a ogni modifica. Nessuno lo scrive.
 
-Il prezzo sulla riga padre (`ddt_righe.prezzo_unitario`) è **calcolato automaticamente** come SUM pesata dei componenti, tramite il trigger `z90_ricalcola_padre`:
+| I componenti accesi | Il prezzo della riga |
+| --- | --- |
+| hanno tutti un prezzo | la somma |
+| almeno uno non ha un prezzo | **nessun prezzo** |
+| non ce n'è nessuno | zero |
 
-```
-ddt_righe.prezzo_unitario = SUM(
-    ddt_righe_componenti.prezzo_unitario
-    × ddt_righe_componenti.coeff_qta_snapshot
-) WHERE attivo = TRUE
-```
+⛔ Con un componente senza prezzo il kit non ha prezzo, e non la somma di quelli rimasti. Un kit senza prezzo lo ferma l'emissione; un kit con un prezzo
+**parziale** passerebbe, e arriverebbe in fattura.
 
-Note: `ddt_righe.prezzo_unitario` è nullable. Il trigger aggiorna comunque la colonna con il valore calcolato; se non ci sono componenti attivi il risultato è 0.
+Ogni prezzo porta la sua provenienza: a mano, o dal listino con versione e riga.
 
 ---
 
-### Differenze rispetto a `preventivi_righe_componenti`
+### ⭐ Qui il prezzo può mancare
 
-| Aspetto | Preventivi | DDT |
-|---|---|---|
-| Guard L3 PENDING | ✅ implementato | ❌ Non ancora implementato |
-| `utility_id` sulla testata | ✅ disponibile | ✅ disponibile (tipo `integer`) |
-| Numero trigger | 8 | 7 |
+Su preventivi, ordini, contratti e offerte il prezzo del componente è obbligatorio. Sulla bolla no: un kit è merce come il resto, e viaggia anche quando non si
+vende (conto visione, riparazione, trasferimento). Chiedere un prezzo per ogni componente di una campionatura non avrebbe senso.
 
-Il guard L3 specifico per DDT verrà aggiunto in una PR separata al completamento del workflow approvazione prezzi su questa sorgente.
+Prezzo e origine mancano insieme. Il motivo per cui il prezzo non si è trovato resta nel contesto del componente (`esito_codice`).
 
----
+Se la bolla **vende**, cioè se la causale è fatturabile, due regole restano:
 
-### Trigger registrati
-
-| Trigger | Timing | Fase | Funzione |
-|---|---|---|---|
-| `_a10_guard_bom_coerenza_ins_upd` | BEFORE INS/UPD | `_a10_` | `script.trgfn_componenti_guard_coerenza_bom` |
-| `_a10_guard_obbligatorio_upd_dlt` | BEFORE UPD/DLT | `_a10_` | `script.trgfn_componenti_guard_obbligatorio` |
-| `_a10_guard_pending_upd` | BEFORE UPD | `_a10_` | `script.trgfn_righe_guard_pending('riga_ddt_id', 'COMPONENTE')` |
-| `_m50_calcola_quantita_ins_upd` | BEFORE INS/UPD | `_m50_` | `script.trgfn_componenti_calcola_quantita` |
-| `_audit_data_user_ins_upd` | BEFORE INS/UPD | — | `script.trgfn_audit_data_user_generic` |
-| `_gen_tx_id_ins_upd` | BEFORE INS/UPD | — | `dbops.trgfn_tx_id_managed` |
-| `_a10_articoli_require_attivo_ins_upd` | AFTER INS/UPD | `_a10_` | `dbops.trgfn_child_requires_active_parent` |
-| `_a10_iva_require_attivo_ins_upd` | AFTER INS/UPD | `_a10_` | `dbops.trgfn_child_requires_active_parent` |
-| `_z90_ricalcola_padre_ins_upd_dlt` | AFTER INS/UPD/DLT | `_z90_` | `script.trgfn_componenti_ricalcola_padre` |
-
-Sulla riga padre `ddt_righe` è registrato anche `_z90_propaga_qta_componenti_upd` (AFTER UPDATE OF quantita) per mantenere allineate le quantita dei componenti.
+* un componente obbligatorio non ha prezzo zero (`E_DOC_COMPONENTE_OBBLIGATORIO_PREZZO_ZERO`);
+* la bolla non si emette con un componente acceso senza prezzo, o con un prezzo in attesa o rifiutato.
 
 ---
 
-### Note operative
+### Il componente obbligatorio, e quello in attesa
 
-- **FK ON DELETE CASCADE**: l'eliminazione di una `ddt_righe` elimina automaticamente tutti i suoi componenti.
-- **UNIQUE (riga_ddt_id, articolo_componente_id)**: un componente BoM può comparire al massimo una volta per riga padre.
-- **`componente_id` denormalizzato**: ridondanza permette JOIN diretti a `catalogo.articoli` senza passare per `articoli_componenti`.
-- **`meta`**: campo JSONB NOT NULL (default `{}`), riservato per estensioni future senza migrazioni.
-- **Indice parziale su `stato_approvazione_prezzo`**: filtra i NULL per contenere l'indice alle sole righe in workflow.
+Un componente che la distinta dice obbligatorio non si spegne e non si toglie da solo (`E_DOC_COMPONENTE_OBBLIGATORIO`): se ne va solo con la sua riga.
+
+Un componente il cui prezzo aspetta un'approvazione è fermo finché la pratica non si chiude (`E_COMPONENTE_PREZZO_PENDENTE`).
+
+Tutto questo solo in bozza: fuori, i componenti non si toccano (`E_RIGA_DOC_NON_BOZZA`).
+
+---
+
+### Magazzino e fattura
+
+* **Magazzino.** Se il kit stesso è gestito a magazzino, esce il kit. Se non lo è, escono i suoi componenti gestiti, e sono loro ad avere i prelievi.
+* **Fattura.** All'invio in commessa i prezzi si copiano da qui, senza richiederli al listino. Come un componente si mostra in fattura (nascosto, descritto, con
+  il valore) è una regola della presentazione: non decide quali righe ci sono qui.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+* **La bolla di riconsegna nasce senza componenti.** I componenti li scrivono solo l'evasione di un ordine e l'inserimento di una riga a mano: la bolla che
+  riconsegna un kit reso non ne ha. Se il kit si muove per componenti, la merce riparte e il magazzino non la scarica. (DD-1)
+
+---
+
+### Codici errore
+
+* `E_DOC_RIGA_NON_COMPOSITO`, `E_DOC_COMPONENTE_NON_BOM`, `E_DOC_COMPONENTE_ID_INCOERENTE`, `E_DOC_COMPONENTE_BOM_NON_VALIDA` — il componente non corrisponde alla
+  distinta del kit.
+* `E_DOC_COMPONENTE_OBBLIGATORIO` — si spegne o si toglie un componente obbligatorio.
+* `E_DOC_COMPONENTE_OBBLIGATORIO_PREZZO_ZERO` — prezzo zero su un obbligatorio, in una bolla che vende.
+* `E_COMPONENTE_PREZZO_PENDENTE` — si cambia un componente col prezzo in approvazione.
+* `E_RIGA_DOC_NON_BOZZA` — la bolla non è più in bozza.
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-ddt-righe-componenti-v1.sql` — vincoli, trigger, il componente in attesa.
+* `db/pgtap/vendite/test-ddt-componenti-senza-prezzo-v1.sql` — il kit senza prezzo, e il prezzo della riga.
+
+---
+
+### Note di migrazione
+
+* 2026-05-13 — una riga per ogni componente della distinta; prima solo per quelli esposti in fattura.
+* 2026-08-19 — prezzo e origine diventano facoltativi, solo sulla bolla (brief-ddt-righe-senza-prezzo).
+* 2026-10-02 — l'unità di misura del componente è obbligatoria, e il ripiego su quella del kit è ritirato.
+
+---
+
+{% include-markdown "signature-core.md" %}

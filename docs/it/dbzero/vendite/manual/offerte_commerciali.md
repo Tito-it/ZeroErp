@@ -1,256 +1,190 @@
-## 📘 Documentazione Concettuale – Tabella `vendite.offerte_commerciali` (testata)
+## 📘 Documentazione Concettuale – Tabella `vendite.offerte_commerciali`
 
-> **Ultimo aggiornamento**: 21 dicembre 2026
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
 > 👀 **Vedi anche**
 >
 > Approfondimento tabelle:
 >
 > * [vendite.offerte_commerciali_eccezioni](/dbzero/vendite/tabelle/offerte_commerciali_eccezioni) — le eccezioni articolo per articolo
-> * [vendite.offerte_commerciali_utilities](/dbzero/vendite/tabelle/offerte_commerciali_utilities) — le utility negoziate
+> * [vendite.offerte_commerciali_utilities](/dbzero/vendite/tabelle/offerte_commerciali_utilities) — la scheda di fornitura
+> * [vendite.offerte_commerciali_indirizzi](/dbzero/vendite/tabelle/offerte_commerciali_indirizzi) — gli indirizzi
 > * [vendite.note_offerte_commerciali](/dbzero/vendite/tabelle/note_offerte_commerciali) — le note
 > * [vendite.contratti](/dbzero/vendite/tabelle/contratti) — il contratto che l'offerta può generare
 > * [vendite.ordini](/dbzero/vendite/tabelle/ordini) — l'ordine che l'offerta può generare, in alternativa al contratto
 > * [config.stati_doc_offerte](/dbzero/config/tabelle/stati_doc_offerte) — gli stati del documento
+> * [config.stati_doc_offerte_transizioni](/dbzero/config/tabelle/stati_doc_offerte_transizioni) — la matrice dei passaggi
 > * [config.sorgenti](/dbzero/config/tabelle/sorgenti) — il catalogo dei tipi di documento, dove l'offerta è `OFFERTA_COMMERCIALE`
 > * [vendite.listini](/dbzero/vendite/tabelle/listini) — il listino proposto
 > * [vendite.listini_versioni](/dbzero/vendite/tabelle/listini_versioni) — la versione congelata all'emissione
-> * [anagrafiche.billing_account](/dbzero/anagrafiche/tabelle/billing_account) — il billing account
-> * [anagrafiche.istanze_utilities](/dbzero/anagrafiche/tabelle/istanze_utilities) — l'istanza utility
-> * [anagrafiche.emittenti_fiscali](/dbzero/anagrafiche/tabelle/emittenti_fiscali) — l'emittente
+> * [anagrafiche.billing_account](/dbzero/anagrafiche/tabelle/billing_account) — l'intestatario economico
+> * [anagrafiche.istanze_utilities](/dbzero/anagrafiche/tabelle/istanze_utilities) — il punto di fornitura
+> * [anagrafiche.emittenti_fiscali](/dbzero/anagrafiche/tabelle/emittenti_fiscali) — l'azienda
+>
+> Approfondimento viste:
+>
+> * [vendite.vw_offerte_commerciali_lista](/dbzero/vendite/views/vw_offerte_commerciali_lista) — la lista delle offerte
 >
 > Approfondimento funzioni:
 >
-> * `vendite.trgfn_offerte_commerciali_guard_transizione` — il guard della macchina a stati
-> * `vendite.trgfn_offerte_commerciali_gen_codice` — la generazione del codice `OFC-NNNNNNN`
-> * `vendite.trgfn_offerte_commerciali_revisione` — all'inserimento della revisione N+1 chiama la proiezione che marca il padre SUPERATA (`vendite.fn_offerta_proietta_stato_revisione`)
-> * [vendite.fn_crea_revisione_offerta](/dbzero/vendite/funzioni/fn_crea_revisione_offerta) — crea la revisione N+1
-> * [vendite.fn_push_offerta_a_contratto](/dbzero/vendite/funzioni/fn_push_offerta_a_contratto) — il push idempotente a contratto DRAFT
-> * [vendite.fn_offerta_documenti_vivi](/dbzero/vendite/funzioni/fn_offerta_documenti_vivi) — i documenti vivi generati dall'offerta
+> * [vendite.fn_cambia_stato_offerta](/dbzero/vendite/funzioni/fn_cambia_stato_offerta) — il verbo di stato
+> * [vendite.fn_annulla_offerta](/dbzero/vendite/funzioni/fn_annulla_offerta) — l'annullo, con la conferma dei legami
+> * [vendite.fn_crea_revisione_offerta](/dbzero/vendite/funzioni/fn_crea_revisione_offerta) — la revisione
+> * [vendite.fn_offerta_proietta_stato_revisione](/dbzero/vendite/funzioni/fn_offerta_proietta_stato_revisione) — il superamento e il rientro
+> * [vendite.trgfn_offerte_commerciali_guard_transizione](/dbzero/vendite/funzioni/trgfn_offerte_commerciali_guard_transizione) — le condizioni dei passaggi
+> * [vendite.fn_push_offerta_a_contratto](/dbzero/vendite/funzioni/fn_push_offerta_a_contratto) — il contratto
+> * [vendite.fn_genera_ordine_da_offerta](/dbzero/vendite/funzioni/fn_genera_ordine_da_offerta) — l'ordine
+> * [vendite.fn_offerta_documenti_vivi](/dbzero/vendite/funzioni/fn_offerta_documenti_vivi) — i documenti vivi nati dall'offerta
+> * [vendite.fn_offerta_scaduta](/dbzero/vendite/funzioni/fn_offerta_scaduta) — la scadenza
 >
 > Guide:
 >
+> * [Gestione offerte commerciali](/guide/gestione-offerte-commerciali) — l'offerta dalla bozza al contratto
+> * [Il modello del documento di vendita](/guide/modello-documento-di-vendita) — verbi, stati e legami comuni a tutti i documenti
 > * [Sorgente polimorfa](/guide/sorgente-polimorfa) — il modello della provenienza
 
 ---
 
 ### 🎯 Scopo Principale
 
-(rev 2026-05-24; ultima revisione 2026-10-26)
+La testata dell'offerta commerciale: il documento che propone a un cliente le condizioni quadro di una fornitura, prima del contratto.
 
-`vendite.offerte_commerciali` e' la **testata dell'offerta commerciale**: il documento
-pre-contrattuale che propone al cliente condizioni quadro per una specifica utility,
-prima della formalizzazione in contratto.
-
-A differenza del preventivo (transazione puntuale → commessa → fattura),
-l'offerta commerciale segue il percorso:
-
-```text
-offerta ACCETTATA → fn_push_offerta_a_contratto → contratto DRAFT
-offerta ACCETTATA → fn_genera_ordine_da_offerta → ordine DRAFT   (in alternativa: al più un documento vivo)
-```
-
-La simmetria strutturale con `vendite.contratti` e' intenzionale e garantisce che
-`fn_push_offerta_a_contratto` sia una copia 1:1 senza conversioni (§5.1 analisi).
+Il preventivo vende una cosa una volta; l'offerta propone un listino, con le sue eccezioni, per una fornitura. Una volta accettata diventa un contratto **oppure** un ordine.
 
 ---
 
-### Collocazione nel flusso operativo
+### Una fornitura sola per offerta
 
-1. **Creazione offerta** (BOZZA) — compilazione emittente, BA, istanza utility, listino,
-   variazione globale ed eccezioni puntuali.
-2. **Emissione** (BOZZA → EMESSA) — il trigger guard congela `listino_versione_id` se NULL
-   e verifica che la versione sia ATTIVA (§5.3). Viene valorizzata `data_emissione`. Dal
-   2026-10-21 rifiuta anche un'offerta con una riga che la regola intera non ammette piu'
-   (`script.fn_check_righe_documento`, `E_DOC_RIGA_NON_AMMESSA`): le regole di una riga
-   dipendono da dati che stanno fuori dalla riga (listino in vigore, vocabolario del
-   perimetro), e le righe gia' scritte le intercetta il primo passo che le usa.
-3. **Esito commerciale** — il cliente risponde:
-   - **ACCETTATA** → `fn_push_offerta_a_contratto` crea un contratto DRAFT, oppure
-     `fn_genera_ordine_da_offerta` crea un ordine DRAFT (dal 2026-10-21 un verbo DB; prima
-     lo componeva il backend). Pulsanti spenti col motivo se una riga non puo' andare nel
-     documento da generare (`fn_check_righe_documento`, `fn_check_righe_offerta_in_ordine`).
-   - **RIFIUTATA** → l'operatore inserisce `motivazione_rifiuto`; valorizzata `data_rifiuto`.
-4. **Annullamento** (BOZZA → ANNULLATA) — ritiro interno prima dell'emissione;
-   valorizzate `data_annullamento` e `motivazione_rifiuto`. Dal 2026-10-21 anche
-   **ACCETTATA → ANNULLATA**, l'uscita quando l'offerta non si trasforma: ammessa solo se
-   l'offerta non vive in un contratto o in un ordine non annullato
-   (`script.fn_check_offerta_annullabile`, `E_OFFERTA_ANNULLO_CON_DOCUMENTI_VIVI`).
-5. **Revisione** (Step 7) — `fn_crea_revisione_offerta` crea rev.N+1 e marca la rev.N
-   corrente come SUPERATA (stato terminale tecnico).
+Billing account, istanza e utility sono obbligatori, uno per offerta, e devono andare d'accordo fra loro. Chi propone due utility fa due offerte.
+
+Azienda emittente e utility si scelgono alla creazione e non si cambiano, nemmeno in bozza. Billing account e istanza si cambiano in bozza: indirizzi d'anagrafica e
+scheda di fornitura seguono allora il cliente nuovo.
 
 ---
 
-### State machine
+### Gli stati, e chi li scrive
 
-| Da       | A          | Chi la esegue              | Note                                          |
-| -------- | ---------- | -------------------------- | --------------------------------------------- |
-| BOZZA    | EMESSA     | operatore                  | Congela listino_versione_id; valorizza data_emissione |
-| BOZZA    | ANNULLATA  | operatore                  | Ritiro interno; valorizza data_annullamento e motivazione_rifiuto |
-| EMESSA   | ACCETTATA  | operatore                  | Apre push a contratto o genera ordine; valorizza data_accettazione |
-| ACCETTATA | ANNULLATA | operatore                  | Dal 2026-10-21: solo senza contratto o ordine vivo; motivazione obbligatoria |
-| EMESSA   | RIFIUTATA  | operatore                  | No del cliente; valorizza data_rifiuto e motivazione_rifiuto |
-| EMESSA   | SUPERATA   | trigger (fn_crea_revisione) | Stato terminale tecnico; rev.N+1 diventa la nuova offerta |
+| Da | A | Chi lo fa | Che cosa succede |
+| --- | --- | --- | --- |
+| BOZZA | EMESSA | l'operatore, con l'azione `emetti_offerta` | la versione di listino si congela; si scrive `data_emissione` |
+| BOZZA | ANNULLATA | l'operatore, con la motivazione | ritiro interno; `data_annullamento` |
+| EMESSA | ACCETTATA | l'operatore | si può generare il contratto o l'ordine; `data_accettazione` |
+| EMESSA | RIFIUTATA | l'operatore, con la motivazione | il no del cliente; `data_rifiuto` |
+| ACCETTATA | ANNULLATA | l'operatore con `emetti_offerta`, con la motivazione | l'uscita quando l'offerta non si trasforma: solo senza un contratto o un ordine vivo |
+| EMESSA | SUPERATA | il sistema | è nata una revisione |
+| SUPERATA | EMESSA | il sistema | l'ultima revisione viva è stata annullata, o cancellata |
 
-Stati terminali immutabili: **RIFIUTATA**, **ANNULLATA**. **SUPERATA** ha il solo rientro
-automatico (SUPERATA → EMESSA, quando si annulla l'ultima revisione viva; dal 2026-10-26 l'annullo
-di quella revisione si conferma, perché riapre il padre). **ACCETTATA** non e' terminale:
-si trasforma in un contratto o in un ordine, oppure si annulla (`brief-db-offerta-emissione-ed-erogazione`
-§H.3, H-R3).
+Un'offerta nasce sempre in bozza. Poi lo stato lo scrivono solo i verbi e, per gli ultimi due passaggi, la proiezione delle revisioni: un aggiornamento diretto
+della colonna è rifiutato (`E_DOC_STATO_SOLO_DAL_VERBO`).
 
-⭐ **Dal 2026-10-26** (`brief-modello-documento-vendita` §13) lo stato si cambia solo dai verbi:
-[`vendite.fn_cambia_stato_offerta`](/dbzero/vendite/funzioni/fn_cambia_stato_offerta) (con la
-motivazione obbligatoria dove la matrice la chiede), [`vendite.fn_annulla_offerta`](/dbzero/vendite/funzioni/fn_annulla_offerta)
-e, per i due passaggi automatici, [`vendite.fn_offerta_proietta_stato_revisione`](/dbzero/vendite/funzioni/fn_offerta_proietta_stato_revisione).
-Un aggiornamento diretto della colonna di stato è rifiutato (`E_DOC_STATO_SOLO_DAL_VERBO`).
+Da RIFIUTATA e ANNULLATA non si esce. ACCETTATA **non** è un punto d'arrivo: si trasforma, oppure si annulla.
 
-#### Timestamp di transizione
+L'emissione rifiuta un'offerta che non ha un listino coi prezzi, che ha prezzi non autorizzati, indirizzi che non sono del cliente, righe che le regole di oggi
+non ammettono, o un kit col prezzo negoziato senza componenti. ⭐ Si giudica lì e non solo quando la riga si scrive, perché quelle regole dipendono da dati fuori
+dalla riga, che nel frattempo cambiano.
 
-| Colonna              | Valorizzata al passaggio |
-| -------------------- | ------------------------ |
-| `data_emissione`     | BOZZA → EMESSA           |
-| `data_accettazione`  | EMESSA → ACCETTATA       |
-| `data_rifiuto`       | EMESSA → RIFIUTATA       |
-| `data_annullamento`  | BOZZA o ACCETTATA → ANNULLATA |
-
-`data_rifiuto` e `data_annullamento` sono distinte per consentire report separati sui
-due flussi di chiusura negativa (rifiuto cliente vs. ritiro interno).
-
-`motivazione_rifiuto` e' valorizzata su entrambi i passaggi negativi (RIFIUTATA e ANNULLATA)
-ed e' dato di prima cittadinanza: visibile in lista, esportabile, filtrabile — non appartiene
-a `meta` JSONB.
+`motivazione_rifiuto` è il motivo di ogni chiusura negativa, rifiuto e annullo. Le due date sono distinte perché il no del cliente e il ritiro interno si contano
+separatamente. La motivazione ha una colonna sua, e non sta in `meta`, perché si legge in lista e si esporta.
 
 ---
 
-### Identita e numerazione
+### Il listino e i prezzi
 
-- **`uid`** (UUID, default `uuidv7()`, UNIQUE, immutabile) — la chiave con cui l'offerta
-  si riconosce come documento d'origine: il tipo `OFFERTA_COMMERCIALE` di `config.sorgenti` ha
-  chiave `uid`, quindi chi nasce da un'offerta (il contratto, l'ordine)
-  la scrive in `sorgente_uid`.
-- **`codice`** (`OFC-NNNNNNN`, UNIQUE, immutabile) — generato da
-  `trgfn_offerte_commerciali_gen_codice` tramite `config.sistema_codici` (Step 5).
+* Il **listino** è obbligatorio, della stessa utility e della stessa azienda dell'offerta (`E_DOC_LISTINO_UTILITY_DIVERSA`, `E_DOC_LISTINO_EMITTENTE_DIVERSO`). Il
+  controllo scatta alla nascita e quando uno dei tre cambia; le offerte già scritte non si rigiudicano. La tendina del form legge la stessa regola.
+* La **versione** in bozza è di norma vuota: l'offerta vive su quella in vigore. L'emissione la **congela**: se è vuota scrive quella in vigore oggi, e si ferma solo
+  se non ce n'è una. Una versione già indicata si tiene, purché non sia in bozza né finita.
+* La **variazione globale** è una percentuale o un valore fisso sui prezzi del listino. Se c'è il tipo c'è il valore; senza tipo il valore è vuoto o zero.
+* I **prezzi bloccati** (`listino_versione_bloccata`) sono una promessa al cliente: il contratto che nasce da qui tiene la versione firmata. Senza, il contratto
+  segue il listino. Si sceglie in bozza.
 
----
-
-### Listino e variazione globale
-
-- `listino_id` — listino di riferimento proposto nell'offerta. Obbligatorio.
-- `listino_versione_id` — versione congelata all'emissione (§5.3). NULL ammesso solo
-  in BOZZA; il trigger guard blocca il passaggio BOZZA → EMESSA se NULL o versione
-  non ATTIVA.
-- `listino_versione_bloccata` — prezzi bloccati, promessi al cliente. Passa al contratto, e con lei la versione
-  firmata; senza, il contratto segue il listino. Si sceglie in BOZZA. Default `false`.
-- `tipo_variazione_globale` — `PERCENTUALE | VALORE_FISSO | NULL` (NULL = nessuna
-  variazione). CHECK `chk_offerte_tipo_variazione_globale` (specchio di `contratti`).
-- `valore_variazione_globale` — percentuale o valore fisso (numeric(10,4), default 0).
-  CHECK `chk_offerte_variazione_globale_coerenza`: se tipo e' valorizzato, valore
-  deve essere NOT NULL; se tipo e' NULL, valore deve essere NULL o 0.
-
-Le eccezioni puntuali articolo per articolo risiedono in `offerte_commerciali_eccezioni`.
+Gli scostamenti articolo per articolo stanno nelle eccezioni.
 
 ---
 
-### Valuta (dal 2026-05-29)
+### La valuta
 
-- `valuta_id` — FK a `config.valute(id)`, **nullable**. Source-of-truth della valuta
-  sulla testata, fissata come **snapshot a INSERT-time** (simmetria con
-  `vendite.preventivi` e `vendite.contratti`).
-- Valorizzata dal trigger `trg_offerte_commerciali_a10_default_valuta_ins`
-  (→ [`trgfn_offerte_commerciali_default_valuta`](/dbzero/vendite/funzioni/trgfn_offerte_commerciali_default_valuta))
-  **solo se non passata esplicitamente** nel payload: il trigger delega al
-  resolver canonico [`vendite.fn_get_valuta_id`](/dbzero/vendite/funzioni/fn_get_valuta_id)
-  con catena **BA → emittente → gestore**. Nessuna logica di risoluzione duplicata.
-- Il trigger ordina dopo `_a10_default_emittente_*`, quindi `emittente_fiscale_id`
-  e' gia' risolto e viene mappato a `soggetto_ruolo_id` per la fn.
-- Se la catena non risolve alcuna valuta, `fn_get_valuta_id` solleva
-  `E_CONFIG_MANCANTE` (id 205) via `script.fn_log_and_raise_error`.
-- L'indice FK lo governa la politica centralizzata (`dbops.fk_index_policy`): nessun
-  indice manuale. Nel CSV della politica la FK non ha una decisione, come
-  `fk_preventivi_valuta`: finché resta scoperta e senza decisione la mostra il presidio
-  `dbops.vw_fk_da_decidere`.
+Se chi crea non la indica la dà `vendite.fn_get_valuta_id`: quella del billing account, poi dell'azienda, poi del gestore. Se nessuno ne ha una l'offerta non nasce
+(`E_CONFIG_MANCANTE`). È una fotografia alla nascita, e fuori bozza è ferma.
 
 ---
 
-### Data del documento
+### Codice, uid e data
 
-`data` è il giorno che l'offerta porta scritto, come sugli altri documenti di vendita. Se chi crea non la
-dice è il giorno di oggi dell'azienda; si cambia in bozza e si ferma con l'emissione, col lucchetto di
-testata (`E_DOC_IDENTITA_FUORI_BOZZA`). La revisione nasce con la data di oggi, non con quella del padre.
+* Il **codice** (`OFC-` e un numero) lo dà il generatore dei codici, e non si cambia.
+* L'**uid** è la chiave con cui l'offerta si riconosce come documento d'origine: chi nasce da lei, contratto o ordine, la scrive nella sua provenienza.
+* La **data** è il giorno che l'offerta porta scritto. Se non si indica è oggi; si cambia in bozza e si ferma con l'emissione. Una revisione nasce con la data di
+  oggi, non con quella della precedente.
 
-Non va confusa con `data_emissione`, che è l'istante in cui l'offerta è passata a EMESSA ed è vuota in
-bozza: è un fatto di processo, e lo scrive il trigger.
-
----
-
-### Validita temporale
-
-`validita_dal` e `validita_al` indicano la finestra commerciale proposta al cliente.
-La scadenza (`validita_al`) e' un **avviso non bloccante** (§5.6): l'offerta resta
-accettabile anche dopo la scadenza; la UI segnala lo stato "scaduta" come attributo
-calcolato. Nessun job automatico cambia stato in v1.
-
-CHECK `chk_offerte_validita_date`: `validita_al >= validita_dal` quando entrambe valorizzate.
+⚠️ La data non è `data_emissione`, che è l'istante in cui l'offerta è passata a emessa ed è vuota in bozza: è un fatto di processo, e lo scrive il sistema.
 
 ---
 
-### Revisioni
+### La scadenza è un avviso
 
-- `revisione_numero` — parte da 1, incrementato da `fn_crea_revisione_offerta` (Step 7).
-- `revisione_padre_id` — FK self → `offerte_commerciali(id)`. NULL su rev.1; su rev.N+1
-  punta all'id della rev.N precedente (che viene marcata SUPERATA dal trigger Step 6).
-- CHECK `chk_offerte_revisione_numero`: `revisione_numero >= 1`.
-
-La catena di revisioni e' navigabile risalendo `revisione_padre_id`.
+`validita_dal` e `validita_al` sono la finestra proposta al cliente, e diventano il periodo del contratto. Un'offerta con la validità passata **resta accettabile**: la
+lista la segnala come scaduta, ma nessun automatismo ne cambia lo stato.
 
 ---
 
-### Push a contratto (Step 8)
+### Le revisioni
 
-All'accettazione, `fn_push_offerta_a_contratto` crea un `vendite.contratti` DRAFT:
+Un'offerta emessa non si modifica: se ne fa una revisione. Ogni revisione è un'offerta con un suo codice, il numero successivo e il rimando alla precedente
+(`revisione_padre_id`), che passa a superata.
 
-- copia 1:1 di tutti i campi compatibili (billing_account, istanza_utility, utility,
-  listino, listino_versione, variazione globale);
-- copia eccezioni da `offerte_commerciali_eccezioni` → `contratti_righe`;
-- copia snapshot da `offerte_commerciali_utilities` → `contratti_utilities`;
-- scrive sul contratto la **provenienza** dall'offerta (tipo `OFFERTA_COMMERCIALE` e il suo
-  uid), e su ogni riga anche l'eccezione d'origine.
-
-La funzione e' **idempotente**: rilanciarla sulla stessa offerta non crea duplicati finché il
-contratto generato è vivo. Un'offerta genera al più **un documento vivo**, o un contratto o un
-ordine (`vendite.fn_offerta_documenti_vivi`); gli indici unici `uq_contratti_sorgente_offerta`
-e `uq_ordini_v_sorgente_offerta` valgono sui soli documenti vivi, quindi un documento annullato
-non consuma l'offerta.
+`revisione_radice_id` è l'identità di tutta la catena: la prima offerta, uguale per tutte le sue revisioni. La scrive il database, e il valore che passa chi
+crea non conta. La catena non si riscrive (`E_OFFERTA_REVISIONE_CATENA_IMMUTABILE`); una revisione di un'offerta che non c'è, o che chi crea non vede, non nasce
+(`E_OFFERTA_REVISIONE_PADRE_NON_TROVATO`).
 
 ---
 
-### Cardinalita mono-utility
+### Un'offerta genera al più un documento vivo
 
-Un'offerta riguarda una sola utility (mono-utility §5.1): `istanza_utility_id` e
-`utility_id` sono NOT NULL e non ammettono array o pivot. Il caso multi-utility
-viene gestito con N offerte distinte, eventualmente raggruppate in futuro tramite
-un pacchetto commerciale additivo (§5.1-bis, non implementato in v1).
+Un contratto o un ordine, non tutti e due. Lo dice `vendite.fn_offerta_documenti_vivi`, e due indici unici tengono la regola per ciascun tipo. Un documento
+**annullato** non consuma l'offerta: si può generare di nuovo.
+
+⭐ Offerta e contratto hanno la stessa struttura di proposito: le condizioni negoziate passano da una all'altro senza conversioni.
 
 ---
 
-### Il listino del documento (dal 2026-10-08)
+### Che cosa si cambia fuori bozza
 
-L'offerta si riferisce solo a un listino della **sua utility** e del **suo emittente**. Lo dice la
-check pura `script.fn_check_listino_documento(listino, utility, emittente_fiscale_id)`, che il guard
-`script.trgfn_doc_guard_listino_documento` solleva all'INSERT e quando cambiano `listino_id`,
-`utility_id` o `emittente_fiscale_id` (`E_DOC_LISTINO_UTILITY_DIVERSA`,
-`E_DOC_LISTINO_EMITTENTE_DIVERSO`, campo `listino_id`). I documenti già scritti non si
-rigiudicano. La tendina del form legge la stessa check da `vendite.fn_listini_selezionabili(utility,
-emittente_fiscale_id)`. Brief `brief-db-offerta-emissione-ed-erogazione` §F.2.
+Cliente, condizioni, validità, data e valuta sono fermi dall'emissione. `meta` e la motivazione si scrivono ancora in EMESSA e ACCETTATA, e poi si fermano
+(`E_DOC_CHIUSO`). Eccezioni, componenti, indirizzi e scheda di fornitura si toccano solo in bozza.
+
+Si cancella solo la bozza **vuota**, senza eccezioni attive. Un'offerta citata da un contratto o da un ordine non si cancella.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+* **La valuta scelta non si trasmette** né alla revisione né al contratto: tutti e due la ricalcolano da capo, e un'offerta in una valuta diversa dal default
+  cambia moneta a importi invariati, senza un errore (OC-1). L'ordine invece la copia.
+* **Due revisioni insieme.** Il verbo che crea la revisione non blocca l'offerta, e nessun vincolo ammette una sola revisione viva per offerta precedente (OC-8).
+* **Un'offerta accettata può non trasformarsi più.** Se dopo l'emissione esce una versione nuova del listino, una riga che l'offerta ammetteva può essere rifiutata dal
+  contratto; «Genera contratto» resta acceso e risponde con un errore (OC-7).
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-offerta-al-modello-v1.sql` — i verbi, la porta sullo stato, le revisioni.
+* `db/pgtap/vendite/offerte_commerciali/test_offerte_commerciali_state_machine.sql` — la matrice.
+* `db/pgtap/vendite/offerte_commerciali/test-offerta-emissione-congela-listino-v1.sql` — la versione congelata.
+* `db/pgtap/vendite/offerte_commerciali/test_offerte_commerciali_end_to_end.sql` — dalla bozza al contratto.
+* `db/pgtap/vendite/offerte_commerciali/test-offerte-revisione-radice.sql` — la catena delle revisioni.
+* `db/pgtap/vendite/offerte_commerciali/test-offerta-data-documento-v1.sql` — la data del documento.
 
 ---
 
 ### Note di migrazione
 
-* 2026-11-06 — ritirata `vendite.contratti.offerta_id` con il suo indice unico: il legame del
-  contratto all'offerta è la provenienza `sorgente_*`, e l'unicità vale sui soli documenti vivi
+* 2026-05-29 — arriva la valuta, fotografata alla nascita.
+* 2026-10-21 — un'offerta accettata si può annullare, e l'emissione giudica anche le righe (brief-db-offerta-emissione-ed-erogazione).
+* 2026-10-26 — lo stato si cambia solo dai verbi, e l'annullo di una revisione si conferma (brief-modello-documento-vendita).
+* 2026-11-06 — il legame col contratto è la provenienza: si ritira `vendite.contratti.offerta_id`, e l'unicità vale sui soli documenti vivi
   (brief-db-sorgente-documento-e-riga).
-* 2026-12-17 — arriva `listino_versione_bloccata` (brief-db-listino-versione-chiusa-dalle-date).
+* 2026-12-17 — arrivano i prezzi bloccati (brief-db-listino-versione-chiusa-dalle-date).
 
 ---
 

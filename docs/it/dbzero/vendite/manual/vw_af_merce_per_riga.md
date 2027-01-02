@@ -1,181 +1,140 @@
 ## 📘 Documentazione Concettuale – Vista `vendite.vw_af_merce_per_riga`
 
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-Approfondimento tabelle:
+> Approfondimento tabelle:
 >
-[vendite.attivita_fatturabili](/dbzero/vendite/tabelle/attivita_fatturabili)
-> [vendite.commesse_attivita](/dbzero/vendite/tabelle/commesse_attivita)
-> [vendite.ddt_righe](/dbzero/vendite/tabelle/ddt_righe)
-> [vendite.ordini_righe](/dbzero/vendite/tabelle/ordini_righe)
+> * [vendite.attivita_fatturabili](/dbzero/vendite/tabelle/attivita_fatturabili) — le quantità che somma
+> * [vendite.commesse_attivita](/dbzero/vendite/tabelle/commesse_attivita) — la riga di commessa, che dice di quale riga di documento si parla
+> * [vendite.ddt_righe](/dbzero/vendite/tabelle/ddt_righe) — la riga, nella corsia della bolla
+> * [vendite.ordini_righe](/dbzero/vendite/tabelle/ordini_righe) — la riga, nella corsia dell'ordine
 >
-La funzione di cui questa vista è la proiezione:
+> Approfondimento viste:
 >
-[vendite.fn_af_merce_per_riga](/dbzero/vendite/funzioni/fn_af_merce_per_riga) — lo stesso conto, per le chiavi di segmento che le si chiedono
+> * [vendite.vw_partite_merce](/dbzero/vendite/views/vw_partite_merce) — il conto della merce, che si regge su questo
+> * [vendite.vw_situazione_merce_ordine](/dbzero/vendite/views/vw_situazione_merce_ordine) — la situazione per riga d'ordine
 >
-Viste collegate:
+> Approfondimento funzioni:
 >
-[vw_partite_merce](vw_partite_merce.md)
-> [vw_situazione_merce_ordine](vw_situazione_merce_ordine.md)
-> Brief autorevole: `docs/it/dev/work-done/2026/brief-design-partita-merce-generalizzata.md` §9, slice S1
+> * [vendite.fn_af_merce_per_riga](/dbzero/vendite/funzioni/fn_af_merce_per_riga) — lo stesso conto, per le sole righe chieste
 
 ---
+
 ### 🎯 Scopo Principale
-(latest review 2026-09-21)
 
-`vendite.vw_af_merce_per_riga` risponde a **una sola domanda**, e la risponde per tutti:
+Per ogni riga d'ordine e di bolla dice quanti pezzi sono entrati nella corsia della fatturazione, nell'unità di misura di quella riga.
 
-> *«Di questa riga di documento, quanti pezzi sono stati fatturati?»*
-
-Nient'altro. Non decide se è giusto, non sottrae niente, non giudica: **traduce**. Da una parte
-ci sono le attività fatturabili — le righe che la macchina della fatturazione produce — e
-dall'altra ci sono le righe dei documenti che le persone leggono: righe d'ordine e righe di
-DDT. Questa vista è il ponte fra le due.
-
-> ⭐ **Il conto non sta più qui: sta in
-> [`fn_af_merce_per_riga`](/dbzero/vendite/funzioni/fn_af_merce_per_riga), e questa vista ne è
-> la proiezione senza filtro** — un corpo solo. Chi legge *tutto* (i pgTAP)
-> legge la vista; chi legge per documento — la partita, la situazione per riga d'ordine — chiama la
-> funzione con le chiavi di segmento delle righe che gli servono, e paga quelle, non la storia
-> intera della fatturazione. È il motivo per cui questa vista era diventata «il pavimento» del conto
-> della merce: l'unico pezzo ancora letto intero, e quello che cresce con le fatture.
-
-⭐ **Esiste perché quella traduzione ha due trappole**, e finché stava dentro il contatore le
-faceva inciampare tutti quelli che la usavano.
+Non decide se è giusto, non sottrae e non giudica: **traduce**. Da una parte ci sono le attività fatturabili, che la macchina della
+fatturazione produce; dall'altra le righe dei documenti, che le persone leggono.
 
 ---
 
-### Trappola 1 — le due corsie, e i due numeri che si somigliano
+### Il conto sta nella funzione
 
-La merce può essere fatturata per due strade, a seconda di come è configurato il cliente:
-
-| Corsia | Significa |
-|---|---|
-| `ORD` | si fattura **l'ordine** appena è confermato, e la spedizione viene quando viene |
-| `DDT` | si fattura **la spedizione**, quando la merce è partita |
-
-La vista espone la corsia in una colonna, e il numero di riga in un'altra.
-
-> ⚠️ **`riga_id` da solo non vuol dire niente.** Con corsia `ORD` è una riga d'ordine, con
-> corsia `DDT` è una riga di DDT — e i due numeri arrivano da **contatori diversi**: la riga
-> d'ordine 172 e la riga di DDT 172 non hanno alcun rapporto fra loro. Chi legge questa vista
-> deve usare **sempre le due colonne insieme**.
+La vista è `vendite.fn_af_merce_per_riga` senza filtro. Chi vuole il conto di un documento chiama la funzione con le chiavi delle sue righe, e
+paga quelle; la vista legge tutta la storia della fatturazione. Oggi la leggono solo i test.
 
 ---
 
-### Trappola 2 — i kit, e perché i numeri sembravano sbagliati
+### ⭐ Che cosa misura: la corsia, non la fattura
 
-Quando si vende un articolo **composito** — un kit, cioè un prodotto fatto di più pezzi — la
-fatturazione non lo tratta come un oggetto solo: lo **scompone** e ne fattura i componenti, uno
-per uno, ciascuno con la sua quantità.
+Conta ciò che è entrato nella corsia della fatturazione, non ciò che è già su una fattura. È la misura che dosa l'invio a commessa e
+impedisce di mandare due volte la stessa merce.
 
-Il risultato, se si sommano ingenuamente, è un numero che non significa nulla:
+* Una riga di commessa tornata da emettere, dopo l'annullo di un lotto, conta ancora: la sua attività fatturabile esiste, e la prossima
+  emissione riempie quella, non una nuova.
+* Una riga di commessa **annullata** non conta. Dalla corsia è uscita e non ci rientra: se contasse, una rettifica emessa e poi annullata
+  lascerebbe il conto pareggiato, e la merce resa non tornerebbe mai da accreditare.
 
-```text
-consegnato:   1 kit
-fatturato:    3   ← ma non sono 3 kit: sono i 3 componenti di UN kit
-```
+Il filtro sta nel conto, e non in chi annulla, perché vale per ogni strada che porta una riga ad annullata.
 
-Sono due unità di misura diverse, e sottrarle è come sottrarre chili da metri.
+---
 
-✅ **La vista rimette tutto in unità del padre**, cioè in kit. Può farlo perché al momento della
-fatturazione viene annotato, su ciascun componente, **per quanto è stato moltiplicato**
-(`meta → coeff_qta`). Basta dividere per tornare indietro:
+### ⚠️ La corsia e il numero di riga si leggono insieme
+
+La merce si fattura per due strade, e la colonna `corsia` dice quale, col codice della sorgente:
+
+| Corsia | Che cosa si è fatturato |
+| --- | --- |
+| `ORDINE_VENDITA` | l'ordine, di solito alla conferma: la spedizione viene dopo |
+| `DDT_VENDITA` | la bolla, quando la merce è partita |
+
+`riga_id` da solo non vuol dire niente: nella prima corsia è una riga d'ordine, nella seconda una riga di bolla, e i due numeri vengono da
+contatori diversi. La riga d'ordine 172 e la riga di bolla 172 non hanno niente in comune.
+
+Preventivi, contratti e consumi hanno le loro chiavi e non sono merce che si muove: restano fuori.
+
+---
+
+### ⚠️ I kit: il massimo, non la somma
+
+Un kit in fatturazione si scompone nei componenti, ognuno con la sua quantità. Sommarli dà un numero senza significato: tre componenti di un
+kit solo non sono tre kit.
+
+La vista riporta tutto in unità del padre, cioè in kit. Ogni componente porta scritto per quanto è stato moltiplicato, e basta dividere:
 
 ```text
 componente A:  20 pezzi ÷ coefficiente 2    = 10 kit
 componente B:  10 pezzi ÷ coefficiente 1    = 10 kit
-componente C:   5 pezzi ÷ coefficiente 0.5  = 10 kit
-                                              ────────
-                                              10 kit
+componente C:   5 pezzi ÷ coefficiente 0,5  = 10 kit
 ```
 
-Si prende **il massimo, non la somma**: i componenti sono tre *letture della stessa quantità di
-kit*, non tre addendi.
-
-> ⚠️ **E si pretende che concordino.** Se i tre valori non danno lo stesso numero — succede se
-> un kit è stato fatturato solo a metà — la quantità di kit è **ambigua**, e la vista lo dice
-> con `misurabile = false` invece di scegliere il valore più comodo.
+Si prende il massimo, perché sono tre letture della stessa quantità, non tre addendi. E si pretende che concordino.
 
 ---
 
 ### `misurabile`: la colonna che dice «non lo so»
 
-Vale `false` in tre casi, tutti relativi ai kit:
+È falsa, sempre per un kit, quando:
 
-* manca il coefficiente di moltiplicazione;
-* il coefficiente c'è ma non è un numero;
-* i componenti non concordano sulla quantità del padre.
+* un componente non ha il coefficiente;
+* il coefficiente non è un numero, o è zero;
+* i componenti non danno la stessa quantità di kit (per esempio perché il kit è stato fatturato a metà).
 
-In tutti e tre la colonna `quantita` contiene **comunque** un numero — ed è proprio per questo
-che `misurabile` esiste: serve a dire che quel numero **non va usato**.
+In questi casi `quantita` contiene lo stesso un valore, o niente: **non va usata**. Zero e «non lo so» sono due cose diverse: la prima è
+un'affermazione, la seconda un'astensione. Chi le confonde mostra un saldo a posto dove nessuno ha saputo calcolarlo.
 
-> **Zero e «non lo so» non sono la stessa cosa.** Un conto che vale zero è un'affermazione; un
-> conto che non si sa fare è un'astensione. Chi confonde le due mostra a un operatore un saldo
-> a posto dove in realtà nessuno ha saputo calcolarlo.
-
----
-
-### ⚠️ `tipo_movimento` si vede, e NON si filtra
-
-Il vocabolario dei movimenti è `NORMALE`, `RETTIFICA`, `ONERE`. Questa vista li espone tutti e
-**non ne scarta nessuno**: chi la usa applica il filtro che gli serve — oggi, in pratica,
-`NORMALE`.
-
-Non è pigrizia, è una porta lasciata aperta. Quando arriverà la **nota di credito**, l'accredito
-nascerà come movimento di `RETTIFICA` e dovrà **abbassare** il fatturato. Con questa forma
-diventa una riga di codice in chi legge; se il filtro stesse qui dentro, bisognerebbe rifare la
-base su cui poggia tutto il conto della merce.
+Il coefficiente lo scrive l'invio a commessa e lo legge la generazione della fattura. Questo conto è il terzo lettore, e quello che si accorge se
+manca.
 
 ---
 
-### 📑 Campi chiave esposti
+### `tipo_movimento` si vede, e non si filtra
 
-* **Chiave**: `corsia` + `riga_id` + `tipo_movimento` — sempre tutti e tre insieme
-* **Il numero**: `quantita`, nell'unità di misura della riga di documento
-* **L'attendibilità**: `misurabile`
-* **Diagnostica**: `da_componenti` (la quantità viene da un kit scomposto), `voci` (quante
-  attività concorrono)
+La vista tiene distinti i movimenti normali, le rettifiche e gli oneri, e non ne scarta nessuno: il filtro lo mette chi legge.
 
----
-
-### Esempio d'uso
-
-```sql
--- Quanti pezzi sono stati fatturati per la riga di DDT 17163?
-SELECT quantita, misurabile
-FROM vendite.vw_af_merce_per_riga
-WHERE corsia = 'DDT' AND riga_id = 17163 AND tipo_movimento = 'NORMALE';
-
--- I kit il cui conto non si riesce a fare: da guardare, non da ignorare.
-SELECT corsia, riga_id, quantita
-FROM vendite.vw_af_merce_per_riga
-WHERE da_componenti AND NOT misurabile;
-```
+La **rettifica** è la nota di credito. La sua quantità è negativa, e sta sempre nella corsia della bolla, anche quando a fatturare è stato
+l'ordine. Chi vuole il netto la somma ai movimenti normali, come fa la partita di merce.
 
 ---
 
-### Note operative
+### Come si legge
 
-* **Non guarda lo stato di emissione.** L'esistenza stessa dell'attività fatturabile *è* la
-  frontiera: la crea l'emissione e non viene mai cancellata. Non serve interrogare nessuno stato.
-* **Vede solo le corsie `ORD` e `DDT`.** Preventivi, contratti e consumi hanno le loro chiavi e
-  non sono merce che si muove: restano fuori.
-* **Il coefficiente dei kit è un contratto fra due parti lontane** — lo scrive il push su
-  commessa, lo legge la generazione delle righe di fattura, e in mezzo nulla lo verificava.
-  Questa vista è il terzo lettore, e il primo che **se ne accorge** quando manca: invece di
-  produrre un numero sbagliato, si dichiara non misurabile.
-* `security_invoker=on`: la vista è letta con i permessi di chi interroga, quindi la RLS di
-  scope resta attiva — attraverso la funzione, che è `INVOKER` e `BEGIN ATOMIC`, quindi visibile
-  al presidio delle viste. ⚠️ Chi la modifica con `CREATE OR REPLACE` **deve ri-specificare la
-  reloption**: non è visibile in `pg_get_viewdef` e verrebbe azzerata in silenzio.
-* ⚠️ **Colonne per nome, non `SELECT *`**: il `RETURNS TABLE` della funzione perde il typmod di
-  `tipo_movimento` (`varchar(32)`), e un `CREATE OR REPLACE VIEW … AS SELECT *` lo perderebbe in
-  silenzio, senza poterlo più riprendere. La vista ricasta; il presidio della funzione pinna i tipi.
-* ⚠️ **In sviluppo tutti i coefficienti valgono 1**, quindi la divisione dei kit non è
-  esercitata dai dati reali: il test ne costruisce uno apposta con coefficienti 2 / 1 / 0.5.
-* Test: `db/pgtap/vendite/test-vw-af-merce-per-riga-v1.sql` (il conto) e
-  `test-fn-af-merce-per-riga-chiusura-v1.sql` (la lettura per chiave, i pin di forma).
+La chiave è di tre colonne insieme: `corsia`, `riga_id`, `tipo_movimento`. `da_componenti` dice che la quantità viene da un kit scomposto;
+`voci` quante letture concorrono, e un kit vale una voce.
+
+La vista gira con i permessi di chi interroga. ⚠️ Chi la ricrea deve ridichiararlo (`security_invoker`), perché il testo della vista non lo
+mostra e si perderebbe in silenzio. Le colonne sono scritte per nome, con il tipo di `tipo_movimento` ridichiarato: preso dalla
+funzione così com'è, perderebbe la sua lunghezza.
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-vw-af-merce-per-riga-v1.sql` — le due corsie, l'onere come riga a sé, il kit con coefficienti diversi da uno, quello
+  senza coefficiente e quello che non concorda.
+* `db/pgtap/vendite/test-annulla-accredito-riga-reso-v1.sql` — l'accredito annullato che esce dal conto.
+
+---
+
+### Note di migrazione
+
+* 2026-08-17 — nasce come base unica del conto della merce (brief-design-partita-merce-generalizzata).
+* 2026-08-18 — le righe di commessa annullate escono dal conto (brief-design-note-credito-resi).
+* 2026-09-21 — il conto passa alla funzione, e la vista ne è la proiezione (brief-db-partita-merce-per-documento).
+* 2026-10-20 — la corsia è il codice della sorgente; prima era `ORD` o `DDT` (brief-db-grammatica-unica-documenti).
 
 ---
 

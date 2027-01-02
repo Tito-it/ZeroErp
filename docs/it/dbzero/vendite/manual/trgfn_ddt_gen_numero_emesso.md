@@ -1,75 +1,82 @@
-## 📘 Documentazione Concettuale – Funzione `vendite.trgfn_ddt_gen_numero_emesso`
+## 📘 Documentazione Concettuale – Trigger function `vendite.trgfn_ddt_gen_numero_emesso`
 
-> **Ultimo aggiornamento**: 25 dicembre 2026
-
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-> Tabelle:
-> [vendite.ddt](/dbzero/vendite/tabelle/ddt)
-> [vendite.registri_fatturazione](/dbzero/vendite/manual/registri_fatturazione)
+> Approfondimento tabelle:
 >
-> Funzioni:
-> [vendite.fn_assegna_numero_documento](/dbzero/vendite/manual/fn_assegna_numero_documento) (i sei passi)
-> [script.trgfn_lock_columns](/dbzero/script/funzioni/trgfn_lock_columns) (immutabilità)
+> * [vendite.ddt](/dbzero/vendite/tabelle/ddt) — la bolla che riceve il numero
+> * [vendite.registri_fatturazione](/dbzero/vendite/tabelle/registri_fatturazione) — il registro: forma e contatore
+> * [vendite.famiglie_documento](/dbzero/vendite/tabelle/famiglie_documento) — i valori con cui un registro nasce
+>
+> Approfondimento funzioni:
+>
+> * [vendite.fn_assegna_numero_documento](/dbzero/vendite/funzioni/fn_assegna_numero_documento) — i passi della numerazione, per tutti i documenti
+> * [script.trgfn_lock_columns](/dbzero/script/funzioni/trgfn_lock_columns) — numero e progressivo non si cambiano
+>
+> Guide:
+>
+> * [Numerazione dei documenti e codici](/guide/numerazione-documenti-e-codici) — il motore dei registri
 
 ---
 
 ### 🎯 Scopo Principale
 
-(rev 2026-08-31, sera)
+Dà il numero alla bolla quando entra nello stato di emissione, chiedendolo al registro della sua azienda.
 
-Assegna il **`numero` del DDT quando entra nello stato di emissione** (la colonna `emissione` di `config.stati_doc_ddt`, oggi EMESSO) — non in bozza, per non
-lasciare buchi di numerazione da bozze scartate. È agganciata a `vendite.ddt` come
-`trg_ddt_z10_gen_numero_emesso_ins_upd` (`BEFORE INSERT OR UPDATE OF stato_doc_ddt_id`).
-Fascia `_z10_` dal 2026-10-13 (`20261013-53`): il registro si sceglie con l'emittente e la
-utility della bolla, che all'INSERT scrive `trg_ddt_normalize_ins_upd`; prima si chiamava
-`trg_ddt_a10_gen_numero_emesso_upd` e girava prima di lui.
+In bozza il numero non c'è: una bozza scartata non lascia un buco nella numerazione. Qual è lo stato di emissione lo dice il vocabolario degli stati.
 
 ---
 
-### Che cosa fa questa funzione, e che cosa NON fa più
+### ⭐ Qui sta il momento, e basta
 
-⭐ **Qui è rimasto il MOMENTO, e basta.** I sei passi della numerazione — trovare
-il registro, ricavare l'anno dalla data, chiedere il progressivo, leggere il
-formato, comporre la stringa — stanno in
-[`vendite.fn_assegna_numero_documento`](/dbzero/vendite/manual/fn_assegna_numero_documento),
-insieme a quelli di ordini, resi e commesse.
+Trovare il registro, ricavare l'anno dalla data della bolla, chiedere il progressivo, leggere il formato e comporre il numero li fa `vendite.fn_assegna_numero_documento`, la stessa per tutti i documenti.
 
-Il momento invece **non si centralizza**, ed è deliberato: è l'unica cosa che
-distingue davvero i quattro documenti. Il documento di trasporto numera
-all'emissione, il reso alla conferma, ordine e commessa alla creazione. Metterlo in
-una funzione comune significherebbe mettere in comune la sola cosa che comune non è.
+Il **momento** resta qui di proposito: è ciò che distingue i documenti fra loro. La bolla numera all'emissione, il reso alla conferma, ordine e commessa alla nascita.
 
 ---
 
-### ⚠️ Da dove viene la forma del numero
+### La forma viene dal registro
 
-Dal **registro**: prefisso, suffisso e quante cifre stanno tutti e tre su
-`vendite.registri_fatturazione`, e si leggono in una volta sola.
-
-⛔ **Non da `config.sistema_codici`**, che dal 31 agosto 2026 non ha più una riga
-`ddt`. Le versioni precedenti di questa scheda dicevano che il formato «resta nel
-catalogo dei formati»: era vero fino a metà giornata, ed è la frase che ha coperto
-per ore il difetto poi corretto dal changeSet `20260831-55` — la lunghezza letta da
-una tabella ormai vuota, e sette cifre di ripiego per tutti.
-
-⭐ I valori con cui un registro **nasce** stanno in
-[`vendite.famiglie_documento`](/dbzero/vendite/manual/famiglie_documento).
+Prefisso, suffisso e quante cifre stanno sul registro. ⛔ Non si leggono da `config.sistema_codici`, che della bolla non ha più una riga.
 
 ---
 
-### Le colonne si scrivono insieme
+### ⚠️ Le colonne si scrivono insieme
 
-⚠️ `numero`, `progressivo`, `anno`, `serie` e `registro_id` sono **una cosa sola** — la chiave del
-documento. Scriverne una senza le altre lascerebbe la riga a dichiarare un sezionale
-che non è quello su cui ha davvero contato.
+Registro, anno, serie, numero e progressivo sono una cosa sola, la chiave del documento. Scriverne una senza le altre farebbe dichiarare alla bolla un registro su cui non ha contato.
 
-Il `progressivo` è il numero nudo del contatore. Alla nascita parte vuoto, e vuoto resta se il numero
-arriva da chi crea la bolla.
+Il progressivo è il numero nudo del contatore, e lo scrive solo questa funzione. Alla nascita parte sempre vuoto. Se il numero arriva da chi crea la bolla, la funzione non lo tocca, e il progressivo resta vuoto.
 
-Numero e progressivo non si cambiano con un `UPDATE`, nemmeno in bozza: li ferma il lucchetto di colonna
-([script.trgfn_lock_columns](/dbzero/script/funzioni/trgfn_lock_columns)), che gira prima di questo trigger e quindi
-vede solo ciò che scrive chi chiama.
+Numero e progressivo non si cambiano dopo, nemmeno in bozza.
+
+---
+
+### Perché gira per ultima
+
+Il registro dipende dall'azienda e dalla utility della bolla, e su una bolla nata da un ordine le scrive il trigger di normalizzazione. Per questo sta in fascia `_z10_`, dopo di lui.
+
+---
+
+### Codici errore
+
+* `E_CONFIG_MANCANTE` — l'azienda non ha un registro per le bolle. Lo solleva la numerazione, ed è voluto: una bolla senza registro non va emessa.
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-documenti-numerazione-trasloco-v1.sql` — la numerazione dei quattro documenti.
+* `db/pgtap/vendite/test-ddt-da-ordine-emittente-prima-dei-lettori-v1.sql` — la fascia.
+* `db/pgtap/vendite/test-ddt-stati-dal-vocabolario-v1.sql` — il numero nello stato di emissione.
+
+---
+
+### Note di migrazione
+
+* 2026-08-31 — forma e passi della numerazione passano al registro e alla funzione comune.
+* 2026-10-13 — passa in fascia `_z10_`.
 
 ---
 

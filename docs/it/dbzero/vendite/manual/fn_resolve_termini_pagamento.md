@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_resolve_termini_pagamento`
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
 > 👀 **Vedi anche**
 >
@@ -112,8 +112,8 @@ commessa: un documento con condizioni diverse non riusa una commessa esistente,
 **ne apre una nuova**.
 
 La strada alternativa — lasciare aggregare tutto e poi risalire dalla fattura al
-documento che l'ha originata — è stata scartata su una misura: una singola
-commessa arriva a **32 sorgenti di 4 tipi diversi**, e fra queste **contratti e
+documento che l'ha originata — è stata scartata: una commessa raccoglie molte
+sorgenti di tipi diversi, e fra queste **contratti e
 DDT non hanno colonne di pagamento**. Risalire avrebbe spaccato le fatture per
 *assenza del campo* invece che per una scelta di qualcuno.
 

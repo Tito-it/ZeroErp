@@ -1,6 +1,6 @@
-## 📘 Documentazione Concettuale – Funzione `vendite.trgfn_attivita_fattore_alla_data`
+## 📘 Documentazione Concettuale – Trigger function `vendite.trgfn_attivita_fattore_alla_data`
 
-> **Ultimo aggiornamento**: 10 novembre 2026
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
 > 👀 **Vedi anche**
 >
@@ -34,12 +34,17 @@ fattore. La quantità base la porta chi scrive.
 
 ---
 
-### Prima
+### ⛔ Un fattore che manca non vale 1
 
-Il fattore mancante valeva 1 in cinque posti: il default della colonna, il default del parametro
-della madre `fn_upsert_commessa_attivita` e il suo `COALESCE`, l'onere, l'accredito. Tre cartoni
-passavano come tre pezzi. Ora il default non c'è più, nemmeno sulle attività fatturabili, e la regola
-è qui, sulle due tabelle.
+Dare per buono 1 vorrebbe dire che tre cartoni passano come tre pezzi, senza un errore. Per questo nessuna delle
+due tabelle ha un valore predefinito, e nessuna delle funzioni che ci scrivono ne mette uno: la regola è qui, una volta
+per tutte e due.
+
+---
+
+### Codici errore
+
+* `E_UOM_MISSING` — l'unità dell'attività non ha un fattore in vigore quel giorno.
 
 ---
 
@@ -51,7 +56,7 @@ passavano come tre pezzi. Ora il default non c'è più, nemmeno sulle attività 
 
 ### Note di migrazione
 
-* 2026-11-10 — nasce (brief-db-revisione-catalogo, giro 2-bis).
+* 2026-11-10 — nasce: prima il fattore mancante valeva 1, in cinque posti (brief-db-revisione-catalogo).
 
 ---
 

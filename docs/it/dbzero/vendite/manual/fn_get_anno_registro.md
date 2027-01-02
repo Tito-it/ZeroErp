@@ -1,53 +1,59 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_get_anno_registro`
 
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-**Approfondimento tabelle:**
+> Approfondimento tabelle:
 >
-• [vendite.registri_fatturazione](/dbzero/vendite/tabelle/registri_fatturazione)   
-> • [vendite.registri_fatturazione_progressivi](/dbzero/vendite/tabelle/registri_fatturazione_progressivi)   
-> 
-**Approfondimento funzioni:**
+> * [vendite.registri_fatturazione_progressivi](/dbzero/vendite/tabelle/registri_fatturazione_progressivi) — i contatori, che hanno un anno loro
 >
-• [vendite.fn_get_next_progressivo](/dbzero/vendite/funzioni/fn_get_next_progressivo)   
+> Approfondimento funzioni:
 >
+> * [vendite.fn_get_next_progressivo](/dbzero/vendite/funzioni/fn_get_next_progressivo) — sceglie l'anno del contatore
+> * [vendite.fn_assegna_numero_documento](/dbzero/vendite/funzioni/fn_assegna_numero_documento) — scrive l'anno sul documento
+>
+> Guide:
+>
+> * [Numerazione dei documenti e codici automatici](/guide/numerazione-documenti-e-codici) — «L'anno viene dalla data del documento»
+
+---
+
 ### 🎯 Scopo Principale
-(latest review 26-01-2026)
-La funzione **`vendite.fn_get_anno_registro`** calcola l’anno di riferimento
-per la numerazione dei registri con `reset_policy = ANNUALE`.
 
-⚠️ **Precisazione del 2026-09-01, e serve perché due cose si chiamano «anno».**
-Questa funzione risponde a *«che anno è il documento»*, e la risposta è sempre
-l'anno solare della sua data. ⛔ **Non decide l'anno del SECCHIO** del contatore:
-quello lo sceglie `vendite.fn_get_next_progressivo` leggendo la `reset_policy`
-del registro, e sotto `NESSUNA` vale `0`.
+Dice l'anno di un documento numerato: l'anno solare della sua data.
 
-⭐ **Per questo la funzione non è stata toccata** quando `reset_policy` è
-diventata vera: ha **quattro** chiamanti — `fn_assegna_numero_documento`,
-`fn_assign_numero_fattura`, `fn_get_next_progressivo`,
-`fn_get_or_create_commessa` — e cambiarle la firma li avrebbe toccati tutti per
-un motivo che non li riguarda.
+Vale per ogni documento, con qualunque politica di azzeramento del registro. Senza data non c'è anno: la risposta è vuota.
 
 ---
 
-### Parametri di input
+### ⚠️ Due cose si chiamano «anno»
 
-| Parametro | Tipo | Descrizione               |
-| --------- | ---- | ------------------------- |
-| `p_data`  | date | Data documento (fattura). |
+* L'anno del **documento** è questo, ed è quello che si scrive sul documento.
+* L'anno del **contatore** lo sceglie il motore, leggendo la politica del registro. Con l'azzeramento annuale coincide con
+  questo; con la numerazione continua vale zero, perché il contatore è uno solo.
 
----
-
-### Regola applicata
-
-* Usa l’**anno solare** della data documento.
+Per questo la funzione non riceve il registro: la politica si legge dove serve, e qui non serve.
 
 ---
 
-### Note operative
+### ⭐ La data del documento, non il giorno in cui si scrive
 
-* La funzione e` pensata per l’assegnazione progressivi in emissione.
-* La numerazione va eseguita tramite `vendite.fn_get_next_progressivo`.
+Un documento datato 31 dicembre ed emesso a gennaio è dell'anno vecchio, e si numera lì. Ricavare l'anno dal giorno
+corrente lo metterebbe nel sezionale sbagliato.
+
+---
+
+### Codici errore
+
+Nessuno.
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-documenti-numerazione-trasloco-v1.sql` — l'anno segue la data del documento, non quella
+  dell'inserimento.
 
 ---
 

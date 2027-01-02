@@ -1,71 +1,77 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_check_ddt_riga_richiede_prezzo`
 
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-**Chi la consuma:**
+> Approfondimento tabelle:
 >
-• [vendite.ddt_righe_componenti](/dbzero/vendite/tabelle/ddt_righe_componenti) — clausola `WHEN` del trigger sul prezzo zero
-> • [vendite.fn_ddt_riga_componenti_init](/dbzero/vendite/funzioni/fn_ddt_riga_componenti_init)
+> * [vendite.ddt_righe_componenti](/dbzero/vendite/tabelle/ddt_righe_componenti) — dove decide se il controllo del prezzo zero scatta
+> * [config.causali_trasporto](/dbzero/config/tabelle/causali_trasporto) — dove sta scritto se la bolla vende
 >
-**Dove vive la dichiarazione d'intento:**
+> Approfondimento funzioni:
 >
-• [config.causali_trasporto](/dbzero/config/tabelle/causali_trasporto)
+> * [vendite.fn_ddt_riga_componenti_init](/dbzero/vendite/funzioni/fn_ddt_riga_componenti_init) — la stessa domanda, quando scrive i componenti
+> * [script.trgfn_componenti_check_prezzo_obbligatorio](/dbzero/script/funzioni/trgfn_componenti_check_prezzo_obbligatorio) — il controllo del prezzo zero, comune a più documenti
+
+---
 
 ### 🎯 Scopo Principale
 
-(creata 2026-08-19 — brief-ddt-righe-senza-prezzo §9 slice C)
+Dice se la riga di bolla appartiene a un documento che vende, cioè se la causale di trasporto della sua bolla è fatturabile.
 
-**Risponde a una domanda sola: «la riga di DDT che sto per toccare appartiene a
-un documento che vende?»** Cioè: il suo DDT ha una causale di trasporto
-fatturabile.
+Serve a decidere se pretendere un prezzo. Un componente obbligatorio a prezzo zero è un difetto su una vendita, e non significa niente su un conto visione: questa funzione distingue i due
+casi, così chi se lo chiede non deve saperlo da sé.
 
-Serve a decidere se pretendere un prezzo. Un componente obbligatorio a prezzo
-zero è un difetto su una vendita, e non significa niente su un conto visione:
-questa funzione è ciò che distingue i due casi senza doverlo spiegare a ogni
-punto del codice che se lo chiede.
+---
 
 ### Le risposte, comprese le due non ovvie
 
-| situazione | risposta | perché |
-|---|---|---|
-| causale **fatturabile** | `TRUE` | il documento vende: il prezzo serve |
-| causale **non fatturabile** | `FALSE` | il documento non vende: il prezzo non ha oggetto |
-| causale **assente** (bozza) | `FALSE` | in bozza il NULL è legittimo, e non si inventa un intento che l'operatore non ha ancora dichiarato. Presidia il gate all'emissione |
-| riga **non leggibile** | `TRUE` | ⚠️ fail-closed, vedi sotto |
+| Situazione | Risposta | Perché |
+| --- | --- | --- |
+| causale fatturabile | sì | il documento vende: il prezzo serve |
+| causale non fatturabile | no | il documento non vende: il prezzo non ha oggetto |
+| causale assente, in bozza | no | l'operatore non ha ancora dichiarato l'intento, e non si inventa. Ci pensa l'emissione |
+| riga che non si legge, o id non valido | **sì** | nel dubbio si resta severi |
 
-### ⚠️ Il fail-closed, e perché non è prudenza generica
+---
 
-La funzione gira dentro un trigger, quindi **sotto RLS**: una lettura che non
-trova la riga non distingue «non esiste» da «non la vedo». Nel dubbio risponde
-`TRUE`, cioè tiene il comportamento severo.
+### ⚠️ Nel dubbio, severa
 
-Dei due errori possibili, uno costa una richiesta di prezzo dove non serviva;
-l'altro lascia passare uno zero su un documento che vende, e **quello arriva in
-fattura**. Non sono equivalenti.
+La funzione gira sotto la policy di riga. Una riga che non trova può non esistere o può non essere visibile, e da dentro le due cose non si distinguono.
 
-> ⛔ **Si guarda `FOUND`, non una variabile-sentinella.** La prima stesura usava
-> `SELECT ct.fatturabile, TRUE INTO v_fatturabile, v_trovata` con `v_trovata`
-> inizializzata a `FALSE`, e **non funzionava**: `SELECT INTO` senza righe non
-> lascia le variabili come stanno, le **azzera**. `v_trovata` diventava `NULL`,
-> `NOT NULL` non è vero, il ramo non scattava e la funzione rispondeva `FALSE` —
-> l'esatto contrario del fail-closed. Trovato dal test sull'id inesistente.
+Dei due errori possibili, uno costa una richiesta di prezzo dove non serviva. L'altro lascia passare uno zero su un documento che vende, e quello arriva in fattura. Non sono equivalenti.
 
-### Regole
+⛔ Per saperlo si guarda se la ricerca **ha trovato** una riga, non una variabile accesa prima di cercare: una ricerca senza risultati svuota le variabili, e la funzione risponderebbe «no», il contrario di
+ciò che deve fare.
 
-- **Pura** (convenzione `fn_check_*`): non solleva, non scrive, `STABLE`.
-  Un parametro nullo o non positivo non è un errore: è una risposta `TRUE`.
-- **Non è `SECURITY DEFINER`**, e non deve diventarlo: il fail-closed rende
-  inutile scavalcare la RLS, che porterebbe con sé owner e GRANT da governare.
+---
 
-### ⭐ Perché esiste come funzione a sé
+### Non solleva, e gira con i permessi di chi chiama
 
-Il divieto del prezzo zero sui componenti obbligatori vive in
-`script.trgfn_componenti_check_prezzo_obbligatorio`, **condivisa da quattro
-tabelle** (preventivi, ordini, contratti, DDT). Parametrizzarla avrebbe voluto
-dire portarle dentro la nozione di «causale di trasporto», che esiste solo per i
-DDT: insegnare a un oggetto generico un fatto di un dominio solo, e rischiare su
-tre tabelle per servirne una.
+È una domanda: non scrive e non dà errori, nemmeno per un parametro sbagliato. ⛔ Non deve girare con i permessi del proprietario: la risposta severa rende inutile scavalcare la policy.
 
-Con questa funzione in una clausola `WHEN`, il codice condiviso **non si tocca**:
-cambia solo *quando* il trigger viene invocato — che è esattamente il mestiere
-della `WHEN`.
+---
+
+### ⭐ Perché è una funzione a sé
+
+Il controllo del prezzo zero è condiviso dai componenti di più documenti. Insegnargli la causale di trasporto, che esiste solo per la bolla, metterebbe il fatto di un dominio dentro un oggetto comune, e un
+errore lì toccherebbe anche preventivi, ordini e contratti.
+
+Così il codice comune resta com'è, e cambia solo **quando** viene chiamato: sulla tabella dei componenti di bolla il controllo scatta se questa funzione risponde sì.
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-ddt-componenti-senza-prezzo-v1.sql` — il divieto del prezzo zero segue la causale.
+
+---
+
+### Note di migrazione
+
+* 2026-08-19 — nasce col kit che viaggia senza prezzo (brief-ddt-righe-senza-prezzo).
+
+---
+
+{% include-markdown "signature-core.md" %}

@@ -1,68 +1,81 @@
-## 📘 Documentazione Concettuale – Funzione `vendite.fn_resi_riga_residuo_riconsegna(...)`
+## 📘 Documentazione Concettuale – Funzione `vendite.fn_resi_riga_residuo_riconsegna`
 
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-> Tabelle:
-> [vendite.resi_righe](/dbzero/vendite/tabelle/resi_righe)
-> [vendite.resi_righe_riconsegne](/dbzero/vendite/tabelle/resi_righe_riconsegne)
-> [vendite.resi_righe_rinunce](/dbzero/vendite/tabelle/resi_righe_rinunce)
+> Approfondimento tabelle:
 >
-> Consumatori:
-> [vendite.vw_resi_da_riconsegnare](/dbzero/vendite/views/vw_resi_da_riconsegnare) ·
-> [vendite.vw_resi_da_accreditare](/dbzero/vendite/views/vw_resi_da_accreditare) ·
-> [vendite.fn_genera_ddt_riconsegna](/dbzero/vendite/funzioni/fn_genera_ddt_riconsegna) ·
-> [vendite.fn_chiudi_riconsegna_reso](/dbzero/vendite/funzioni/fn_chiudi_riconsegna_reso)
+> * [vendite.resi_righe](/dbzero/vendite/tabelle/resi_righe) — la quantità resa
+> * [vendite.resi_righe_riconsegne](/dbzero/vendite/tabelle/resi_righe_riconsegne) — ciò che è stato rispedito
+> * [vendite.resi_righe_rinunce](/dbzero/vendite/tabelle/resi_righe_rinunce) — ciò a cui si è rinunciato
 >
-> Da non confondere con:
-> [vendite.fn_ordine_riga_qta_riconsegna](/dbzero/vendite/funzioni/fn_ordine_riga_qta_riconsegna)
+> Approfondimento viste:
+>
+> * [vendite.vw_resi_da_riconsegnare](/dbzero/vendite/views/vw_resi_da_riconsegnare) — la coda delle riconsegne
+> * [vendite.vw_resi_righe_dettaglio](/dbzero/vendite/views/vw_resi_righe_dettaglio) — il residuo sulla riga di reso
+>
+> Approfondimento funzioni:
+>
+> * [vendite.fn_genera_ddt_riconsegna](/dbzero/vendite/funzioni/fn_genera_ddt_riconsegna) — rispedisce fino a questo numero
+> * [vendite.fn_chiudi_riconsegna_reso](/dbzero/vendite/funzioni/fn_chiudi_riconsegna_reso) — chiude fino a questo numero
+> * [vendite.fn_resi_da_accreditare](/dbzero/vendite/funzioni/fn_resi_da_accreditare) — ne ricava se l'accredito è dovuto
+> * [vendite.fn_ordine_riga_qta_riconsegna](/dbzero/vendite/funzioni/fn_ordine_riga_qta_riconsegna) — un'altra domanda, dal nome simile
 
 ---
 
 ### 🎯 Scopo Principale
 
-(rev 2026-07-26)
+Dice quanta merce di una riga di reso resta da lavorare, cioè da rispedire al cliente o da dichiarare definitiva.
 
-Risponde a **una sola domanda**: di questa riga reso, quanta merce resta ancora da
-lavorare — cioè da ri-spedire al cliente oppure da dichiarare definitiva?
+È la quantità resa, meno quella già rispedita, meno quella a cui si è rinunciato. È il punto unico di questo conto per tutti quelli che lo **leggono**.
 
-```text
-residuo = resi_righe.quantita − Σ riconsegnate − Σ rinunciate
-```
+---
 
-È il **punto unico** di quella formula. Prima esisteva in **tre** implementazioni
-indipendenti (la vista dell'elenco, la madre della ri-spedizione, il guard del ponte) e
-l'arrivo delle rinunce ne avrebbe richiesto una quarta: quattro copie da tenere
-allineate a mano. Ora i consumatori la chiamano invece di ripetere il calcolo.
+### ⚠️ Da non confondere con `vendite.fn_ordine_riga_qta_riconsegna`
 
-### ⚠️ Da non confondere con `fn_ordine_riga_qta_riconsegna`
+| Funzione | La domanda |
+| --- | --- |
+| questa | quanto resta da lavorare su **questa riga di reso**? |
+| `vendite.fn_ordine_riga_qta_riconsegna` | quanta merce resa pesa ancora sul residuo di **quella riga d'ordine**? |
 
-Nomi simili, addendi diversi:
+La seconda toglie le rinunce ma **non** le riconsegne: la merce rispedita è già contata come evasa dal legame con l'ordine, e toglierla di nuovo la conterebbe due volte.
 
-| Funzione | Risponde a | Letta da |
-| --- | --- | --- |
-| **questa** | «quanto resta da lavorare su **questa riga reso**?» | elenco ri-spedizione, madri, coda accrediti |
-| `fn_ordine_riga_qta_riconsegna` | «quanta merce resa pesa ancora sul residuo di **quella riga d'ordine**?» | `fn_ordine_ha_residuo_evasione`, guard fulfillment |
+---
 
-La seconda **non** sottrae le ri-consegne: quelle sono già contate come `evaso` dal
-fulfillment, e sottrarle di nuovo le conterebbe due volte.
+### È solo un conto
 
-### Regole chiave
+* **Non filtra** lo stato del reso, se la riga è attiva, né il tipo di reso: quei filtri li mette chi la chiama.
+* **Una riga che non c'è vale zero**, non un errore: la leggono delle viste, su righe che possono sparire nel frattempo.
+* **Non è mai negativa.** Che rispedito e rinunciato non superino il reso lo garantiscono i controlli delle due tabelle; qui si evita solo che un'incoerenza esca come numero negativo.
 
-- **Non filtra** stato del reso, `attivo`, né tipo `riapre_residuo`: è pura aritmetica di
-  copertura sulla singola riga. I filtri di dominio restano ai chiamanti — la vista li ha
-  nella `WHERE`, il guard deve poter valutare la copertura *mentre* la riga cambia.
-  Metterli qui renderebbe la funzione inutilizzabile dal guard.
-- **Riga inesistente → 0, non errore.** È letta da viste che la valutano su insiemi in
-  movimento: un raise le farebbe fallire per una riga cancellata.
-- **Mai negativa** (`GREATEST(0, …)`): l'invariante `quantita ≥ Σric + Σrin` è presidiato
-  dai due guard dei ponti; qui si evita solo che un'eventuale incoerenza si propaghi come
-  numero negativo nelle viste.
-- `STABLE`, sola lettura. Guard di parametro standard (id `NULL` o `≤ 0` → errore
-  parlante, mai normalizzazione silenziosa).
+Un identificativo mancante o non valido invece è un errore di chi chiama.
 
-### Perché non la usano i guard
+---
 
-`trgfn_resi_riconsegne_guard` e `trgfn_resi_rinunce_guard` calcolano la stessa formula
-**inline**, e non è una svista: il guard deve escludere la riga corrente in `UPDATE`
-(`TG_OP <> 'UPDATE' OR id <> NEW.id`), cosa che questa funzione — pensata per la lettura —
-non sa fare. Stessa formula, insieme diverso.
+### ⭐ Perché i due controlli non la usano
+
+`vendite.trgfn_resi_riconsegne_guard` e `vendite.trgfn_resi_rinunce_guard` rifanno lo stesso conto per conto loro, ed è voluto: in modifica devono **escludere la riga che sta cambiando**, e questa funzione, pensata per leggere, non lo sa fare. Chi cambia il conto lo cambia in tre posti.
+
+---
+
+### Codici errore
+
+* `E_PARAMETRO_INVALIDO` — riga di reso mancante o non valida.
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-resi-rinunce-fondamenta-v1.sql` — il conto, la riga che non c'è, il parametro sbagliato.
+* `db/pgtap/vendite/test-resi-rinunce-scenario-v1.sql` — zero dopo la chiusura, di nuovo pieno dopo la riapertura.
+
+---
+
+### Note di migrazione
+
+* 2026-07-26 — nasce con le rinunce: lo stesso conto era scritto in più posti (brief-db-chiusura-riconsegna-reso-definitivo).
+
+---
+
+{% include-markdown "signature-core.md" %}

@@ -1,55 +1,83 @@
 ## 📘 Documentazione Concettuale – Vista `vendite.vw_fatture_scadenze_lista`
 
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-> • [vendite.fatture_scadenze](/dbzero/vendite/tabelle/fatture_scadenze) — la tabella delle rate, con le sue due policy (operatore e portale)
-> • [vendite.vw_fatture_lista](/dbzero/vendite/views/vw_fatture_lista) — la sorella del documento, con gli stessi nomi canonici
-> • [pagamenti.fn_get_saldi_rate](/dbzero/pagamenti/funzioni/fn_get_saldi_rate) e [pagamenti.vw_saldi_rate](/dbzero/pagamenti/views/vw_saldi_rate) — **i saldi**, che qui non ci sono
-> • **Brief:** [brief-db-distinta-ricerca-rate](/dev/work-in-progress/brief-db-distinta-ricerca-rate) §4-bis.3 (P-2)
+> Approfondimento tabelle:
+>
+> * [vendite.fatture_scadenze](/dbzero/vendite/tabelle/fatture_scadenze) — le rate, con la loro row security
+>
+> Approfondimento viste:
+>
+> * [vendite.vw_fatture_lista](/dbzero/vendite/views/vw_fatture_lista) — la sorella del documento, con gli stessi nomi di colonna
+> * [pagamenti.vw_saldi_rate](/dbzero/pagamenti/views/vw_saldi_rate) — **i saldi**, che qui non ci sono
+>
+> Approfondimento funzioni:
+>
+> * [pagamenti.fn_get_saldi_rate](/dbzero/pagamenti/funzioni/fn_get_saldi_rate) — il saldo delle rate di una pagina
+> * [vendite.fn_numero_documento_fattura](/dbzero/vendite/funzioni/fn_numero_documento_fattura) — il numero come si legge
+>
+> Guide:
+>
+> * [Gestione dei pagamenti](/guide/gestione-dei-pagamenti) — l'incasso della rata
 
 ---
 
 ### 🎯 Scopo Principale
 
-(rev 2026-09-17)
+L'**identità delle rate**: una riga per rata di `vendite.fatture_scadenze`, col suo documento, il cliente e l'azienda.
 
-La vista d'**identità** delle rate: **una riga per rata** di
-`vendite.fatture_scadenze`, col suo documento (numero parlante dalla sede unica
-`fn_numero_documento_fattura`, registro, date, natura, tipo, stato, totali,
-valuta), il cliente e l'emittente. È la sorgente della lista `pagamenti.rate` e
-del picker delle rate della distinta (D19-c), e domani dello scadenzario e del
-portale.
+È la sorgente della lista delle rate e della scelta di una rata da incassare.
 
-### ⛔ Nessun saldo, e nessuna colonna derivata dal saldo
+---
 
-Il residuo è di `pagamenti` e vive nel nucleo `fn_get_saldi_rate`: chi legge una
-pagina chiama il nucleo con gli id della pagina; chi legge tutto affianca
-`vw_saldi_rate`. «Scaduta» e «insoluta» sono derivate dal residuo, e non stanno
-qui.
+### ⛔ Nessun saldo, e niente che ne derivi
 
-### Regole principali
+Il residuo è dei pagamenti, e ha una sede sua. Chi legge una pagina di rate chiede i saldi di quelle; chi legge tutto affianca
+`pagamenti.vw_saldi_rate`. «Scaduta» e «insoluta» derivano dal residuo, e non stanno qui.
 
-* La chiave si chiama **`scadenza_id`**: è il vocabolario di `pagamenti`
-  (`vw_rate_fuori_capienza`, il contesto di `E_RATA_NON_TROVATA`, il
-  `modelValue` di `RataSelect`). `<ListaConfigurabile>` ha `dataKey` di default
-  `id`: il frontend passa `dataKey="scadenza_id"`.
-* `numero` (il contatore) resta accanto a `numero_documento`, perché il picker
-  filtra per numero **esatto** (101 non porta 1010); `numero_documento` è
-  `NULL` sulla non numerata, mai la stringa vuota.
-* `security_invoker=on`: la vista non filtra e non fa scope, a mordere è la RLS
-  di `fatture_scadenze` — l'operatore via whitelist emittente, il cliente del
-  portale via proprietà del billing account, entrambe attraverso la testata.
-* **Due** JOIN interni dimostrabili (la testata, la natura del documento: FK
-  `NOT NULL`, e la policy della rata è lo stesso `EXISTS` sulla testata), tutto
-  il resto è `LEFT`: una rata su una bozza senza stato o numero compare senza,
-  non sparisce.
-* I JOIN sono **scritti**, non ereditati da `vw_fatture_lista`: impilarsi su
-  quella vista trascina la CTE ricorsiva del lineage in ogni lettura delle rate.
+---
 
-### Presidio
+### I nomi che contano
 
-`db/pgtap/vendite/test-vw-fatture-scadenze-lista-v1.sql` (8): reloption, nomi
-canonici, nessun saldo, nessun fan-out, due soli INNER nel corpo, la rata sulla
-bozza prima e dopo la numerazione, il perimetro uguale a quello della tabella.
+* La chiave si chiama **`scadenza_id`**, come la chiamano i pagamenti.
+* **`numero`**, il contatore, resta accanto a **`numero_documento`**, il numero parlante: chi cerca una rata filtra per numero **esatto**, e 101 non
+  deve portare 1010. Su una fattura non numerata il numero parlante è vuoto, mai una stringa vuota.
+
+---
+
+### La vista non filtra
+
+Gira coi diritti di chi legge, e a decidere è la row security delle rate: l'operatore vede quelle delle sue aziende, il cliente quelle dei suoi conti.
+
+---
+
+### ⭐ Una rata visibile non sparisce
+
+Sono obbligatori solo due collegamenti, che ci sono sempre: la testata e la natura del documento. Tutto il resto è facoltativo: una rata su una
+bozza senza numero compare senza quel campo.
+
+---
+
+### Non si appoggia sulla lista delle fatture
+
+I collegamenti sono scritti qui, non ereditati da `vendite.vw_fatture_lista`: appoggiarsi a quella porterebbe in ogni lettura delle rate anche ciò che
+serve solo alla lista dei documenti, come la pratica.
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-vw-fatture-scadenze-lista-v1.sql` — i nomi, nessun saldo, nessuna riga moltiplicata, la rata sulla bozza, il perimetro uguale a
+  quello della tabella.
+
+---
+
+### Note di migrazione
+
+* 2026-09-17 — nasce per la ricerca delle rate in distinta (brief-db-distinta-ricerca-rate).
+
+---
 
 {% include-markdown "signature-core.md" %}

@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/vendite/manual/vw_documenti_trattenuti_da_lotto.md" %}
 # 🔍 View `vw_documenti_trattenuti_da_lotto`
 
 > 📝 **Descrizione**

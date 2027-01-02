@@ -1,119 +1,115 @@
 ## 📘 Documentazione Concettuale – Tabella `vendite.tipi_doc_fiscale_registri`
 
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-**Approfondimento tabelle:**
+> Approfondimento tabelle:
 >
-• [config.tipi_doc_fiscale](/dbzero/config/tabelle/tipi_doc_fiscale)  
-> • [vendite.registri_fatturazione](/dbzero/vendite/tabelle/registri_fatturazione)  
+> * [vendite.registri_fatturazione](/dbzero/vendite/tabelle/registri_fatturazione) — il registro, con la sua azienda e la sua utility
+> * [config.tipi_doc_fiscale](/dbzero/config/tabelle/tipi_doc_fiscale) — il tipo documento
+> * [config.nature_doc_fiscale](/dbzero/config/tabelle/nature_doc_fiscale) — la natura: fattura, nota di credito, nota di debito
 >
-**Approfondimento funzioni:**
+> Approfondimento funzioni:
 >
-• [`vendite.fn_get_registro_id`](/dbzero/vendite/funzioni/fn_get_registro_id)
+> * [vendite.fn_get_registro_id](/dbzero/vendite/funzioni/fn_get_registro_id) — chi la legge per scrivere un documento
+> * [vendite.fn_lookup_registro_id](/dbzero/vendite/funzioni/fn_lookup_registro_id) — la ricerca, che non solleva
+> * [vendite.fn_provision_registri](/dbzero/vendite/funzioni/fn_provision_registri) — chi scrive le righe di un'azienda che nasce
+> * [vendite.fn_registro_che_copre_coppia](/dbzero/vendite/funzioni/fn_registro_che_copre_coppia) — chi occupa già una coppia
+> * [vendite.fn_chiave_lucchetto_coppia_registro](/dbzero/vendite/funzioni/fn_chiave_lucchetto_coppia_registro) — il lucchetto dei due guard
 >
+> Guide:
+>
+> * [Numerazione dei documenti e codici automatici](/guide/numerazione-documenti-e-codici) — registri e famiglie di documento
+
+---
+
 ### 🎯 Scopo Principale
-(latest review 15-12-2026)
-La tabella **`vendite.tipi_doc_fiscale_registri`** definisce il mapping
-**tipo documento fiscale → registro di fatturazione**, necessario per la
-numerazione e la contabilizzazione dei documenti.
+
+Dice su quale registro, e con quale serie, si numera ogni coppia di tipo documento e natura.
+
+Vale solo per le fatture, note di credito e di debito comprese. Le altre famiglie di documento non hanno un tipo fiscale,
+e trovano il registro dall'azienda.
 
 ---
 
-### Campi chiave
+### La chiave è la coppia (tipo documento, natura)
 
-* `tipo_doc_fiscale_id` → tipo documento fiscale (FK).
-* `registro_id` → registro di fatturazione associato (FK).
-* `codice_interno` → codice di servizio del mapping (opzionale).
+La stessa coppia può stare su più registri, perché ogni azienda ha i suoi: quale vale lo decide la ricerca, che guarda
+l'azienda e poi l'utility. Il collegamento non porta né l'una né l'altra: stanno sul registro.
 
----
+La **natura**, se non la si indica, è la fattura.
 
-### Regole principali
-
-* mapping **multiplo** per `tipo_doc_fiscale_id` verso registri diversi.
-* la selezione del registro e` determinata da `vendite.fn_get_registro_id`.
-
+La **serie** è facoltativa: se c'è, scavalca quella predefinita del registro; vuota vuol dire «vale quella del registro».
 
 ---
 
+### ⭐ Registro proprio o serie dedicata: lo decide una riga
+
+| Il collegamento dice | Effetto |
+| --- | --- |
+| stesso registro delle fatture, con una serie | le note di credito numerano a parte **dentro** quel registro |
+| un altro registro | un **sezionale proprio**, con contatore e politica di azzeramento suoi |
+
+Funzionano tutti e due senza codice diverso. È una scelta che appartiene all'azienda e non a chi sviluppa. Per renderla
+possibile l'unicità porta anche la natura: senza, fattura e nota di credito non potrebbero stare sullo stesso registro.
 
 ---
 
-### 🔄 rev 2026-08-18 — il mapping diventa `(tipo_doc, natura) → (registro, serie)`
+### ⭐ Ogni azienda nasce con le sue righe
 
-Brief: `brief-design-note-credito-resi` (slice **N2**, §12.4-bis.3).
+Con un'azienda nasce un registro delle fatture **standard**, e una riga qui per ogni coppia (tipo documento attivo, natura
+attiva) che non ha ancora un registro.
 
-```text
-PRIMA    (tipo_doc)          →  registro
-ORA      (tipo_doc, natura)  →  (registro, serie)
-```
+* Uno standard solo per tutte le coppie, nota di debito compresa. Chi vuole sezionali separati li divide dalla gestione
+  dei registri.
+* Un'azienda configurata a mano riceve lo standard solo per le coppie che non ha.
+* Un tipo documento o una natura che nasce, o si riaccende, si collega da sé allo standard di ogni azienda. Un salvataggio
+  che non riaccende niente non ricollega: una coppia scollegata apposta resta scollegata.
 
-Questa tabella **era già** la sede della domanda *«dato un tipo di documento, su
-quale registro va?»*. La natura è la seconda metà della stessa domanda, non una
-domanda nuova: per questo entra qui e non in una gerarchia a parte.
+---
 
-| Colonna nuova | Ruolo |
-|---|---|
-| `natura_doc_id` | `NOT NULL DEFAULT FATTURA` → le righe esistenti restano quelle che erano |
-| `serie` | nullable: **override** del `serie_default` del registro. `NULL` = vale il default |
+### ⛔ Una coppia, un registro, per azienda e utility
 
-⚠️ **La `UNIQUE` è cambiata**, da `(tipo_doc_fiscale_id, registro_id)` a
-`(tipo_doc_fiscale_id, natura_doc_id, registro_id)`. Senza, mappare fattura e
-nota di credito sullo **stesso** registro con due serie diverse — che è l'altra
-metà della scelta — sarebbe stato vietato da un vincolo che non sa della natura.
-Il vincolo va allargato **prima** del seed, o il seed non entra.
+Due registri della **stessa azienda** e della **stessa utility** sulla stessa coppia non sono ammessi
+(`E_REGISTRO_COPPIA_GIA_COPERTA`): la ricerca ne sceglierebbe uno per id, cioè a caso. Conta anche un registro spento,
+perché la ricerca non guarda se è acceso.
 
-#### ⭐ È qui che «registro proprio o serie dedicata?» diventa una riga di seed
+Un registro di **una** utility accanto a quello di tutte resta ammesso: la ricerca preferisce il più specifico.
 
-| Se il seed dice… | Effetto |
-|---|---|
-| stesso `registro_id`, `serie = 'NC'` | serie a parte **dentro** il registro vendite |
-| `registro_id` diverso | **sezionale proprio**, progressivo e `reset_policy` indipendenti |
+Azienda e utility stanno sul registro, non su questa riga, quindi un indice unico non basta. Lo controllano **due guard**:
 
-Entrambe funzionano senza una riga di codice diversa, ed entrambe restano
-cambiabili dopo. È la forma che il progetto usa per le scelte che appartengono
-all'azienda e non allo sviluppatore — `tipi_reso.riapre_residuo`,
-`causali_trasporto.fatturabile`: nessun `IF` cablato, si legge il flag.
+* qui, quando un collegamento nasce o cambia tipo, natura o registro. Chi sposta una riga da un registro a un altro non
+  conta se stesso come occupante;
+* sul registro, quando cambia azienda o utility e si porta dietro tutti i suoi collegamenti.
 
-#### ⭐ Ogni emittente nasce con le sue righe (dal 18-10-2026)
+⭐ I due si mettono in fila. Quello del collegamento legge il registro bloccandolo: se qualcuno ne sta cambiando azienda o
+utility aspetta, e giudica sui valori nuovi. Poi tutti e due prendono lo stesso lucchetto, uno per azienda, prima di
+cercare chi occupa la coppia. Senza, due scritture insieme lascerebbero due registri sulla stessa coppia.
 
-Prima nessun emittente nasceva col registro delle fatture, e il primo documento
-fiscale si fermava su `fn_get_registro_id` con «registro non risolto». Da oggi
-(R-BE-14, decisioni D-14a … D-14d di Tid) il provisioning
-[`vendite.fn_provision_registri`](/dbzero/vendite/manual/fn_provision_registri)
-fa nascere con l'emittente un **registro delle fatture standard** e una riga di
-questa tabella per **ogni coppia** (tipo documento attivo, natura attiva) che
-non ha ancora un registro. Quali coppie mancano lo dice
-[`vendite.fn_coppie_fattura_scoperte`](/dbzero/vendite/manual/fn_coppie_fattura_scoperte).
+---
 
-* uno standard solo per tutte le coppie: chi vuole sezionali separati li divide
-  dal CRUD dei registri;
-* un emittente configurato a mano riceve lo standard solo per le coppie che non
-  ha;
-* un tipo documento o una natura che nasce, o si riaccende, si collega da sé
-  allo standard di ogni emittente (trigger sui due cataloghi).
+### Codici errore
 
-⭐ **La nota di debito** (fino al 18-10-2026 senza riga, «nessuno ha deciso su
-quale registro numerarla») va sul registro standard, come le altre nature:
-deciso da Tid il 18-10-2026. Per un emittente nuovo è numerata insieme alle
-fatture; agli emittenti già configurati a mano lo standard nasce apposta.
+* `E_REGISTRO_COPPIA_GIA_COPERTA` — la frase dice natura, tipo documento e registro che li copre già.
+* `E_CODICE_NON_MODIFICABILE` — il codice interno di un collegamento non cambia.
 
-#### ⛔ Una coppia, un registro, per emittente e utility
+---
 
-Due registri dello **stesso emittente** e della **stessa utility** sulla stessa
-coppia (tipo documento, natura) non sono ammessi:
-`E_REGISTRO_COPPIA_GIA_COPERTA`. Prima `fn_lookup_registro_id` sceglieva il
-primo per id, cioè una scelta decisa da un numero. L'emittente e l'utility stanno
-sul registro, non su questa riga, quindi un indice unico non basta: lo controllano
-due guard, qui (all'inserimento o al cambio di tipo, natura o registro) e sul
-registro (al cambio di emittente o utility). Un registro di **una** utility
-accanto a quello di tutte resta ammesso: il lookup preferisce il più specifico.
+### Test
 
-I due guard si mettono in fila. Quello del collegamento legge il registro
-bloccandolo: se qualcuno ne sta cambiando emittente o utility, aspetta e giudica
-sui valori nuovi. Poi tutti e due prendono lo stesso lucchetto, uno per emittente
-(`vendite.fn_chiave_lucchetto_coppia_registro`), prima di cercare chi occupa la
-coppia. Prima del 15-12-2026 il collegamento leggeva il registro senza bloccarlo,
-e due scritture insieme lasciavano due registri sulla stessa coppia.
+* `db/pgtap/vendite/test-registro-fattura-nasce-con-emittente-v1.sql` — le righe che nascono con l'azienda e coi
+  vocabolari, e il rifiuto di una coppia già coperta.
+* `db/pgtap/vendite/test-registro-coppia-lucchetti-v1.sql` — l'ordine dei lucchetti dei due guard.
+* `db/pgtap/vendite/test-registri-per-emittente-v1.sql` — nessuna coppia porta due aziende sullo stesso registro.
+
+---
+
+### Note di migrazione
+
+* 2026-08-18 — la natura entra nella chiave, e con lei la serie: prima il registro dipendeva dal solo tipo documento.
+* 2026-10-18 — le righe nascono con l'azienda. Prima nessuna azienda nasceva capace di fatturare, e la nota di debito non
+  aveva un registro.
 
 ---
 

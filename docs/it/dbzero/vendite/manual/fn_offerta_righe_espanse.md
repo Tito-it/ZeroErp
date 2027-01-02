@@ -1,110 +1,108 @@
-# fn_offerta_righe_espanse
+## 📘 Documentazione Concettuale – Funzione `vendite.fn_offerta_righe_espanse`
 
-> **Ultimo aggiornamento**: 16 dicembre 2026
-
-### Scopo
-
-Espande un'offerta commerciale nelle **righe effettive ordine-ready** = listino base + variazione globale + eccezioni applicate, pronte per la **conversione offerta → ordine**. È l'analogo per le offerte di [vendite.fn_contratto_righe_preview](/dbzero/vendite/manual/fn_contratto_righe_preview), ma con output orientato alla creazione di `ordini_righe` (non al drawer).
-
-Riusa il core [vendite.fn_espandi_listino_versione](/dbzero/vendite/manual/fn_espandi_listino_versione) per la parte listino+BoM e applica l'overlay eccezioni su [offerte_commerciali_eccezioni](/dbzero/vendite/tabelle/offerte_commerciali_eccezioni).
-
-> **Vedi anche**
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
-> - [vendite.offerte_commerciali](/dbzero/vendite/tabelle/offerte_commerciali) — testata (`listino_id` NOT NULL, variazione globale)
-> - [vendite.offerte_commerciali_eccezioni](/dbzero/vendite/tabelle/offerte_commerciali_eccezioni) — eccezioni (mirror di `contratti_righe`)
-> - [vendite.ordini_righe](/dbzero/vendite/tabelle/ordini_righe) — target della copia
-> - [vendite.fn_espandi_listino_versione](/dbzero/vendite/manual/fn_espandi_listino_versione) — core condiviso
-
-## Firma
-
-```sql
-vendite.fn_offerta_righe_espanse(
-    p_offerta_id  vendite.offerte_commerciali.id%TYPE
-)
-RETURNS TABLE (
-    articolo_id       catalogo.articoli.id%TYPE,
-    articolo_codice   catalogo.articoli.codice%TYPE,
-    descrizione       catalogo.articoli.descrizione%TYPE,
-    is_composito      catalogo.articoli.is_composito%TYPE,
-    quantita          vendite.ordini_righe.quantita%TYPE,
-    uom_operativa_id  vendite.ordini_righe.uom_operativa_id%TYPE,
-    qta_operativa     vendite.ordini_righe.qta_operativa%TYPE,
-    factor_to_base    vendite.ordini_righe.factor_to_base%TYPE,
-    prezzo_unitario   vendite.ordini_righe.prezzo_unitario%TYPE,
-    sconto_percentuale  vendite.ordini_righe.sconto_percentuale%TYPE,
-    iva_id            vendite.ordini_righe.iva_id%TYPE,
-    tipo_eccezione    vendite.tipo_eccezione_contratto,
-    origine           varchar,
-    componenti        jsonb,
-    eccezione_id      vendite.offerte_commerciali_eccezioni.id%TYPE,
-    -- la provenienza del prezzo, che la riga d'ordine copia
-    origine_prezzo          vendite.ordini_righe.origine_prezzo%TYPE,
-    listino_versione_id     vendite.ordini_righe.listino_versione_id%TYPE,
-    listino_riga_id         vendite.ordini_righe.listino_riga_id%TYPE,
-    prezzo_resolver_context vendite.ordini_righe.prezzo_resolver_context%TYPE
-)
-LANGUAGE plpgsql STABLE
-```
-
-## Logica
-
-1. Legge dalla testata offerta: `listino_id` (NOT NULL), `listino_versione_id`, variazione globale. Se lo snapshot versione è NULL (offerta BOZZA), risolve la versione in vigore oggi ([vendite.fn_listino_versione_in_vigore](/dbzero/vendite/funzioni/fn_listino_versione_in_vigore)). **Nessun ramo "senza listino"**: le offerte hanno sempre il listino.
-2. **Parte 1**: righe dal core `fn_espandi_listino_versione` + LEFT JOIN `offerte_commerciali_eccezioni` (OVERRIDE/ESCLUSIONE). OVERRIDE → `prezzo_unitario = ecc.prezzo_unitario`; **ESCLUSIONE → riga rimossa** (non copiabile in ordine); DA_LISTINO → `prezzo_da_listino`.
-3. **Parte 2a/2b**: AGGIUNTA standalone e bundle da `offerte_commerciali_eccezioni` (+ `_componenti` per i bundle).
-
-## La provenienza del prezzo
-
-Ogni riga dice **da dove viene il suo prezzo**, nella forma delle righe di documento, e
-[vendite.fn_genera_ordine_da_offerta](/dbzero/vendite/funzioni/fn_genera_ordine_da_offerta) la
-copia sulla riga d'ordine così com'è:
-
-| Riga | `origine_prezzo` | Versione e riga di listino | Contesto |
-| --- | --- | --- | --- |
-| dal listino dell'offerta (`DA_LISTINO`, anche con l'ADESIONE) | `CONTRATTO_LISTINO`: il listino fissato dal documento, la stessa origine che il resolver dà alle righe dell'offerta | la versione operativa; la riga di listino se l'unità della riga è la sua | `prezzo_base_snapshot` (il prezzo della riga di listino), `tipo_variazione_applicata` e `valore_variazione_applicata` (la variazione globale; `NESSUNA` e 0 senza) |
-| `OVERRIDE`, `AGGIUNTA` semplice | quella dell'eccezione | quelle dell'eccezione | quello dell'eccezione |
-| kit | nessuna: il prezzo del padre è la somma dei componenti, e lo scrive `COMPONENTI` | — | — |
-
-Sul kit, `componenti` porta per ogni componente il prezzo **e la sua provenienza**
-(`origine_prezzo`, `listino_versione_id`, `listino_riga_id`, `prezzo_resolver_context`):
-l'elemento è già un override che [vendite.fn_componente_override](/dbzero/vendite/funzioni/fn_componente_override)
-legge.
-
-* **AGGIUNTA composita, e OVERRIDE su un kit che ha componenti suoi**: i componenti
-  dell'eccezione ([vendite.fn_offerta_eccezione_componenti_espansi](/dbzero/vendite/funzioni/fn_offerta_eccezione_componenti_espansi)),
-  coi prezzi negoziati. Il prezzo forzato del kit è la loro somma, e l'ordine lo ritrova.
-* **Kit dal listino**: i componenti del listino, `LISTINO_BUNDLE` con la versione, senza riga
-  di listino (il prezzo sta in `listini_righe_componenti`) e senza variazione.
-* Un OVERRIDE su un kit **senza** componenti suoi prenderebbe i componenti del listino.
-  Non succede: un'offerta con un kit col prezzo negoziato senza componenti attivi non si
-  emette ([script.fn_check_offerta_kit_con_componenti](/dbzero/script/funzioni/fn_check_offerta_kit_con_componenti)),
-  e fuori dalla bozza i componenti non si toccano.
-
-## Differenze rispetto a fn_contratto_righe_preview
-
-| Aspetto | preview contratti (drawer) | offerta espansa (ordine) |
-| --- | --- | --- |
-| ESCLUSIONE | riga mostrata, `prezzo_finale` NULL | **riga rimossa** |
-| IVA | non risolta | `iva_id` (da articolo); l'aliquota si deriva da `iva_id` (no `iva_perc`) |
-| Sconto | n/d | `sconto_percentuale` = NULL (lo sconto è già nel prezzo override) |
-| UoM | `uom_id` listino | `uom_operativa_id`/`qta_operativa`/`factor_to_base` mappati su `ordini_righe` |
-| Quantità da-listino | NULL | **default 1** |
-
-## Note operative
-
-- **Ordine-ready**: l'output popola `ordini_righe` senza arricchimenti BE (IVA, uom, sconto risolti in DB — principio DB-first).
-- **Stato-agnostica**: la funzione espande qualunque offerta; il guard stato `ACCETTATA` è nella conversione (BE).
-- IVA risolta dall'**articolo** (`catalogo.articoli.iva_id`): il listino non porta l'aliquota.
-- `componenti` jsonb (bundle AGGIUNTA / da-listino) include `articolo_componente_id` per la copia in `ordini_righe_componenti`.
-- `STABLE`; offerta inesistente → zero righe (no raise).
+> 👀 **Vedi anche**
+>
+> Approfondimento tabelle:
+>
+> * [vendite.offerte_commerciali](/dbzero/vendite/tabelle/offerte_commerciali) — listino e variazione globale
+> * [vendite.offerte_commerciali_eccezioni](/dbzero/vendite/tabelle/offerte_commerciali_eccezioni) — le eccezioni
+> * [vendite.ordini_righe](/dbzero/vendite/tabelle/ordini_righe) — dove queste righe vanno a finire
+>
+> Approfondimento funzioni:
+>
+> * [vendite.fn_genera_ordine_da_offerta](/dbzero/vendite/funzioni/fn_genera_ordine_da_offerta) — le copia in un ordine
+> * [vendite.fn_documento_listino_operativo](/dbzero/vendite/funzioni/fn_documento_listino_operativo) — la versione di listino e la variazione
+> * [vendite.fn_espandi_listino_versione](/dbzero/vendite/funzioni/fn_espandi_listino_versione) — le righe della versione
+> * [vendite.fn_offerta_eccezione_componenti_espansi](/dbzero/vendite/funzioni/fn_offerta_eccezione_componenti_espansi) — i componenti negoziati di un kit
+> * [vendite.fn_componente_override](/dbzero/vendite/funzioni/fn_componente_override) — chi legge i componenti che escono da qui
+> * [script.fn_check_offerta_kit_con_componenti](/dbzero/script/funzioni/fn_check_offerta_kit_con_componenti) — il kit negoziato ha i suoi componenti
+> * [vendite.fn_offerta_righe_preview](/dbzero/vendite/funzioni/fn_offerta_righe_preview) — la lista del drawer: un'altra domanda
+>
+> Guide:
+>
+> * [Gestione offerte commerciali](/guide/gestione-offerte-commerciali) — dall'offerta all'ordine
 
 ---
 
-<!-- rev-2026-09-28-liste-righe -->
-### 🔄 rev 2026-09-28 — brief-db-liste-righe-documento
+### 🎯 Scopo Principale
 
-La versione del listino in vigore per l'offerta senza versione fissata non è più scelta qui: la dice [vendite.fn_listino_versione_in_vigore](/dbzero/vendite/funzioni/fn_listino_versione_in_vigore) (`20260928-40`). Per ogni data la versione in vigore è **al più una**, per costruzione (nessuna sovrapposizione fra versioni ATTIVE e CHIUSE, date di una CHIUSA bloccate), quindi «la prima» e «tutte le valide» sono la stessa cosa. Stesso esito, provato sui dati di dev.
+Le righe che riceverebbe un ordine generato dall'offerta: il listino con la variazione globale e le eccezioni già applicate, pronte da copiare con prezzo, quantità, unità e aliquota.
 
-<!-- rev-2026-10-04-listino-operativo -->
-### 🔄 rev 2026-10-04 — brief-db-righe-esclusione-solo-non-si-vende
+Legge soltanto.
 
-La versione e la variazione globale vengono da [vendite.fn_documento_listino_operativo](/dbzero/vendite/funzioni/fn_documento_listino_operativo) (`20261004-74`), la sede unica che serve anche la lista delle righe e i guard di contratto e offerta. Stessa regola di prima. Questa funzione resta la lista **pronta per l'ordine** (esclusioni tolte, quantità di default 1); la lista del drawer è [vendite.fn_offerta_righe_preview](/dbzero/vendite/funzioni/fn_offerta_righe_preview).
+---
+
+### Le righe, nell'ordine in cui escono
+
+1. **Gli articoli del listino**, ciascuno col suo prezzo e quantità uno. Sopra si applicano le eccezioni: l'`OVERRIDE` porta il suo prezzo e la sua quantità, l'`ADESIONE` la sua quantità al prezzo del listino, l'`ESCLUSIONE` **toglie la riga**.
+2. **Le aggiunte** fuori listino, prima gli articoli semplici e poi i kit, col loro prezzo.
+
+La versione di listino è quella congelata nell'offerta; su una bozza, che non ne ha ancora una, quella in vigore oggi.
+
+---
+
+### Pronte per l'ordine
+
+* L'**aliquota** è quella dell'articolo: il listino non ne porta una.
+* Lo **sconto** è sempre vuoto: l'offerta lo esprime già nel prezzo.
+* Quantità e unità di misura sono nella forma delle righe d'ordine.
+
+Chi le copia non deve aggiungere niente. Non c'è invece nessun giudizio: la funzione espande un'offerta in qualunque stato, e che sia accettata e che le righe possano stare in un ordine lo controlla chi genera l'ordine.
+
+---
+
+### Da dove viene ogni prezzo
+
+La riga d'ordine conserva la provenienza che trova qui:
+
+| Riga | Provenienza del prezzo |
+| --- | --- |
+| dal listino, anche con l'adesione | il listino fissato dal documento (`CONTRATTO_LISTINO`), con la versione, il prezzo di partenza e la variazione globale. La riga di listino c'è solo se l'unità di misura è la sua |
+| prezzo forzato, aggiunta semplice | quella dell'eccezione |
+| kit | nessuna: il prezzo di un kit è la somma dei componenti, e ciascuno porta la sua |
+
+Ogni riga dice anche da quale eccezione viene, o da nessuna se viene solo dal listino: l'ordine lo scrive come riga d'origine.
+
+---
+
+### I componenti di un kit
+
+* **Kit aggiunto, o col prezzo forzato e componenti suoi**: quelli dell'eccezione, coi prezzi negoziati. Il prezzo forzato è la loro somma, e l'ordine la ritrova.
+* **Kit del listino**: quelli del listino, ciascuno col prezzo che il listino gli dà dentro il kit, senza variazione globale.
+
+Un kit col prezzo forzato e **senza** componenti suoi prenderebbe quelli del listino, e il prezzo negoziato si perderebbe. Non succede: un'offerta così non si emette, e fuori bozza i componenti non si toccano.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+* **I componenti spenti non escono**, e niente dice a chi riceve le righe che erano stati tolti: l'ordine li riaccende (OC-2).
+
+---
+
+### ⚠️ Non è la lista del drawer
+
+Nel drawer gli articoli esclusi si vedono, e una riga del listino non ha quantità. Quella lista è `vendite.fn_offerta_righe_preview`.
+
+Un'offerta che non c'è, o che chi chiama non vede, dà un elenco vuoto.
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-offerta-righe-espanse.sql` — listino, eccezioni, aggiunte, kit.
+* `db/pgtap/vendite/test-provenienza-prezzo-offerta-ordine-v1.sql` — la provenienza, e l'ordine che ne nasce.
+* `db/pgtap/vendite/test-righe-adesione-v1.sql` — l'adesione.
+
+---
+
+### Note di migrazione
+
+* 2026-06-04 — nasce con l'espansione del listino comune a contratto e offerta.
+* 2026-10-04 — versione e variazione vengono dalla sede comune (brief-db-righe-esclusione-solo-non-si-vende).
+
+---
+
+{% include-markdown "signature-core.md" %}

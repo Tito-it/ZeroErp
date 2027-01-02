@@ -1,91 +1,76 @@
 ## 📘 Documentazione Concettuale – Vista `vendite.vw_ddt_righe_iva_base`
 
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-Approfondimento tabelle:
-> • [vendite.ddt_righe](/dbzero/vendite/tabelle/ddt_righe)
-> • [vendite.ddt](/dbzero/vendite/tabelle/ddt)
-> • [anagrafiche.emittenti_fiscali](/dbzero/anagrafiche/tabelle/emittenti_fiscali)
+> Approfondimento tabelle:
 >
-Approfondimento viste:
-> • [vendite.vw_ddt_riepilogo_iva_dettaglio](/dbzero/vendite/views/vw_ddt_riepilogo_iva_dettaglio)
+> * [vendite.ddt_righe](/dbzero/vendite/tabelle/ddt_righe) — le righe, col prezzo e l'aliquota
+> * [vendite.ddt](/dbzero/vendite/tabelle/ddt) — la bolla, e chi la emette
 >
-Approfondimento funzioni:
-> • [config.fn_get_aliquota_iva](/dbzero/config/funzioni/fn_get_aliquota_iva)
+> Approfondimento viste:
+>
+> * [vendite.vw_ddt_riepilogo_iva_dettaglio](/dbzero/vendite/views/vw_ddt_riepilogo_iva_dettaglio) — il riepilogo che la somma
+>
+> Approfondimento funzioni:
+>
+> * [script.fn_imponibile_riga](/dbzero/script/funzioni/fn_imponibile_riga) — l'imponibile di una riga, in una sede sola
+> * [config.fn_get_aliquota_iva](/dbzero/config/funzioni/fn_get_aliquota_iva) — l'aliquota di un codice IVA, secondo lo stato di chi emette
 
 ---
+
 ### 🎯 Scopo Principale
 
-(rev 2026-08-21)
+La base del riepilogo IVA di una bolla: una riga per ogni riga valorizzata, con l'aliquota già risolta e gli imponibili a precisione piena.
 
-**Strato di base** del calcolo IVA sui DDT di vendita: una riga per riga di DDT, con
-l'aliquota già risolta e i tre imponibili calcolati **a piena precisione**, senza
-arrotondamenti.
-
-Non è una vista di presentazione. Esiste perché il riepilogo IVA
-(`vw_ddt_riepilogo_iva_dettaglio`) possa sommare valori non arrotondati e arrotondare **una
-volta sola**, alla fine. Arrotondare per riga e poi sommare darebbe un totale diverso, e su un
-documento fiscale la differenza è un errore.
-
-Il suffisso `_full` sulle colonne segnala esattamente questo: `imponibile_lordo_full`,
-`sconto_riga_full`, `imponibile_riga_full` sono valori **non arrotondati**, da non mostrare
-mai così come sono.
+Non è da mostrare. Serve perché il riepilogo sommi valori non arrotondati e arrotondi una volta sola, alla fine: arrotondare riga per riga e poi sommare dà un totale diverso. Le colonne che finiscono in `_full` sono quelle non
+arrotondate.
 
 ---
 
-### L'aliquota dipende dall'emittente, non solo dall'IVA
+### L'aliquota dipende da chi emette
 
-```sql
-config.fn_get_aliquota_iva(r.iva_id, s.stato_id)
-```
+Lo stesso codice IVA può valere aliquote diverse secondo lo stato di chi emette. La vista risale dall'azienda della bolla al suo soggetto, e chiede l'aliquota per quello stato.
 
-L'aliquota effettiva si risolve incrociando il codice IVA con lo **stato del soggetto
-emittente**, ricavato risalendo `ddt → emittenti_fiscali → soggetti_ruoli → soggetti`. Lo
-stesso codice IVA può quindi valere aliquote diverse a seconda di chi emette.
+L'azienda sulla bolla c'è sempre. Può invece mancare lo **stato** del suo soggetto: in quel caso l'aliquota si chiede senza stato, e la riga non sparisce.
 
-⚠️ Quella catena è fatta di **`LEFT JOIN`**: se l'emittente non è valorizzato o non risolve,
-`stato_emittente_id` resta `NULL` e l'aliquota viene calcolata con uno stato nullo. La riga
-**non sparisce** — arriva con `aliquota_effettiva` eventualmente nulla, e a valle il riepilogo
-la tratta come zero (`COALESCE(..., 0)`).
-
-⭐ È il punto in cui un DDT con emittente incompleto produce **imposta zero invece di un
-errore**. Vale la pena saperlo prima di fidarsi di un riepilogo che torna a zero.
+⚠️ Una riga **senza codice IVA** ha l'aliquota vuota, e il riepilogo la conta con imposta zero, senza errori. Su una bolla emessa non succede: l'emissione vuole l'aliquota su ogni riga con un prezzo. In bozza sì: davanti a un'imposta a
+zero, la prima cosa da guardare sono le righe senza codice IVA.
 
 ---
 
-### ⚠️ Il `WHERE` esclude tre categorie di righe, e una non è ovvia
+### ⚠️ Le righe senza prezzo non ci sono
 
-```sql
-WHERE r.attivo IS TRUE
-  AND r.quantita > 0
-  AND r.prezzo_unitario IS NOT NULL
-```
+Entrano solo le righe attive, con una quantità e **con un prezzo scritto**. Una riga senza prezzo compare sulla bolla ma non nel riepilogo, e niente lo segnala. È voluto: un imponibile non si inventa.
 
-Le prime due condizioni sono attese. La terza no, ed è quella che conta:
-
-**le righe DDT senza prezzo non entrano nel riepilogo IVA.** `ddt_righe.prezzo_unitario` è
-nullable, e il database ammette da sempre la riga senza prezzo — `fn_genera_ddt_riconsegna`
-ne crea. Quelle righe compaiono sul documento ma **non contribuiscono a nessun imponibile**,
-in silenzio: non c'è errore, non c'è warning, semplicemente il riepilogo non le conta.
-
-È il comportamento voluto — un imponibile non si inventa — ma va tenuto presente ogni volta
-che il totale di un DDT non torna con l'elenco delle sue righe. La prima domanda è: *quante
-righe hanno `prezzo_unitario` nullo?*
+Sono senza prezzo le righe di una bolla di solo trasporto, e quelle di una riconsegna con un ordine dietro, che il prezzo lo leggono dall'ordine. Quando il totale di una bolla non torna con l'elenco delle sue righe, la prima domanda è quante non hanno un
+prezzo.
 
 ---
 
-### Scope
+### I kit si contano una volta
 
-`WITH (security_invoker = on)`: eredita la RLS di chi interroga. `vendite.ddt` ha la RLS
-attiva ed è agganciato con **`JOIN` interno**, quindi le righe di un DDT fuori perimetro non
-compaiono affatto.
+Conta la riga del kit, non i suoi componenti: il suo prezzo è già la loro somma. Aggiungerli conterebbe due volte la stessa merce.
 
 ---
 
-<!-- rev-2026-09-28-liste-righe -->
-### 🔄 rev 2026-09-28 — brief-db-liste-righe-documento
+### Chi la legge
 
-L'imponibile di riga (`imponibile_riga_full`) non è più scritto qui: viene da [script.fn_imponibile_riga](/dbzero/script/funzioni/fn_imponibile_riga), la sede unica della formula (`20260928-21`). Stesso valore — provato su una griglia di 252 casi e sui dati di dev — ma una regola sola: prezzo o quantità assenti danno **nessun valore**, mai zero; sconto assente è nessuno sconto; l'arrotondamento resta a chi consuma. Il filtro sulle righe senza prezzo resta: è una regola del riepilogo, non della formula.
+La legge il riepilogo. Gira con i permessi di chi interroga: le righe di una bolla fuori dal perimetro non compaiono.
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-ddt-riepilogo-iva.sql` — le esclusioni, lo sconto, i kit.
+* `db/pgtap/script/test-fn-imponibile-riga-v1.sql` — la formula dell'imponibile.
+
+---
+
+### Note di migrazione
+
+* 2026-09-28 — l'imponibile viene dalla funzione comune a tutti i documenti (brief-db-liste-righe-documento).
 
 ---
 

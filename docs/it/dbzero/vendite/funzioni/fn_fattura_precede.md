@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/vendite/manual/fn_fattura_precede.md" %}
 # ⚙️ Funzione `fn_fattura_precede`
 
 ```sql

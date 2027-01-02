@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/vendite/manual/fn_articolo_erogazioni.md" %}
 # ⚙️ Funzione `fn_articolo_erogazioni`
 
 ```sql

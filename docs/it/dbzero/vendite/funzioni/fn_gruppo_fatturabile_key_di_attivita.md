@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/vendite/manual/fn_gruppo_fatturabile_key_di_attivita.md" %}
 # ⚙️ Funzione `fn_gruppo_fatturabile_key_di_attivita`
 
 ```sql

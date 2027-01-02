@@ -1,85 +1,58 @@
-## 📘 Documentazione Concettuale – Funzione `vendite.trgfn_tipi_indirizzi_only_allowed()`
+## 📘 Documentazione Concettuale – Trigger function `vendite.trgfn_tipi_indirizzi_only_allowed`
 
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-> Tabelle:
-> [config.tipi_indirizzi_allowed](/dbzero/config/tabelle/tipi_indirizzi_allowed)
-> [config.tipi_indirizzi](/dbzero/config/tabelle/tipi_indirizzi)
-> [vendite.ddt_indirizzi](/dbzero/vendite/tabelle/ddt_indirizzi)
+> Approfondimento tabelle:
 >
-> Errori:
-> [config.messaggi_errore E_TIPO_INDIRIZZO (id=71)](/dbzero/config/tabelle/messaggi_errore)
+> * [config.tipi_indirizzi_allowed](/dbzero/config/tabelle/tipi_indirizzi_allowed) — quali tipi di indirizzo ammette ogni documento
+> * [config.tipi_indirizzi](/dbzero/config/tabelle/tipi_indirizzi) — il catalogo dei tipi
+> * [vendite.preventivi_indirizzi](/dbzero/vendite/tabelle/preventivi_indirizzi) · [vendite.ordini_indirizzi](/dbzero/vendite/tabelle/ordini_indirizzi) · [vendite.ddt_indirizzi](/dbzero/vendite/tabelle/ddt_indirizzi) · [vendite.fatture_indirizzi](/dbzero/vendite/tabelle/fatture_indirizzi) · [vendite.offerte_commerciali_indirizzi](/dbzero/vendite/tabelle/offerte_commerciali_indirizzi) · [vendite.contratti_indirizzi](/dbzero/vendite/tabelle/contratti_indirizzi) · [acquisti.ddt_indirizzi](/dbzero/acquisti/tabelle/ddt_indirizzi) — gli indirizzi dei documenti
+>
+> Guide:
+>
+> * [Gestione degli indirizzi](/guide/gestione-degli-indirizzi) — i tipi di indirizzo e chi li usa
 
 ---
 
 ### 🎯 Scopo Principale
 
-(rev 2026-07-11)
+Controlla che un indirizzo messo su un documento sia di un tipo che quel documento ammette: la fatturazione su una fattura, la
+consegna su una bolla.
 
-Funzione trigger **parametrica condivisa** che valida il `tipo_indirizzo_id`
-inserito/aggiornato su una tabella `*_indirizzi` documento contro la **whitelist
-per ambito** in `config.tipi_indirizzi_allowed`. L'ambito è passato come
-argomento del trigger (`TG_ARGV[0]`).
-
-Usata da tutte le tabelle indirizzi documento:
-
-| Tabella | Ambito (`TG_ARGV[0]`) |
-|---|---|
-| `vendite.preventivi_indirizzi` | `PREVENTIVI` |
-| `vendite.ordini_indirizzi` | `ORDINI` |
-| `vendite.fatture_indirizzi` | `FATTURE` |
-| `vendite.ddt_indirizzi` | `DDT` |
-| `vendite.offerte_commerciali_indirizzi` | `OFFERTE` |
-| `vendite.contratti_indirizzi` | `CONTRATTI` |
-| `acquisti.ddt_indirizzi` | `ACQUISTI_DDT` |
+È un guard solo per tutte le tabelle degli indirizzi dei documenti, comprese quelle della bolla d'acquisto. Scatta quando la riga nasce e quando
+ne cambia il tipo.
 
 ---
 
-### Riscrittura 2026-07-11 (brief indirizzi simmetria/cascata)
+### I tipi ammessi sono configurazione
 
-Rispetto alla versione precedente:
+Quali tipi vanno su quale documento lo dice `config.tipi_indirizzi_allowed`, e solo lei. L'**ambito** è il codice della sorgente del
+documento (`PREVENTIVO`, `ORDINE_VENDITA`, `DDT_VENDITA`, `FATTURA`, `OFFERTA_COMMERCIALE`, `CONTRATTO`, `DDT_ACQUISTO`), e il montaggio lo
+passa come argomento. Cambiare gli ammessi vuol dire cambiare la configurazione, non il programma.
 
-1. **Payload d'errore dinamico**: usa `TG_TABLE_SCHEMA`/`TG_TABLE_NAME` e la riga
-   `NEW` generica (`to_jsonb(NEW)` meno lo `snapshot`). Prima era hardcoded su
-   `vendite.fatture_indirizzi` + `NEW.fattura_id`, con due bug: (a) log sempre
-   etichettato "Fatture"; (b) sugli altri ambiti il ramo d'errore riferiva
-   `NEW.fattura_id` (colonna inesistente) → errore "record new has no field
-   fattura_id" invece di `E_TIPO_INDIRIZZO`.
-2. **Nessun fallback hardcoded**: la whitelist è letta **solo** da
-   `config.tipi_indirizzi_allowed` (ora sempre seedata). Comportamento
-   **fail-closed**: se un ambito non ha righe attive, nessun tipo è ammesso.
-3. **Rimosso `TG_ARGV[1]`** (custom CSV): non più necessario senza fallback.
+⛔ **Un documento senza configurazione non ammette nessun tipo.** Non c'è un elenco di riserva scritto nel codice: in dubbio si rifiuta.
 
 ---
 
-### Logica
+### Quando un documento nasce da un altro
 
-1. Legge il `codice_interno` del tipo richiesto (per il log).
-2. Costruisce `v_allowed_ids`/`v_allowed_codes` da `config.tipi_indirizzi_allowed`
-   (join `config.tipi_indirizzi`) per `ambito = TG_ARGV[0]` e `attivo = true`.
-3. Se il tipo è NULL o **non** è nella whitelist →
-   `script.fn_log_and_raise_error` con `E_TIPO_INDIRIZZO` e contesto JSONB
-   (`table`, `ambito`, `new_row`, `tipo_indirizzo_id`, `codice_interno`,
-   `allowed_codes`).
+Gli indirizzi si copiano, per esempio dal preventivo all'ordine o dall'offerta al contratto, filtrando sugli stessi ammessi. Le righe generate
+passano questo controllo per costruzione.
 
 ---
 
-### Errori sollevati
+### Codici errore
 
-| Codice | id | Quando | Contesto JSONB |
-|---|---|---|---|
-| `E_TIPO_INDIRIZZO` | 71 | `tipo_indirizzo_id` non ammesso per l'ambito (o config ambito assente → fail-closed) | `table`, `ambito`, `new_row`, `tipo_indirizzo_id`, `codice_interno`, `allowed_codes` |
+* `E_TIPO_INDIRIZZO` — il tipo non è ammesso per il documento, non esiste o manca. Il contesto porta il documento e i tipi ammessi.
 
 ---
 
-### Note operative
+### Note di migrazione
 
-- Whitelist e obblighi (`obbligatorio`) sono dati di configurazione in
-  `config.tipi_indirizzi_allowed`: cambiare gli ammessi = cambiare il seed, non
-  il codice.
-- La cascata al push (preventivo→ordine, ordine→DDT, offerta→contratto) copia
-  gli indirizzi filtrando sugli stessi ambiti, quindi le righe generate
-  soddisfano questo guard per costruzione.
+* 2026-10-20 — l'ambito è il codice della sorgente del documento, non più un nome suo.
+* 2026-07-11 — un solo guard per tutti i documenti, con gli ammessi letti solo dalla configurazione.
 
 ---
 

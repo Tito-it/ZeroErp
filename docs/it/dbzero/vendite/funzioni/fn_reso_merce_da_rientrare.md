@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/vendite/manual/fn_reso_merce_da_rientrare.md" %}
 # ⚙️ Funzione `fn_reso_merce_da_rientrare`
 
 ```sql

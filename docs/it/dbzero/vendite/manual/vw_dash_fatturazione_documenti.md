@@ -1,145 +1,130 @@
 ## 📘 Documentazione Concettuale – Vista `vendite.vw_dash_fatturazione_documenti`
 
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-Resolver di area (rami della union):
+> Approfondimento tabelle:
 >
-[vw_dash_fatturazione_preventivi](vw_dash_fatturazione_preventivi.md)
-> [vw_dash_fatturazione_ordini](vw_dash_fatturazione_ordini.md)
-> [vw_dash_fatturazione_offerte](vw_dash_fatturazione_offerte.md)
-> [vw_dash_fatturazione_contratti](vw_dash_fatturazione_contratti.md)
-> [vw_dash_fatturazione_commesse](vw_dash_fatturazione_commesse.md)
+> * [config.motivi_fermo](/dbzero/config/tabelle/motivi_fermo) — la classe e l'azione di ogni motivo
 >
-Aggregata e brief:
+> Approfondimento viste:
 >
-[vw_dash_aperto_documenti](vw_dash_aperto_documenti.md)
-> Brief autorevole: `docs/it/dev/work-in-progress/brief-design-dashboard-fatturazione.md`
+> * [vendite.vw_dash_fatturazione_preventivi](/dbzero/vendite/views/vw_dash_fatturazione_preventivi) · [vendite.vw_dash_fatturazione_ordini](/dbzero/vendite/views/vw_dash_fatturazione_ordini) · [vendite.vw_dash_fatturazione_ddt](/dbzero/vendite/views/vw_dash_fatturazione_ddt) · [vendite.vw_dash_fatturazione_offerte](/dbzero/vendite/views/vw_dash_fatturazione_offerte) · [vendite.vw_dash_fatturazione_contratti](/dbzero/vendite/views/vw_dash_fatturazione_contratti) · [vendite.vw_dash_fatturazione_commesse](/dbzero/vendite/views/vw_dash_fatturazione_commesse) — le sei aree, ognuna con le sue regole
+> * [vendite.vw_dash_aperto_documenti](/dbzero/vendite/views/vw_dash_aperto_documenti) · [vendite.vw_dash_backlog_documenti](/dbzero/vendite/views/vw_dash_backlog_documenti) — le due lenti che la leggono
+>
+> Guide:
+>
+> * [Cruscotti fatturazione](/guide/cruscotti-fatturazione) — le tre lenti viste dall'operatore
 
 ---
+
 ### 🎯 Scopo Principale
-> **Ultimo aggiornamento**: 26 dicembre 2026
 
-`vendite.vw_dash_fatturazione_documenti` è la fonte dati del **drill-down della
-Dashboard Fatturazione**: una riga per **documento × mese di competenza** su tutte
-e **6** le aree che portano alla fatturazione (`PREVENTIVO`, `ORDINE_VENDITA`,
-`OFFERTA_COMMERCIALE`, `CONTRATTO`, `COMMESSA`, `DDT_VENDITA`), con valore/unità **totali** vs **transitati**
-verso l'area successiva e il **motivo** per cui un documento è fermo.
+Tutti i documenti che portano alla fatturazione, in una lista sola: quanto vale ognuno, quanto è già passato avanti e, se è fermo, perché.
 
-È una **proiezione read-only**: nessuno stato nuovo sui documenti — il transito è
-derivato dai link che i push scrivono già (FK, `segment_key`, `stato_emissione`,
-`sorgente_*`). `UNION ALL` dei 6 resolver di area (stesso layering della proiezione
-stato dominio). Il backend consuma **solo** questa vista (drill-down fermi) e
-l'aggregata mensile — mai i resolver singoli.
-
-> **Area `DDT` aggiunta il 2026-07-18** (slice fatturazione DDT/resi, §4a). Due cose
-> da sapere per chi consuma:
->
-> * la popolazione DDT è **selettiva**: entrano solo i DDT con un ruolo di
->   fatturazione — fuori quelli di ordini a trigger `CONFERMATO` (fattura l'ordine)
->   e quelli con causale di trasporto non fatturabile (solo trasporto). Dettaglio in
->   [vw_dash_fatturazione_ddt](vw_dash_fatturazione_ddt.md);
-> * **i RESI non sono qui e non ci saranno**: sono flusso inverso (`REVERSE_FLOW`),
->   quindi non appartengono al funnel pre-commessa. Compaiono solo nel
->   [backlog](vw_dash_backlog_documenti.md), con rami propri.
+Unisce sei aree: preventivi, ordini, bolle, offerte, contratti e commesse. È la base delle lenti del serbatoio e del backlog.
 
 ---
 
-### 📑 Contratto colonne
+### ⭐ Non aggiunge uno stato ai documenti
 
-| Campo | Significato |
-|-------|-------------|
-| `area` | Il codice della sorgente (`config.sorgenti.codice_interno`): `PREVENTIVO` / `ORDINE_VENDITA` / `OFFERTA_COMMERCIALE` / `CONTRATTO` / `COMMESSA` / `DDT_VENDITA` |
-| `competenza_mese` | 1° del mese; derivazione per area documentata nel resolver |
-| `documento_id` / `documento_uid` / `codice` | Identità del documento (`uid::text` dove esiste, altrimenti `id::text`) |
-| `emittente_fiscale_id` | Scope emittente (NULL per COMMESSE) |
-| `emittente_soggetto_ruolo_id` | Solo COMMESSE (non in RLS: eventuale filtro applicativo a carico del BE) |
-| `valore_totale` / `valore_transitato` | Euro **imponibile** (decisione D-4). **NULL** per le aree a conteggi v1: OFFERTE e CONTRATTI (decisioni D-2/D-3) |
-| `unita_totali` / `unita_transitate` | Righe (preventivi/ordini), attività (commesse), 1/0 (offerte, contratti×mese) |
-| `is_transitato` | Transito **completo** del documento nel mese |
-| `is_abortito` | `esito = 'NEGATIVO'` (proiezione stato dominio D1) — fuori dal confronto totale/transitato |
-| `motivo_fermo` | Vocabolario chiuso (sotto); NULL se transitato o abortito |
-| `stato_codice_interno` / `stato_codice` / `fase` | Stato nativo (alias fedeli §6c) + fase D1 (NULL per COMMESSE) |
-| `cliente_display` | Ragione sociale del cliente (nullable). Path **per-area** riusato dalle rispettive `vw_*_lista`: preventivi/offerte da `istanze_utilities → soggetti`; ordini da `soggetto_ruolo_id`; contratti/commesse da `billing_account → soggetto_ruolo → soggetti` |
-| `anno` / `serie` / `progressivo` | Per ordinare per numero: il progressivo nudo del registro, che la stringa di `codice` non sostituisce quando le cifre aumentano. Vuoti per preventivi, offerte e contratti, che non hanno un registro; `serie` solo su ordini e bolle |
+Che un documento sia passato avanti si ricava da ciò che l'invio in commessa scrive già: nessuno lo registra a parte, e niente può restare
+indietro.
+
+La regola è la stessa che decide che cosa resta da mandare: un'attività di commessa conta solo se è **emessa**. Una riga già in commessa ma non
+emessa è ancora ferma, e risulta tale sia nella sua area sia fra le commesse.
 
 ---
 
-### Vocabolario `motivo_fermo` (decodifica i18n lato FE)
+### Una riga per documento, salvo le commesse
 
-| Codice | Area | Significato |
-|--------|------|-------------|
-| `DOC_BOZZA` | preventivi, ordini, offerte | Documento ancora in bozza (il contratto in bozza ha il giudizio sospeso: motivo NULL) |
-| `IN_ATTESA_ACCETTAZIONE` | preventivi, offerte | Emesso, in attesa del cliente |
-| `RIGA_RESIDUA` | preventivi | Accettato con righe non ancora smistate (residuo bi-ramo) |
-| `PUSH_NON_ESEGUITO` / `PUSH_PARZIALE` | ordini | Confermato, push a commessa assente/parziale |
-| `SENZA_FIGLIO` | offerte | Accettata, né contratto né ordine generato |
-| `FIGLIO_ABORTITO` | offerte | Figlio generato ma annullato: la XOR permanente impedisce di rigenerarlo — serve una **revisione** dell'offerta |
-| `CANONE_NON_GENERATO` | contratti | Un addebito maturato (canone, una tantum, storno) non ancora in commessa (dal 2026-10-31, da `vendite.fn_contratti_addebiti_maturati`) |
-| `CANONE_NON_GENERABILE` | contratti | Un canone che il push salta: senza periodicità, durata senza calendario, prezzo che manca alla data (dal 2026-10-31) |
-| `ATTIVITA_NON_APPROVATA` / `ATTIVITA_NON_EMESSA` | commesse | Collo di bottiglia: approvazione vs emissione |
+Ogni documento ha una riga sola. La commessa ne ha una **per mese di competenza** delle sue attività.
+
+Le regole di ogni area (che cosa vale il documento, quando è passato avanti, perché è fermo) stanno nella scheda della sua vista. Chi consulta i
+cruscotti passa da questa o dalle due lenti, non dalle viste di area.
+
+Due cose da sapere:
+
+* **non tutte le bolle** ci sono: solo quelle che fattureranno davvero;
+* **i resi non ci sono**, perché vanno nel verso opposto. Compaiono solo nel backlog.
 
 ---
 
-### Esempio d'uso
+### Il significato delle colonne comuni
 
-```sql
--- Elementi fermi di maggio 2026 nell'area preventivi (drill-down).
-SELECT codice, valore_totale, valore_transitato, motivo_fermo, stato_codice
-FROM vendite.vw_dash_fatturazione_documenti
-WHERE area = 'PREVENTIVO'
-  AND competenza_mese = DATE '2026-05-01'
-  AND NOT is_abortito
-  AND NOT is_transitato
-ORDER BY valore_totale DESC NULLS LAST;
-```
-
----
-
-### Note operative
-
-* **Predicato canonico del transito**: lo stesso delle funzioni di eligibilità al
-  push (`fn_list_*_da_pushare`) — un'attività di commessa conta solo se
-  `stato_emissione = 'EMESSA'`; una riga presente ma `NON_EMESSA` è ancora
-  residua/ri-pushabile (upsert idempotente su `segment_key`) e risulta ferma sia
-  nell'area sorgente sia in COMMESSE.
-* **Regola-cardine abortiti**: i documenti con esito `NEGATIVO` escono dal confronto
-  — se restassero nel totale, `totale = transitato` non tornerebbe mai (brief §3.3).
-* **RLS**: la vista gira come invoker — lo scope emittente degli operatori su
-  preventivi/ordini/offerte/contratti si applica automaticamente. L'area
-  **COMMESSE è fuori RLS by design** (tabella di pipeline): lo scope è applicato
-  **dentro** il resolver `vw_dash_fatturazione_commesse` via GUC, così che
-  aggregata mensile e drill-down concordino (vedi quella scheda per il caveat
-  fail-closed).
-* Test: `db/pgtap/vendite/test-vw-dash-fatturazione-v1.sql`.
+* **`area`** è il codice della sorgente del documento.
+* **Il valore** è l'imponibile. Per offerte e contratti è vuoto: quelle aree si contano e basta.
+* **Le unità** sono le righe di preventivi, ordini e bolle, le attività delle commesse, e uno per offerte e contratti.
+* **`is_transitato`** vuol dire passato avanti **per intero**. È vuoto per un contratto in bozza, che non si giudica.
+* **`is_abortito`** è un documento annullato, rifiutato o superato. ⛔ Sta fuori da ogni confronto fra totale e passato: dentro, i due numeri non
+  tornerebbero mai uguali.
+* **`motivo_fermo`** è vuoto se il documento è passato avanti o è annullato.
+* **La fase** viene dal vocabolario degli stati, ed è vuota per le commesse.
+* **Il cliente** si legge per ogni area dalla strada della sua lista.
 
 ---
 
+### Il vocabolario dei motivi
+
+| Motivo | Area | Che cosa vuol dire |
+| --- | --- | --- |
+| `DOC_BOZZA` | preventivi, ordini, bolle, offerte | ancora in bozza |
+| `IN_ATTESA_ACCETTAZIONE` | preventivi, offerte | emesso, aspetta il cliente |
+| `RIGA_RESIDUA` | preventivi | accettato, con righe non ancora smistate |
+| `PUSH_NON_ESEGUITO`, `PUSH_PARZIALE` | ordini, bolle | pronto per la commessa, e non ci è andato niente o solo una parte |
+| `IN_ATTESA_DDT` | ordini | lo fattura la sua bolla: non tocca all'ordine |
+| `IN_TRANSITO` | bolle | la merce non è ancora allo stato che fattura |
+| `SENZA_FIGLIO` | offerte | accettata, nessun contratto né ordine generato |
+| `FIGLIO_ABORTITO` | offerte | il documento generato è stato annullato: l'offerta si sblocca generandone un altro |
+| `CANONE_NON_GENERATO` | contratti | un addebito maturato non è ancora in commessa |
+| `CANONE_NON_GENERABILE` | contratti | un canone che non può partire |
+| `ATTIVITA_NON_APPROVATA`, `ATTIVITA_NON_EMESSA` | commesse | manca l'approvazione, oppure l'emissione |
 
 ---
 
-### 🆕 `emittente_ragione_sociale` *(R-4, 18-08-2026)*
+### ⚠️ L'azienda sta in due colonne diverse
 
-Il nome dell'emittente arriva in coda alla proiezione.
+`emittente_fiscale_id` è valorizzato su tutte le aree tranne le commesse; `emittente_soggetto_ruolo_id` **solo** sulle commesse. Chi filtra su una sola
+delle due perde delle aree intere, senza nessun errore.
 
-⭐ **La JOIN è scritta una volta sola.** I sei resolver di ramo portano tutti
-`emittente_soggetto_ruolo_id`: la union viene avvolta e il nome si risolve
-all'esterno. Aggiungere la colonna ai sei rami avrebbe dato lo stesso risultato
-al prezzo di sei modifiche e di sei occasioni di divergere.
+Il nome dell'azienda invece c'è sempre: si risolve qui una volta, da quella delle due che è scritta.
 
-⚠️ **Le due lenti NON ereditano la colonna.**
-[vw_dash_aperto_documenti](vw_dash_aperto_documenti.md) e
-[vw_dash_backlog_documenti](vw_dash_backlog_documenti.md) hanno proiezione a
-colonne **esplicite**, e sono loro che il backend legge. «Eredita» è vero del
-*dato* — nasce qui — ma falso della *proiezione*: va ri-elencata. Fermarsi a
-questa vista avrebbe prodotto migrazione verde, catalogo verde e colonna vuota a
-video, senza nessun errore a spiegarlo.
+---
 
-⚠️ **Il flag `multi_emittente` della lista NON si accende insieme alla colonna.**
-Si guadagna dopo, quando la colonna mostra un nome su dati veri (brief
-perimetro-emittente §7, decisione 3). Il controllo automatico
-`dbops.vw_liste_multi_emittente_non_certificate` deve restare a zero righe.
+### ⚠️ Una colonna nuova non arriva da sola alle lenti
 
-* Test: `db/pgtap/vendite/test-viste-dash-emittente-v1.sql`.
+Le due lenti elencano le colonne una per una, e sono loro che l'applicazione legge. Una colonna aggiunta qui e non là esce vuota a video, senza nessun
+errore a spiegarlo.
+
+---
+
+### Per ordinare per numero
+
+Anno, serie e progressivo danno l'ordine vero dei documenti: il codice come testo non lo dà, quando le cifre del registro aumentano. Sono vuoti per
+preventivi, offerte e contratti, che non hanno un registro; la serie c'è solo su ordini e bolle.
+
+---
+
+### Chi vede che cosa
+
+Ogni operatore vede i documenti delle sue aziende, commesse comprese. Le commesse hanno in più un filtro dentro la loro vista: ⚠️ senza un utente nella
+sessione la loro parte è vuota anche per chi scavalca le regole di visibilità.
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-vw-dash-fatturazione-v1.sql` — le aree e le colonne comuni.
+* `db/pgtap/vendite/test-viste-dash-emittente-v1.sql` — il nome dell'azienda.
+
+---
+
+### Note di migrazione
+
+* 2026-07-18 — entrano le bolle, la sesta area.
+* 2026-08-18 — entra il nome dell'azienda.
+* 2026-10-31 — entrano i due motivi dei contratti.
 
 ---
 

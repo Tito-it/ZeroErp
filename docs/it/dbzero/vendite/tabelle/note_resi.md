@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/vendite/manual/note_resi.md" %}
 # 📚 Tabella `note_resi`
 
 > 📝 **Descrizione**

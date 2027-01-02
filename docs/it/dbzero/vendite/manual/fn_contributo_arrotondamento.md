@@ -1,12 +1,20 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_contributo_arrotondamento`
 
-> **Ultimo aggiornamento**: 26 dicembre 2026
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
 > 👀 **Vedi anche**
 >
+> Approfondimento tabelle:
+>
 > * [vendite.fatture_arrotondamenti_scope](/dbzero/vendite/tabelle/fatture_arrotondamenti_scope) — il saldo a cui il contributo va
+>
+> Approfondimento funzioni:
+>
 > * [vendite.fn_ricalcola_totali_fattura](/dbzero/vendite/funzioni/fn_ricalcola_totali_fattura) — chi lo calcola
 > * [vendite.fn_svuota_fatture_by_ids](/dbzero/vendite/funzioni/fn_svuota_fatture_by_ids) — chi lo storna
+>
+> Guide:
+>
 > * [Fatturazione](/guide/fatturazione) — il riporto dell'arrotondamento, con un esempio
 
 ---

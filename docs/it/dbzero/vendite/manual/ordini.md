@@ -1,334 +1,254 @@
 ## 📘 Documentazione Concettuale – Tabella `vendite.ordini`
 
-> **Ultimo aggiornamento**: 25 dicembre 2026
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
 > 👀 **Vedi anche**
 >
 > Approfondimento tabelle:
 >
 > * [vendite.ordini_righe](/dbzero/vendite/tabelle/ordini_righe) — le righe dell'ordine
-> * [config.stati_doc_ordini](/dbzero/config/tabelle/stati_doc_ordini) — gli stati del documento
+> * [vendite.ordini_righe_fulfillment](/dbzero/vendite/tabelle/ordini_righe_fulfillment) — che cosa dell'ordine è già in bolla
+> * [vendite.ordini_indirizzi](/dbzero/vendite/tabelle/ordini_indirizzi) — consegna e fatturazione
+> * [config.stati_doc_ordini](/dbzero/config/tabelle/stati_doc_ordini) — il vocabolario degli stati
+> * [config.transizioni_stati_ordini](/dbzero/config/tabelle/transizioni_stati_ordini) — i passaggi ammessi, e il permesso che chiedono
 > * [config.sorgenti](/dbzero/config/tabelle/sorgenti) — il catalogo dei tipi di documento d'origine
-> * [config.modalita_pagamento](/dbzero/config/tabelle/modalita_pagamento) — la modalità di pagamento
-> * [config.valute](/dbzero/config/tabelle/valute) — la valuta
-> * [config.termini_pagamento](/dbzero/config/tabelle/termini_pagamento) — il termine di pagamento
-> * [anagrafiche.soggetti_ruoli](/dbzero/anagrafiche/tabelle/soggetti_ruoli) — il cliente e l'agente
-> * [anagrafiche.billing_account](/dbzero/anagrafiche/tabelle/billing_account) — il billing account
+> * [anagrafiche.billing_account](/dbzero/anagrafiche/tabelle/billing_account) — il cliente
 >
 > Approfondimento viste:
 >
 > * [vendite.vw_ordini_lista](/dbzero/vendite/views/vw_ordini_lista) — la lista configurabile, con la provenienza leggibile
+> * [vendite.vw_ordini_vendita_azioni](/dbzero/vendite/views/vw_ordini_vendita_azioni) — l'azione «conferma la vendita»
+> * [vendite.vw_situazione_merce_ordine](/dbzero/vendite/views/vw_situazione_merce_ordine) — spedito, reso, fatturato e residuo per riga
 >
 > Approfondimento funzioni:
 >
+> * [vendite.fn_cambia_stato_ordine](/dbzero/vendite/funzioni/fn_cambia_stato_ordine) — il verbo di stato dell'operatore
+> * [vendite.fn_annulla_ordine](/dbzero/vendite/funzioni/fn_annulla_ordine) — il verbo d'annullo, con la conferma dei legami
+> * [vendite.fn_ordine_proietta_stato_evasione](/dbzero/vendite/funzioni/fn_ordine_proietta_stato_evasione) — lo stato che viene dalle bolle
+> * [vendite.fn_ordine_conferma_vendita](/dbzero/vendite/funzioni/fn_ordine_conferma_vendita) — la vendita confermata a un cliente sospeso
+> * [vendite.trgfn_ordini_guard_transizione](/dbzero/vendite/funzioni/trgfn_ordini_guard_transizione) — che cosa ferma un passaggio
+> * [vendite.trgfn_ordini_gen_numero](/dbzero/vendite/funzioni/trgfn_ordini_gen_numero) — il numero, alla nascita
+> * [vendite.trgfn_ordini_normalize](/dbzero/vendite/funzioni/trgfn_ordini_normalize) — ciò che l'ordine prende dal billing account
+> * [vendite.trgfn_doc_testata_lock_fuori_bozza](/dbzero/vendite/funzioni/trgfn_doc_testata_lock_fuori_bozza) — che cosa si ferma dopo la bozza
+> * [vendite.trgfn_doc_guard_delete_solo_bozza](/dbzero/vendite/funzioni/trgfn_doc_guard_delete_solo_bozza) — si cancella solo la bozza vuota
 > * [script.trgfn_guard_sorgente](/dbzero/script/funzioni/trgfn_guard_sorgente) — il guard unico della provenienza
 >
 > Guide:
 >
+> * [Gestione ordini](/guide/gestione-ordini) — l'ordine, dalla bozza all'evasione
+> * [Il modello del documento di vendita](/guide/modello-documento-di-vendita) — le regole comuni a tutti i documenti
 > * [Sorgente polimorfa](/guide/sorgente-polimorfa) — il modello della provenienza
+> * [Architettura Multi-Face Auth](/guide/architettura-multi-face-auth) — canali e vesti di chi accede
 
 ---
+
 ### 🎯 Scopo Principale
-La tabella **`vendite.ordini`** rappresenta la **testata dell’ordine di vendita**, documento commerciale preliminare che raccoglie le condizioni di vendita, spedizione e pagamento concordate con il cliente.  
-È il punto di partenza del ciclo attivo, destinato a generare documenti successivi (DDT, fatture, contratti di fornitura).
 
-Obiettivi principali:
+La testata dell'ordine di vendita: l'impegno a consegnare e fatturare a un cliente certe merci, a certe condizioni. Dice a chi, chi vende, da quale documento nasce, come si paga, quando si fattura e a che punto è.
 
-* Gestire in modo univoco gli **ordini cliente** con identificazione tramite `uid` e *(anno, serie, numero)*.  
-* Mantenere coerenza con gli **stati di avanzamento** (bozza, confermato, evaso, ecc.).  
-* Integrare **dati economici, di trasporto e di fatturazione** in un unico oggetto coerente.  
-* Dichiarare la **provenienza** dell'ordine nato da un preventivo o da un'offerta, con le colonne `sorgente_*` del modello comune.  
-* Favorire il **riuso in downstream** per generazione DDT, documenti di trasporto o fatture.
+Sta fra la proposta (preventivo, offerta) e ciò che la esegue: la bolla, che consegna, e la commessa, che porta in fattura. Le righe stanno in `vendite.ordini_righe`.
 
 ---
 
-### Canale di origine (post 20-04-2026)
+### Il cliente: uno, e per sempre
 
-Colonna `canale_origine` di tipo `config.canale_origine` (ENUM
-`ADMIN` / `PORTALE` / `SHOP`), `NOT NULL DEFAULT 'ADMIN'`. Discrimina il
-canale di creazione dell'ordine.
+Il cliente è il **billing account**, e c'è sempre. Il ruolo del soggetto e la **utility** sono copie di ciò che il billing account dice, obbligatorie anche loro: se chi crea l'ordine non le scrive le
+mette il database, se sono diverse l'ordine è rifiutato (`E_DOC_CLIENTE_DIVERSO_DA_BA`).
 
-* **Immutabile post-INSERT** via trigger
-  `trg_ordini_a03_canale_origine_immutable_upd` (codice errore
-  `E_CANALE_ORIGINE_IMMUTABILE` id 385).
-* Usato dalla **policy RLS `rls_ordini_shop`** per filtrare gli ordini
-  visibili al canale shop (solo `canale_origine = 'SHOP'`). La policy
-  portale B2B (`rls_ordini_cliente_ownership`) non filtra canale: il
-  cliente B2B vede tutti gli ordini del proprio SR (caso 2 §5.1 guida
-  multi-face).
-* Default `ADMIN` su ordini pre-refactor e ordini creati da back-office.
-  Rif. guida: [Architettura Multi-Face Auth §6.4](/guide/architettura-multi-face-auth)
-  e [anagrafiche.billing_account](/dbzero/anagrafiche/tabelle/billing_account)
-  per la semantica completa del canale.
+⭐ **Cambiare cliente è fare un altro ordine.** Billing account e ruolo non si cambiano dopo la creazione, nemmeno in bozza (`E_ORD_CLIENTE_IMMUTABILE`). Il blocco è del database e vale per ogni strada; per una
+manutenzione straordinaria esiste lo sblocco esplicito dei lucchetti di colonna.
+
+L'**agente** che ha venduto è facoltativo: serve a provvigioni e statistiche.
 
 ---
 
-### Emittente fiscale e scope operatore (RLS, 2026-06-01)
+### Da quale documento nasce
 
-Colonna `emittente_fiscale_id` (FK ad `anagrafiche.emittenti_fiscali`,
-**NOT NULL**): snapshot **user-derived** dell'emittente dell'operatore che
-crea l'ordine, allineata a preventivi/contratti/offerte. Serve allo scope
-RLS operatore (convenzione PK).
+L'ordine dice il documento da cui nasce con le colonne del modello della provenienza: il tipo (`sorgente_tipo_id`) e la chiave, in una sola fra `sorgente_id` e `sorgente_uid`
+(`chk_ordini_sorgente_forma`). L'ordine creato a mano le ha tutte vuote. La provenienza è il documento intero, non una sua riga.
 
-* **Valorizzazione**: trigger `trg_ordini_a10_default_emittente_ins`
-  ([script.trgfn_default_emittente_fiscale](/dbzero/script/funzioni/trgfn_default_emittente_fiscale), il building block unico dal 2026-09-15),
-  via GUC `app.current_user_id` → `fn_resolve_emittente_for_user`. Skip se
-  già valorizzato nel payload (admin globale / push).
-* **Coerenza BA**: guard `trg_ordini_a10_guard_emittente_ba_ins_upd`
-  ([script.trgfn_doc_guard_emittente_ba](/dbzero/script/manual/trgfn_doc_guard_emittente_ba))
-  — emittente == `fn_get_emittente_fiscale_pk(billing_account_id)`, **skip se
-  BA NULL** (a differenza di contratti, qui il BA è nullable).
-* **Scope scrittura**: write-guard `trg_ordini_a10_guard_emittente_scope_ins_upd`
-  (`script.trgfn_guard_emittente_scope`, modalità `fiscale`).
+* **Il preventivo** può dare **più ordini**: riordini, consegne in momenti diversi.
+* **L'offerta** ne dà al più **uno vivo** (`uq_ordini_v_sorgente_offerta`). Un ordine annullato conserva la provenienza e non consuma l'offerta, che può generarne un altro.
+* **Il carrello del negozio** dà l'ordine che il cliente conferma da sé.
 
-**RLS in lettura — `vendite.ordini` ha ora TRE policy PERMISSIVE (combinate in OR)**:
+Il documento d'origine deve esistere ed essere visibile a chi scrive, e finché un ordine lo cita non si cancella. La provenienza la scrivono i verbi che generano l'ordine.
 
-| Policy | Faccia (gate `ruolo_applicativo`) | Filtra per |
-|---|---|---|
-| `rls_ordini_cliente_ownership` | `CLIENTE_PORTALE` | `soggetto_ruolo_id` (proprio SR) |
-| `rls_ordini_shop` | `SHOP_CUSTOMER` | SR + `canale_origine = 'SHOP'` |
-| **`rls_ordini_ef_whitelist`** *(nuova)* | `OPERATORE` | `emittente_fiscale_id` nel perimetro dell'operatore (via `fn_scope_ef_perimetro`) |
-
-Ogni policy è **gated sul proprio ruolo**: un OPERATORE filtra solo per
-emittente e **non eredita** la visibilità delle facce portale/shop (e
-viceversa). RLS attivata con `ALTER TABLE … ENABLE ROW LEVEL SECURITY`
-(no FORCE) — changeSet `20260601-39`.
+Le colonne `sorgente_*` non parlano di importazioni da altri sistemi: per quello c'è l'`uid`, unico.
 
 ---
 
-### Immutabilità cliente (DB-ORD-LOCK, 2026-06-04)
+### Il canale
 
-Le colonne che identificano il **cliente dell'ordine** sono **immutabili dopo la
-creazione**:
+`canale_origine` dice da dove l'ordine è stato creato: `ADMIN` (un operatore, il valore di nascita), `PORTALE`, `SHOP` (il negozio). Non si cambia dopo (`E_CANALE_ORIGINE_IMMUTABILE`).
 
-| Colonna | Note |
+Non decide chi vede l'ordine: il cliente vede i suoi da qualunque canale vengano.
+
+---
+
+### Il ciclo dell'ordine
+
+```text
+DRAFT → CONFERMATO ⇄ PARZIALMENTE_EVASO ⇄ EVASO
+  └─────────┴──→ ANNULLATO
+```
+
+Fra confermato ed evaso si passa anche direttamente, nei due versi.
+
+* **Lo stato non si scrive a mano.** L'ordine nasce nello stato iniziale del vocabolario e cambia stato solo attraverso la porta (`E_DOC_STATO_SOLO_DAL_VERBO`).
+* **Confermare e annullare** li chiede l'operatore, dai verbi dell'ordine. La conferma dal negozio la scrive il verbo del carrello. Confermare è **emettere** l'ordine.
+* **L'evasione** la scrive il database dai legami con le bolle: «evaso» vuol dire che la merce è in bolla. L'invio in commessa non cambia lo stato.
+* **I passaggi sono righe di configurazione**, col permesso che chiedono. Quelli che non ci sono, o sono spenti, sono rifiutati (`E_ORDINE_TRANSIZIONE_NON_AMMESSA`).
+
+`is_abortito_snapshot` ripete sulla riga se lo stato è di annullo, e la tiene il database: serve al vincolo «un solo ordine vivo per offerta».
+
+---
+
+### Il numero
+
+L'ordine **nasce numerato**, in bozza: il numero viene dal registro dell'azienda, con il suo anno e la sua serie. Una bozza scartata lascia un buco nella progressione, ed è accettato.
+
+Registro, anno, serie, numero e progressivo sono una cosa sola, la chiave del documento: si scrivono insieme, e non si cambiano nemmeno in bozza (`E_CODICE_NON_MODIFICABILE`). Il numero è unico per
+registro, anno e serie. Il progressivo è il numero nudo del contatore, e c'è solo se il numero viene dal registro.
+
+---
+
+### La vendita confermata
+
+A un cliente sospeso la merce parte solo se un operatore ha confermato la vendita. Il segno sta qui, in `vendita_confermata_at` e `vendita_confermata_da_auth_user_id`: quando e chi, tutti e due o nessuno
+(`chk_ordini_vendita_confermata_intera`).
+
+Ferma le **bolle** dell'ordine, non l'ordine: l'ordine si conferma e va avanti. Non c'entra con lo stato `CONFERMATO`. Lo scrive
+[vendite.fn_ordine_conferma_vendita](/dbzero/vendite/funzioni/fn_ordine_conferma_vendita).
+
+---
+
+### Che cosa si cambia dopo la bozza
+
+* **Fermi** appena l'ordine esce dalla bozza: data, valuta e cambio, utility, azienda che emette, modalità e termine di pagamento, agente, momento della fatturazione, documento d'origine.
+* **`meta`** resta aperto finché l'ordine è vivo; annullato, l'ordine è chiuso (`E_DOC_CHIUSO`).
+* **La corsia di fatturazione** resta aperta finché nessuna commessa viva ha righe dell'ordine.
+
+In bozza la data dell'ordine non si sposta dopo una consegna già scritta su una riga (`E_DOC_DATA_OLTRE_CONSEGNA_RIGHE`).
+
+---
+
+### ⛔ Si cancella solo la bozza vuota
+
+Un ordine si cancella nello stato in cui nasce e senza righe attive (`E_DELETE_DOC_NON_BOZZA`, `E_DELETE_DOC_CON_RIGHE`). Altrimenti si annulla.
+
+Alla modifica e alla cancellazione, dalla conferma in poi, testata e righe lasciano una copia nello storico.
+
+---
+
+### I totali
+
+Imponibile, sconto, IVA e totale sono scritti in testata e li tiene il database: a ogni scrittura sulle righe si ricalcolano dal riepilogo IVA, nella stessa transazione. Nessuno li scrive a mano e non c'è un
+job che li aggiorna dopo.
+
+---
+
+### Trasporto e pagamento
+
+Causale, vettore, aspetto dei beni e addebito del trasporto **non stanno sull'ordine**: sono della bolla. Il costo del trasporto, se si addebita, è una riga-onere.
+
+Modalità e termine di pagamento sono dell'ordine. Il termine decide anche come il lavoro si raggruppa a valle: ordini con termini diversi non finiscono nella stessa commessa.
+
+---
+
+### Quando si fattura: `fatturazione_trigger`
+
+| Valore | Chi va in commessa |
 | --- | --- |
-| `billing_account_id` | aggancio billing (nullable; valorizzato alla creazione) |
-| `soggetto_ruolo_id` | cliente logico (NOT NULL) — identifica il cliente anche per ordini con BA NULL |
+| `CONFERMATO` | l'ordine, da confermato in poi |
+| `SPEDITO` | la bolla, da quando è spedita |
+| `CONSEGNATO` | la bolla, da quando è consegnata |
 
-* **Decisione di dominio**: *«cambiare cliente = nuovo ordine»*. La relazione
-  `billing_account → soggetto_ruolo` è 1:1 deterministica e viene fissata alla
-  creazione (`crea_ordine` deriva il soggetto dal BA); un `UPDATE` che cambiasse
-  il BA lascerebbe il soggetto stantio → incoerenza cliente↔soggetto.
-* **Difesa DB autoritativa**: lock su `UPDATE` via il registro
-  `dbops.automation_lock_columns` → trigger generato
-  `trg_ordini_a03_lock_columns_upd` (`script.trgfn_lock_columns`), codice errore
-  **`E_ORD_CLIENTE_IMMUTABILE`** (id 469). Lo stesso trigger continua a lockare
-  `numero`, `progressivo`, `registro_id`, `anno` e `serie` (`E_CODICE_NON_MODIFICABILE`), anche in bozza. L'`INSERT` resta libero.
-* Si lockano **entrambe** le colonne: il solo BA non basterebbe perché gli ordini
-  con `billing_account_id` NULL sono identificati dal solo `soggetto_ruolo_id`.
-* **Via di manutenzione**: override straordinario
-  `SET LOCAL zeroerp.allow_lock_columns_override = 'on'`.
-* Difesa simmetrica al fix applicativo (`ordini_service.aggiorna_ordine` esclude
-  `billing_account_id` dalla whitelist update): il guard BE intercetta a monte, il
-  trigger è la difesa finale su `UPDATE` diretta che bypassa il service.
-* Pattern allineato a `preventivi.emittente_fiscale_id`
-  (`EMITTENTE_NON_MODIFICABILE`).
+Se chi crea l'ordine non sceglie, vale ciò che il billing account prevede per gli ordini; se tace anche lui, `CONFERMATO`. La scelta scritta sull'ordine vince.
+
+L'ordine non genera fatture da sé: manda righe in commessa, e da lì nascono attività e fatture.
 
 ---
 
-### Collocazione nel flusso documentale
+### La corsia di fatturazione: `fatturazione_immediata`
 
-1. **Creazione ordine** – avvio processo commerciale; definizione di cliente, condizioni economiche e pagamento.  
-2. **Popolamento righe** – associazione articoli/servizi su `vendite.ordini_righe`.  
-3. **Conferma** – cambio stato → “confermato”, calcolo totali e fissazione prezzi.  
-4. **Evasione** – generazione automatica DDT o collegamento con logistica.  
-5. **Alimentazione attività fatturabili** – acquisizione da `ordini` verso `vendite.attivita_fatturabili`.
-6. **Fatturazione** – generazione fatture a partire da `attivita_fatturabili` (pipeline lotto/fatture), non direttamente da `ordini`.
-
----
-
-### 📦 Identità documento & numerazione
-
-* **Serie / Numero / Anno** costituiscono la chiave logica per la numerazione manuale o automatica.  
-  L’indice univoco `uq_ordini_v_anno_serie_numero` assicura l’unicità solo se `numero IS NOT NULL`.
-* **Generazione numero**: il trigger
-  [`trgfn_ordini_gen_numero`](/dbzero/vendite/manual/trgfn_ordini_gen_numero)
-  (BEFORE INSERT) assegna `numero` se NULL/vuoto → **valorizzato già all'INSERT,
-  anche in BOZZA** (in pratica mai NULL; l'indice parziale
-  `WHERE numero IS NOT NULL` è difensivo). La colonna è poi **immutabile**
-  (lock colonne su `numero`).
-  ⚠️ **rev 2026-08-31**: il numero non viene più da `script.fn_generate_codice`
-  né dalla sequenza generica. Viene dal **motore dei registri** — contatore per
-  azienda e per anno — e la sua **forma** (prefisso, suffisso, cifre) dal
-  registro stesso. Il vecchio trigger `trgfn_ordini_gen_codice` non esiste più.  
-* **UID** (`uuid`) – identificatore universale per import/export o sincronizzazione API.
-
-> *Le colonne `sorgente_*` dicono da quale documento l'ordine nasce (vedi «Documento di origine»), non da quale sistema esterno è stato importato.*
-
----
-
-### Stato, logistica e pagamenti
-
-* **Stato documento**: `stato_doc_ordine_id` → `config.stati_doc_ordini`, determina le regole operative (bozza, confermato, spedito, fatturato, annullato).  
-* **Trasporto e consegna**: gestiti sul **DDT a valle**, non sulla testata. Le
-  colonne trasporto (`causale_trasporto_id`, `aspetto_bene_id`,
-  `modalita_addebito_trasporto_id`, `vettore_soggetto_ruolo_id`) sono state
-  **rimosse** dalla testata (refactor `20251027-01-ordini-refactor-testata`).  
-* **Pagamento**: `modalita_pagamento_id`, `termine_pagamento_id` definiscono le
-  condizioni economiche. `giorni_pagamento`/`fine_mese` **non sono più in testata**
-  (rimossi nello stesso refactor): derivano da `billing_account`.  
-* **Valuta e cambio**: `valuta_id`, `tasso_cambio` (default = 1).  
-
----
-
-### 💰 Totali economici e coerenza
-
-I campi di sintesi (`imponibile_tot`, `sconto_tot`, `iva_tot`, `totale_doc`) rappresentano il riepilogo dei valori calcolati dalle righe:
-
-* **Calcolo dinamico**: eseguito da funzioni di riepilogo o trigger applicativi.
-* **Persistenza**: i totali sono memorizzati per prestazioni e confronti di audit.
-* **Coerenza**: eventuali modifiche alle righe richiedono ricalcolo sincrono o tramite job automatico.
-
----
-
-### Meta, audit e storicizzazione
-
-* **`meta jsonb`** – estensioni dinamiche (es. note interne, parametri specifici del cliente o canale).  
-* **Audit standard** – colonne `data_insert`, `user_insert`, `data_update`, `user_update`.  
-* **Storico** – la tabella è nel registro `config.storico_set_storicizza`, classe `E` (dall'emissione): i record modificati o eliminati lasciano una versione.  
-* **Idempotenza** – l'`uid` identifica l'ordine nelle sincronizzazioni senza duplicazioni.
-
----
-
-### Vincoli, indici e integrità
-
-* **FK principali**:
-  * Cliente → `anagrafiche.soggetti_ruoli`
-  * Agente → `anagrafiche.soggetti_ruoli` (`fk_ordini_v_agente_ruolo`, nullable)
-  * Billing Account → `anagrafiche.billing_account`
-  * Stato → `config.stati_doc_ordini`
-  * Valuta → `config.valute`
-  * Pagamento e termini → `config.modalita_pagamento`, `config.termini_pagamento`
-  * Tipo del documento d'origine → `config.sorgenti` (`sorgente_tipo_id`)
-
-* **Indici**:
-  * `ix_ordini_v_cliente_statoid_data` → per dashboard cliente/stato.  
-  * `ix_ordini_v_statoid` → query per stato ordine.  
-  * `uq_ordini_v_uid` → unicità globale UID.  
-  * `uq_ordini_v_sorgente_offerta` → un'offerta genera al più un ordine vivo.  
-  * `ix_ordini_v_sorgente_id`, `ix_ordini_v_sorgente_uid` → ricerca degli ordini nati da un documento.  
-  * `uq_ordini_v_anno_serie_numero` → numerazione univoca condizionata.
-
----
-
-### Fatturazione: ordine vs DDT
-
-Il campo `fatturazione_trigger` controlla **quando** scatta il push a commessa:
-
-| Valore | Comportamento |
-| --- | --- |
-| `CONFERMATO` (default) | Push a commessa alla conferma ordine (`fn_list_ordini_da_pushare`) |
-| `SPEDITO` | Ordine non pusha; il DDT pusha quando spedito (`fn_list_ddt_da_pushare`) |
-| `CONSEGNATO` | Ordine non pusha; il DDT pusha quando consegnato (`fn_list_ddt_da_pushare`) |
-
-Il valore e` ereditato da `billing_account.fatturazione_ordini` al momento
-dell'inserimento (via `trgfn_ordini_normalize`). Puo` essere sovrascritto
-manualmente per singolo ordine.
-
----
-
-### Agente / venditore (2026-06-03)
-
-Colonna `agente_soggetto_ruolo_id` (FK ad `anagrafiche.soggetti_ruoli`, **nullable**):
-l'agente/venditore associato all'ordine, per provvigioni e reporting commerciale.
-
-* **Nullable**: non tutti gli ordini hanno un agente.
-* **FK semplice**, simmetrica al cliente (`fk_ordini_v_cliente_ruolo`): nessun guard
-  `child_requires_active_parent` dedicato sulla testata (l'attivo del soggetto è già
-  garantito a monte da `soggetti_ruoli`). Indice FK delegato alla politica degli
-  indici delle FK (`dbops.fk_index_policy`): nel suo CSV la FK non ha una decisione, e
-  finché resta scoperta la mostra il presidio `dbops.vw_fk_da_decidere`.
-* **Display**: nella vista `vw_ordini_lista` come `agente_denominazione` (via
-  `soggetti_ruoli` → `soggetti`).
-
----
-
-### Documento di origine — la provenienza dell'ordine
-
-Quando l'ordine **nasce da un preventivo o da un'offerta**, la provenienza sta nelle colonne
-del modello comune della [sorgente polimorfa](/guide/sorgente-polimorfa):
-
-| Colonna | Che cosa dice |
-| --- | --- |
-| `sorgente_tipo_id` | il tipo del documento d'origine in `config.sorgenti`: `PREVENTIVO` o `OFFERTA_COMMERCIALE` |
-| `sorgente_id` *oppure* `sorgente_uid` | quale documento: una sola delle due, quella della chiave del tipo (preventivo e offerta si riconoscono per uid) |
-
-* **Forma**: o le colonne sono tutte vuote (l'**ordine nato da solo**), o c'è il tipo con
-  una sola chiave (`chk_ordini_sorgente_forma`). La provenienza è il documento intero:
-  l'ordine non dichiara una riga d'origine.
-* **Esistenza**: il guard unico `script.trgfn_guard_sorgente` controlla che il documento
-  esista e sia visibile a chi scrive; finché un ordine lo dichiara, il documento d'origine
-  non si cancella.
-* **Chi la scrive**: i verbi che generano l'ordine, `vendite.fn_push_preventivo_a_ordine` e
-  `vendite.fn_genera_ordine_da_offerta`.
-* **Unicità solo dove il dominio la vuole**: un preventivo può generare **più ordini**
-  (riordini, consegne parziali); un'**offerta** ne genera al più **uno vivo**
-  (`uq_ordini_v_sorgente_offerta`). Un ordine annullato conserva la provenienza e non
-  consuma l'offerta, che può generare un nuovo ordine.
-* **Display**: nella vista `vw_ordini_lista` la provenienza è esposta anche in forma
-  leggibile (`documento_origine_tipo`, `documento_origine_id`, `documento_origine_codice`),
-  calcolata da `sorgente_*`.
-
----
-
-### Regole di gestione
-
-1. **Creazione** – ammessi solo stati iniziali (*bozza*).
-2. **Numerazione** – assegnata dal trigger `trgfn_ordini_gen_numero` all'INSERT (anche in BOZZA) se `numero` è NULL; immutabile dopo (lock colonne).
-3. **Cancellazione** – vietata se ordine gia` confermato o collegato a DDT/fatture (vincolo logico).
-4. **Cambio valuta** – ammesso solo finche` non esistono righe evase.
-
----
-
-
-### Ruolo nel sistema
-
-`vendite.ordini` è la **base operativa** del ciclo vendite: raccoglie tutte le informazioni contrattuali e logistiche preliminari alla spedizione e alla fatturazione.  
-Assicura la **tracciabilità completa** del flusso commerciale e costituisce un **ponte naturale** tra la fase commerciale, logistica e amministrativa del gestionale.
-
----
-
-### Corsia di fatturazione: `fatturazione_immediata` (27-07-2026)
-
-Colonna `boolean NOT NULL DEFAULT false` aggiunta dalla slice di simmetria del
-flag (brief `brief-db-emissione-fattura-per-documento-sorgente` PARTE B,
-migration `20260727-01`). Prima esisteva **solo** su `vendite.preventivi`: le altre
-sorgenti esponevano il campo nel contratto delle `fn_list_*_da_pushare` ma con
-valore costante `FALSE`, quindi **solo un preventivo poteva essere fatturato
-subito** — non per una scelta di dominio, ma per un buco di modello.
+Dice se l'ordine si fattura subito o nel giro differito.
 
 | Valore | Corsia | Arriva a |
-|---|---|---|
-| `true` | immediata (lotto `GIORNALIERO`) | `DEFINITIVA` — numera da sola |
-| `false` *(default)* | differita (lotto `MASSIVO`) | `EMESSA` — la numerazione è un atto separato |
+| --- | --- | --- |
+| vero | immediata (lotto `GIORNALIERO`) | `DEFINITIVA`: si numera da sola |
+| falso, il valore di nascita | differita (lotto `MASSIVO`) | `EMESSA`: la numerazione è un atto separato |
 
-**Si stabilisce PRIMA del push.** Il valore viene letto una sola volta, da
-`vendite.fn_list_ordini_da_pushare`, e propagato alla commessa dove è **parte della chiave di dedup** di
-`fn_get_or_create_commessa`. Dopo il push è inerte, e la modifica è respinta
-dal guard
-[`trgfn_guard_fatturazione_immediata_immutabile`](/dbzero/vendite/funzioni/trgfn_guard_fatturazione_immediata_immutabile)
-(`E_FATT_IMMEDIATA_NON_MODIFICABILE`). Il caso «cambio idea dopo» è coperto
-dall'**emissione mirata per gruppo fatturabile**, non da questo flag.
+**Si stabilisce prima dell'invio a commessa.** Il valore si legge una volta sola, quando le righe vanno in commessa, e lì decide in quale commessa finiscono. Dopo non conta più, e la modifica è rifiutata
+(`E_FATT_IMMEDIATA_NON_MODIFICABILE`). Chi cambia idea dopo usa l'emissione mirata per gruppo fatturabile.
 
-⚠️ **Non governa `prezzo_bloccato`.** L'accoppiamento
-`prezzo_bloccato = COALESCE(fatturazione_immediata, false)` esiste **solo sui
-preventivi**: qui i due valori sono indipendenti e vanno tenuti tali.
+⚠️ **Non governa il prezzo bloccato.** Sui preventivi i due valori vanno insieme; qui sono indipendenti, e vanno tenuti tali.
 
-Il default `false` garantisce che l'aggiunta della colonna **non cambi la corsia
-di nessun documento esistente**.
+---
+
+### L'azienda che emette, e chi vede l'ordine
+
+L'azienda (`emittente_fiscale_id`) c'è sempre, ed è la chiave del perimetro. Se chi crea l'ordine non la dice, è quella predefinita dell'operatore; dev'essere comunque quella del billing account
+(`E_DOC_EMITTENTE_BA_INCOERENTE`).
+
+Le policy di riga sono due, ciascuna per la sua veste, e nessuna eredita la visibilità dell'altra:
+
+* **l'operatore** legge e scrive gli ordini delle sue aziende;
+* **il cliente** legge, senza scrivere, gli ordini dei suoi billing account **usciti dalla bozza**. Una bozza è lavoro interno.
+
+In scrittura un guard rifiuta un ordine di un'azienda fuori dal perimetro (`E_SCOPE_EMITTENTE`), e una sessione applicativa senza utente (`E_SCOPE_SENZA_UTENTE`). Il proprietario del database è esente dalle
+policy.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+* **Il segno della vendita confermata si scrive anche senza il suo verbo.** L'applicazione può scrivere direttamente le due colonne, e nessun guard le nomina: il permesso e la regola «non su un ordine annullato»
+  valgono per chi passa dal verbo. È lo stesso caso della bolla. (DD-3)
+* **Una bozza può diventare confermata senza il permesso di confermare.** Succede se qualcuno chiama la proiezione dell'evasione su un ordine in bozza: lo racconta
+  [vendite.fn_ordine_proietta_stato_evasione](/dbzero/vendite/funzioni/fn_ordine_proietta_stato_evasione). (OR-1)
+* **L'anno di un numero arrivato da fuori viene da oggi, non dalla data dell'ordine**, se chi crea l'ordine porta il numero e non l'anno. (OR-5)
+* **Il registro di una utility può non essere scelto.** Se chi crea l'ordine non scrive la utility, il numero si assegna prima che il database la ricavi dal billing account: lo racconta
+  [vendite.trgfn_ordini_gen_numero](/dbzero/vendite/funzioni/trgfn_ordini_gen_numero).
+
+---
+
+### Codici errore
+
+I codici che la tabella solleva, per famiglia; quelli della conferma e dell'annullo stanno nella pagina del guard di transizione.
+
+* Stato: `E_DOC_STATO_SOLO_DAL_VERBO`, `E_DOC_STATO_INIZIALE_NON_VALIDO`, `E_ORDINE_TRANSIZIONE_NON_AMMESSA`, `E_DOC_ANNULLO_CON_LEGAMI`.
+* Cliente e origine: `E_ORD_CLIENTE_IMMUTABILE`, `E_DOC_CLIENTE_DIVERSO_DA_BA`, `E_DOC_EMITTENTE_BA_INCOERENTE`, `E_EMITTENTE_NON_RISOLTO`.
+* Fuori bozza: `E_DOC_IDENTITA_FUORI_BOZZA`, `E_DOC_CLIENTE_FUORI_BOZZA`, `E_DOC_EMITTENTE_FUORI_BOZZA`, `E_DOC_CONDIZIONI_FUORI_BOZZA`, `E_DOC_SORGENTE_FUORI_BOZZA`, `E_DOC_CHIUSO`.
+* Numero, canale, corsia: `E_CODICE_NON_MODIFICABILE`, `E_CANALE_ORIGINE_IMMUTABILE`, `E_FATT_IMMEDIATA_NON_MODIFICABILE`.
+* Date: `E_DOC_DATA_OLTRE_CONSEGNA_RIGHE`.
+* Cancellazione: `E_DELETE_DOC_NON_BOZZA`, `E_DELETE_DOC_CON_RIGHE`.
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-ordine-al-modello-v1.sql` — il verbo di stato, la porta, l'annullo, la proiezione.
+* `db/pgtap/vendite/test-ordine-stati-dal-vocabolario-v1.sql` — gli stati letti dal vocabolario.
+* `db/pgtap/vendite/test-ordini-lock-cliente.sql` — il cliente immutabile.
+* `db/pgtap/vendite/test-testata-dopo-emissione-v1.sql` — che cosa si cambia ancora dopo la bozza.
+* `db/pgtap/vendite/test-esecutivi-ba-coppia-v1.sql` — cliente, ruolo e utility.
+* `db/pgtap/vendite/test-sorgente-testate-ordini-contratti-v1.sql` — la provenienza.
+* `db/pgtap/shop/test-negozio-freno-bolla-v1.sql` — la vendita confermata.
 
 ---
 
 ### Note di migrazione
 
-* 2026-06-03 — introdotta la provenienza da preventivo e offerta, allora in due colonne
-  dedicate `documento_origine_tipo` (vocabolario chiuso `PREVENTIVO` / `OFFERTA`) e
-  `documento_origine_id`, separate da `sorgente_*` che serviva all'idempotenza d'import.
-* 2026-11-06 — la provenienza passa nelle colonne `sorgente_*` del modello comune:
-  ritirate `documento_origine_tipo` e `documento_origine_id`, e con loro gli indici
-  `uq_ordini_v_sorgente_fk` (idempotenza d'import) e `uq_ordini_v_documento_origine_offerta`,
-  sostituiti da `uq_ordini_v_sorgente_offerta` (brief-db-sorgente-documento-e-riga).
+* 2025-10-27 — le colonne del trasporto e i giorni di pagamento escono dalla testata: le prime sono della bolla.
+* 2026-06-03 — introdotta la provenienza da preventivo e offerta, allora in due colonne dedicate `documento_origine_tipo` (`PREVENTIVO` / `OFFERTA`) e `documento_origine_id`, separate da
+  `sorgente_*` che serviva all'idempotenza d'import.
+* 2026-06-04 — il cliente diventa immutabile.
+* 2026-07-27 — la corsia di fatturazione arriva su ordini, bolle e contratti; prima solo un preventivo si poteva fatturare subito (brief-db-emissione-fattura-per-documento-sorgente).
+* 2026-08-31 — il numero viene dal registro, non più dalla sequenza generica.
+* 2026-10-09 — la utility diventa obbligatoria (brief-db-esecutivi-ba-coppia).
+* 2026-10-25 — lo stato si scrive solo dai verbi (brief-modello-documento-vendita).
+* 2026-11-06 — la provenienza passa nelle colonne `sorgente_*` del modello comune: ritirate `documento_origine_tipo` e `documento_origine_id`, e con loro gli indici `uq_ordini_v_sorgente_fk` e
+  `uq_ordini_v_documento_origine_offerta`, sostituiti da `uq_ordini_v_sorgente_offerta` (brief-db-sorgente-documento-e-riga).
 
 ---
 

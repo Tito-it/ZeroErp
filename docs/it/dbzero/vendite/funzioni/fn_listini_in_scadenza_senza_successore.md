@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/vendite/manual/fn_listini_in_scadenza_senza_successore.md" %}
 # ⚙️ Funzione `fn_listini_in_scadenza_senza_successore`
 
 ```sql

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `vendite.fatture_rettifiche`
 
-> **Ultimo aggiornamento**: 29 dicembre 2026
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
 > 👀 **Vedi anche**
 >
@@ -44,7 +44,7 @@ fatture si trovano risalendo dallo storno al periodo addebitato.
 
 ### ⚠️ Prima della numerazione è vuota
 
-La scrive il giro di fatturazione, dopo la numerazione. Chi ha bisogno del legame prima legge le righe.
+La scrive il giro di fatturazione, dopo la numerazione, e la riscrive la chiusura di una correzione. Chi ha bisogno del legame prima legge le righe.
 
 ---
 

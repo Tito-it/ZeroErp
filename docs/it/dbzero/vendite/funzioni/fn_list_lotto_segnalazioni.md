@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/vendite/manual/fn_list_lotto_segnalazioni.md" %}
 # ⚙️ Funzione `fn_list_lotto_segnalazioni`
 
 ```sql

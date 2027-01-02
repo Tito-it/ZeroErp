@@ -1,179 +1,108 @@
 ## 📘 Documentazione Concettuale – Tabella `vendite.resi_righe_accrediti`
 
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-Tabelle sorelle:
+> Approfondimento tabelle:
 >
-[vendite.resi_righe_riconsegne](/dbzero/vendite/tabelle/resi_righe_riconsegne)
-> [vendite.resi_righe_rinunce](/dbzero/vendite/tabelle/resi_righe_rinunce)
-> [vendite.resi_righe](/dbzero/vendite/tabelle/resi_righe)
-> [vendite.fatture_righe](/dbzero/vendite/tabelle/fatture_righe)
+> * [vendite.resi_righe](/dbzero/vendite/tabelle/resi_righe) — la riga di reso accreditata
+> * [vendite.fatture_righe](/dbzero/vendite/tabelle/fatture_righe) — la riga di fattura che si rettifica
+> * [vendite.commesse_attivita](/dbzero/vendite/tabelle/commesse_attivita) — la rettifica che ne nasce
+> * [vendite.resi_righe_riconsegne](/dbzero/vendite/tabelle/resi_righe_riconsegne) — la sorella: la merce torna al cliente
+> * [vendite.resi_righe_rinunce](/dbzero/vendite/tabelle/resi_righe_rinunce) — la sorella: la merce non torna più
 >
-Funzioni e viste:
+> Approfondimento viste:
 >
-[fn_accredita_riga_reso](fn_accredita_riga_reso.md)
-> [trgfn_resi_accrediti_guard](trgfn_resi_accrediti_guard.md)
-> [fn_resi_riga_tetti_accredito](fn_resi_riga_tetti_accredito.md)
-> [fn_resi_riga_accreditato_partita](fn_resi_riga_accreditato_partita.md)
-> [vw_resi_da_accreditare](vw_resi_da_accreditare.md)
+> * [vendite.vw_resi_da_accreditare](/dbzero/vendite/views/vw_resi_da_accreditare) — la coda
+>
+> Approfondimento funzioni:
+>
+> * [vendite.fn_accredita_riga_reso](/dbzero/vendite/funzioni/fn_accredita_riga_reso) — l'unica che scrive
+> * [vendite.fn_annulla_accredito_riga_reso](/dbzero/vendite/funzioni/fn_annulla_accredito_riga_reso) — l'unica che cancella
+> * [vendite.trgfn_resi_accrediti_guard](/dbzero/vendite/funzioni/trgfn_resi_accrediti_guard) — il tetto della riga di fattura
+> * [vendite.fn_resi_riga_accreditato_partita](/dbzero/vendite/funzioni/fn_resi_riga_accreditato_partita) — quanto è già accreditato
+>
+> Guide:
+>
+> * [Gestione DDT](/guide/gestione-ddt) — il reso e l'accredito
 
 ---
 
-> **Il terzo lato.** Una riga di reso ha tre uscite; due avevano già la loro
-> tabella-ponte, questa è la casella che mancava.
->
-> ```text
-> torna al cliente   →  vendite.resi_righe_riconsegne   (resi_riga_id, ddt_riga_id, qta)
-> non torna più      →  vendite.resi_righe_rinunce      (resi_riga_id, qta)
-> si accredita       →  vendite.resi_righe_accrediti    ← questa
-> ```
->
-> Non è un'eccezione al modello: ne completa una simmetria che la doc delle due
-> sorelle nominava già. Ed è il motivo per cui la nota di credito non ha avuto
-> bisogno di una seconda pipeline.
->
-> Piano: [brief-design-note-credito-resi](../../../dev/work-done/2026/brief-design-note-credito-resi.md),
-> decisione **D-NC-10**. Introdotta il 2026-08-18 (`20260818-35`, guard `20260818-36`).
+### 🎯 Scopo Principale
+
+Gli accrediti di una riga di reso: quanti pezzi sono stati accreditati al cliente, contro quale riga di fattura, e quale rettifica di commessa ne è nata.
+
+Una riga di reso ha tre uscite, e una tabella per ognuna: la merce torna al cliente (riconsegne), non ci torna più (rinunce), si accredita (questa).
 
 ---
 
-### 🎯 Scopo
+### A che cosa serve
 
-Registrare che **N pezzi** di una riga di reso sono stati **accreditati** al
-cliente **contro una precisa riga di fattura**, e quale rettifica di commessa ne
-è nata.
+1. **Il fatto**: chi, quando, quanto, e **a fronte di che cosa**. La rettifica in commessa dice che cosa è stato fatto, non perché.
+2. **Il presidio** contro il doppio accredito.
+3. **Il numero in riga**: la coda mostra quanto è già accreditato, e l'interfaccia spegne il pulsante senza una chiamata per riga.
 
-Serve tre cose insieme, e nessuna delle tre esisterebbe altrove:
-
-1. **il fatto** — chi, quando, quanto, a fronte di cosa. La rettifica in
-   commessa dice *cosa* è stato fatto, non *a fronte di cosa*;
-2. **il presidio** contro il doppio accredito;
-3. **il numero che la coda espone in riga** (`gia_accreditato`), così il
-   frontend disabilita il bottone senza chiamare una capability per riga di
-   lista — che il progetto vieta.
+Da qui il generatore delle righe risale alla riga di fattura, da cui copia sconto e IVA. Una riga non nasce mai senza la sua rettifica.
 
 ---
 
-### Colonne che portano il senso
+### ⚠️ Due misure, e un gruppo
 
-| Colonna | Cosa dice |
-| --- | --- |
-| `resi_riga_id` | la riga di reso accreditata |
-| `fattura_riga_rettificata_id` | **quale** riga di fattura si accredita. È da qui che il generatore righe copierà prezzo, sconto e IVA — mai da un ricalcolo, mai dal listino |
-| `qta` | la quantità nell'unità della **riga di fattura**. Su un componente di kit è `unità padre × coeff_qta` |
-| `qta_partita` | la stessa quota in unità di **merce** (unità padre della partita). Coincide con `qta` quando non c'è un kit |
-| `gruppo` | l'**unità consumata** a cui la riga appartiene: il segmento della rettifica privato del `#CMP` (es. `DDT:<uid>:R:<id>#RET:1`) |
-| `commessa_attivita_id` | la rettifica generata. **NOT NULL**: la riga non nasce mai orfana |
+* `qta` è nell'unità della **riga di fattura**;
+* `qta_partita` è la stessa quota in unità di **merce**. Su un articolo semplice sono uguali; su un kit la merce si conta in kit, e tre righe di accredito valgono **un** kit.
 
-#### ⚠️ Perché servono due misure, e perché serve `gruppo`
-
-La merce si conta in **unità padre**, il documento in **unità di riga di
-fattura**. Su un articolo composito le due divergono: tre righe di ponte
-valgono **una** unità di merce.
-
-E `qta_partita` va sommata **una volta per gruppo**, non una volta per riga —
-due casi tirano in direzioni opposte e coesistono:
-
-```text
-kit           →  N righe con la STESSA quota padre   →  sommarle la moltiplica
-consumo LIFO  →  N righe con quote padre DIVERSE     →  vanno sommate
-```
-
-`gruppo` distingue i due casi. La formula sta in un posto solo:
-`vendite.fn_resi_riga_accreditato_partita`.
+`gruppo` dice a quale unità fatturata appartiene la riga. Serve a sommare `qta_partita` **una volta per gruppo**: le righe di un kit portano tutte la stessa quota, e sommarle la moltiplicherebbe; le quote prese da fatture diverse vanno invece sommate. Il conto sta in un posto solo, `vendite.fn_resi_riga_accreditato_partita`.
 
 ---
 
 ### I due tetti, e chi li tiene
 
-```text
-Σ unità di merce per riga di reso      =  accredito dovuto   ← la MADRE
-Σ qta per riga di fattura              ≤  qta della riga     ← il GUARD
-```
+| Tetto | Chi lo tiene |
+| --- | --- |
+| i pezzi di merce accreditati **sono** quelli dovuti | il verbo |
+| gli accrediti di una riga di fattura **non superano** i pezzi fatturati | il controllo della tabella |
 
-Due misure che parlano lingue diverse e devono concordare: una conta i pezzi
-tornati, l'altra i pezzi fatturati. Quando divergono non c'è un numero di cui
-fidarsi — c'è un difetto da guardare.
+Uno conta i pezzi tornati, l'altro i pezzi fatturati, e devono concordare. Quando divergono non c'è un numero di cui fidarsi: c'è un difetto da guardare.
 
-⚠️ **Non hanno lo stesso proprietario, e non è un dettaglio.** Il tetto del
-**documento** è esatto riga per riga e sta nel guard
-(`trgfn_resi_accrediti_guard`), dove vale anche contro una scrittura diretta.
-Quello della **merce** sta in `fn_accredita_riga_reso` ed è un'**uguaglianza**
-(D-NC-6: l'accredito è sempre pieno): è l'unica a conoscere l'unità padre e a
-sapere quando l'operazione è finita. Un trigger di riga non sa né l'una né
-l'altra cosa — e se sommasse le righe di un kit rifiuterebbe il secondo
-componente di un accredito perfettamente legittimo.
+⭐ Non stanno nello stesso posto per una ragione. Il tetto del documento è esatto riga per riga, e vale anche contro una scrittura diretta. Quello della merce lo può tenere solo chi conosce l'unità del kit e sa quando l'operazione è finita: un controllo di riga rifiuterebbe il secondo componente di un accredito giusto.
 
-La `UNIQUE (resi_riga_id, fattura_riga_rettificata_id)` ferma il **doppione
-esatto**, cioè il doppio click. L'eccesso lo ferma solo il guard.
+La stessa riga di reso non si accredita due volte contro la stessa riga di fattura: quel doppione esatto lo ferma un vincolo.
 
 ---
 
-### Chi la scrive
+### ⛔ Chi scrive, e chi cancella
 
-**Solo `vendite.fn_accredita_riga_reso`.** Non ci sono altri scrittori, e non
-devono nascerne: il verbo è una sola unità atomica, e l'ordine delle scritture
-(rettifica, poi ponte, poi audit) è ciò che rende impossibile lo stato
-intermedio «accredito registrato senza rettifica».
+Scrive solo `vendite.fn_accredita_riga_reso`, cancella solo `vendite.fn_annulla_accredito_riga_reso`. Il verbo è una cosa sola: rettifica, accredito e traccia nascono insieme, e non può esistere un accredito senza rettifica.
 
----
-
-### ⭐ Come chiude la finestra dell'idempotenza
-
-Fra il verbo e l'emissione della fattura, la rettifica esiste come attività
-**NON_EMESSA**: l'attività fatturabile non c'è ancora, il conto della merce non
-è cambiato, e senza questa tabella **la riga sarebbe ancora in coda**. Un
-secondo click sarebbe stato perfettamente coerente col conto.
-
-Con l'accredito registrato **al momento del verbo**, e con
-`vw_resi_da_accreditare` che sottrae la quota già accreditata, la riga esce
-dalla coda subito: l'operatore lo scopre **quando clicca**, non a fine batch su
-un documento fiscale.
+⚠️ L'annullo **cancella**, e altri controlli contano su questo: finché c'è una riga qui il reso non si annulla e la sua riconsegna non si riapre. Non si passa a una riga «annullata» senza cambiare anche quelli.
 
 ---
 
-### ⚠️ Trappole di una tabella nuova
+### ⭐ L'accredito conta subito
 
-* indici FK **decisi nel seed**: una FK scoperta nasce `DA_DECIDERE` in
-  `dbops.fk_index_policy`, e l'indice c'è solo se il CSV della politica la decide
-  `CON_INDICE` (qui le FK verso la commessa attività e verso la riga di fattura
-  rettificata). La FK verso `resi_righe` è `SENZA_INDICE` perché già coperta
-  **per prefisso** dalla `UNIQUE`;
-* audit, `tx_id` e storico girano solo in contesto `ci_apply`: su un migrate
-  manuale li aggancia il job serale del pgagent;
-* il guard legge `fatture_righe` **sotto RLS**, e una riga fuori perimetro si
-  leggerebbe come «non c'è»: il tetto si legge da
-  `vendite.fn_resi_riga_tetti_accredito`, che è `SECURITY DEFINER`.
+Fra il verbo e la nota di credito la rettifica esiste ma non è ancora da fatturare, e il conto della merce non è cambiato. Senza questa tabella la riga sarebbe ancora in coda, e un secondo clic sembrerebbe giusto. Con l'accredito registrato al momento del verbo, la coda lo toglie subito.
 
 ---
 
-### Query utili
+### Il perimetro
 
-```sql
--- Cosa è stato accreditato di una riga di reso, e contro cosa
-SELECT a.qta, a.qta_partita, a.gruppo,
-       f.numero AS fattura_rettificata, fr.prezzo_unitario
-  FROM vendite.resi_righe_accrediti a
-  JOIN vendite.fatture_righe fr ON fr.id = a.fattura_riga_rettificata_id
-  JOIN vendite.fatture f        ON f.id  = fr.fattura_id
- WHERE a.resi_riga_id = :resi_riga_id;
-
--- Le due misure devono concordare: se questa query torna righe, c'è un difetto
-SELECT a.fattura_riga_rettificata_id, sum(a.qta) AS accreditato, fr.qta AS fatturato
-  FROM vendite.resi_righe_accrediti a
-  JOIN vendite.fatture_righe fr ON fr.id = a.fattura_riga_rettificata_id
- GROUP BY a.fattura_riga_rettificata_id, fr.qta
-HAVING sum(a.qta) > fr.qta;
-```
+Vale quello del reso: la vede e la scrive chi opera per la sua azienda. Il controllo legge invece la riga di fattura **sopra** la policy, perché sotto una riga fuori perimetro sembrerebbe non esserci.
 
 ---
 
-### Importanza nel sistema
+### Test
 
-È il punto in cui «ho deciso di accreditare questo reso» smette di essere una
-constatazione e diventa un fatto registrato, con una data e un autore. Senza,
-la coda accrediti resterebbe quello che era prima del 2026-08-18: un elenco di
-righe che chiedono qualcosa che nessun verbo sapeva fare.
+* `db/pgtap/vendite/test-fn-accredita-riga-reso-v1.sql` — ciò che il verbo registra, e il tetto del documento.
+* `db/pgtap/vendite/test-annulla-accredito-riga-reso-v1.sql` — la cancellazione, e la coda che risale.
+* `db/pgtap/vendite/test-accredito-kit-meta-v1.sql` — una riga per componente.
+* `db/pgtap/rls/test-rls-resi-satelliti.sql` — il perimetro.
+
+---
+
+### Note di migrazione
+
+* 2026-08-18 — nasce con la nota di credito dei resi: prima la coda elencava righe che nessun verbo sapeva lavorare.
 
 ---
 

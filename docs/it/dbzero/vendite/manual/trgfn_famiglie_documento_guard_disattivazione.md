@@ -1,92 +1,75 @@
-## 📘 Documentazione Concettuale – Funzione `vendite.trgfn_famiglie_documento_guard_disattivazione`
+## 📘 Documentazione Concettuale – Trigger function `vendite.trgfn_famiglie_documento_guard_disattivazione`
 
-> **Ultimo aggiornamento**: 26 novembre 2026
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
 > 👀 **Vedi anche**
 >
-> **Il predicato NON è qui, sta in:**
+> Approfondimento tabelle:
 >
-> • [script.fn_check_famiglia_documento_disattivabile](/dbzero/script/manual/fn_check_famiglia_documento_disattivabile)
+> * [vendite.famiglie_documento](/dbzero/vendite/tabelle/famiglie_documento) — la tabella su cui è montato
 >
-> **Approfondimenti tabelle:**
+> Approfondimento funzioni:
 >
-> • [vendite.famiglie_documento](/dbzero/vendite/manual/famiglie_documento)
->
-> **Che cosa difende:**
->
-> • [anagrafiche.fn_ba_ha_storia_emittente](/dbzero/anagrafiche/manual/fn_ba_ha_storia_emittente)
-> • [anagrafiche.fn_get_storia_emittente_ba](/dbzero/anagrafiche/manual/fn_get_storia_emittente_ba)
+> * [script.fn_check_famiglia_documento_disattivabile](/dbzero/script/funzioni/fn_check_famiglia_documento_disattivabile) — la regola, che questo guard chiama
+> * [script.fn_raise_primo_motivo_se_presente](/dbzero/script/funzioni/fn_raise_primo_motivo_se_presente) — solleva il primo motivo
+> * [anagrafiche.fn_ba_ha_storia_emittente](/dbzero/anagrafiche/funzioni/fn_ba_ha_storia_emittente) — il presidio che il guard difende
+> * [anagrafiche.fn_get_storia_emittente_ba](/dbzero/anagrafiche/funzioni/fn_get_storia_emittente_ba) — lo stesso presidio, famiglia per famiglia
 
 ---
 
 ### 🎯 Scopo Principale
 
-*(rev 2026-09-01 — trigger nato il 2026-09-01)*
-
-**Impedisce di spegnere una famiglia di documento che è ancora la regola di
-qualcuno**: che ha registri accesi, o documenti che portano già un numero.
-
-Trigger `trg_famiglie_documento_a10_guard_disattivazione_upd`, `BEFORE UPDATE OF
-attivo`.
+Impedisce di spegnere una famiglia di documento che è ancora la regola di qualcuno: che ha registri accesi, o documenti che portano
+già un numero.
 
 ---
 
 ### ⛔ Non difende un catalogo: difende un presidio
 
-Le due funzioni che rispondono *«questo cliente ha già documenti?»*
-scorrono le famiglie **attive**. Spegnere una famiglia la fa uscire dal giro, e i
-suoi documenti smettono di trattenere il cliente presso l'emittente che li ha
-scritti.
+Le due funzioni che rispondono «questo billing account ha già documenti?» scorrono le famiglie **accese**. Spegnere una
+famiglia la fa uscire dal giro, e i suoi documenti smettono di trattenere il cliente presso l'azienda che li ha scritti.
 
-⚠️ Nessun errore e nessun diario: il controllo guarda in un posto in meno. È la
-ragione per cui questo guard esiste, e non è la coerenza di un elenco.
+⚠️ Non ci sarebbe nessun errore e nessuna traccia: il controllo guarderebbe in un posto in meno.
 
 ---
 
-### ⛔ Solo la transizione verso spento
+### Solo il passaggio verso spento
 
-Il predicato è `OLD.attivo AND NOT NEW.attivo`, non `NOT NEW.attivo`.
+Riaccendere è sempre lecito per questo guard: rimette in gioco un presidio, non lo toglie. E una famiglia che **nasce** spenta è
+legittima, perché si prepara prima e si accende dopo.
 
-⭐ **Riaccendere è sempre lecito**: rimette in gioco un presidio, non lo toglie.
-
----
-
-### ⭐ L'uscita sul no-op, ed è la riga che tiene in piedi la migrazione
-
-`UPDATE OF` scatta quando l'istruzione **nomina** la colonna, anche a valore
-invariato — e il mirror CSV delle famiglie riscrive `attivo` **a ogni
-migrazione**, con lo stesso valore.
-
-⇒ Senza il confronto fra vecchio e nuovo, **ogni migrazione fallirebbe**. È lo
-stesso accorgimento già scritto in
-`vendite.trgfn_registri_fatturazione_guard_serie_ammessa`, e qui non è una
-raffinatezza: è la condizione per cui la decisione di lasciare i mirror accesi
-sta in piedi.
+⭐ Conta il passaggio, non il valore: il seed riscrive l'interruttore a ogni migrazione, anche quando non cambia, e senza il confronto
+fra vecchio e nuovo ogni migrazione che riscrive una famiglia spenta fallirebbe.
 
 ---
 
-### ⭐ Perché chiama la verifica invece di riscriverla
+### ⭐ Chiama la regola, non la riscrive
 
-È la regola delle [linee guida SQL §12.5.2](/linee-guida-sql): il guard non
-contiene il predicato, lo **chiama**, e solleva il codice del **primo** motivo.
+La regola sta in `script.fn_check_famiglia_documento_disattivabile`, e il guard solleva il **primo** dei suoi motivi: prima i registri
+accesi, a cui si rimedia, poi i documenti numerati, a cui non si rimedia. L'elenco delle famiglie spegne il pulsante leggendo la
+stessa funzione: il rifiuto e il pulsante spento non possono divergere.
 
-⇒ Il rifiuto del database e il cestino spento nell'elenco non «coincidono oggi»:
-**non possono** divergere, perché la regola sta scritta in un posto solo.
-
----
-
-### ⚠️ Note operative
-
-* **Niente `campo` nel contesto**: l'operatore ha premuto un interruttore, non
-  compilato un campo. Quello che non va è la situazione, e il frontend spegne il
-  pulsante col motivo invece di accendere un input.
-* **Solo `UPDATE`, mai `INSERT`**: una famiglia che **nasce** spenta è legittima
-  — si prepara prima, si accende dopo — e non ha figli per definizione. Un guard
-  `BEFORE ROW` montato anche in inserimento avrebbe in più il difetto noto di
-  **oscurare i `CHECK`** della tabella.
-* **`tx_id` NULL e non `NEW.tx_id`**: la fase `_a10_` scatta **prima** del
-  trigger che genera il `tx_id`, quindi lì il valore è ancora quello vecchio.
+Il rifiuto non nomina un campo: l'operatore ha premuto un interruttore, non compilato una casella. Quello che non va è la situazione.
 
 ---
 
-*Piano: `brief-be-fe-crud-registri-di-numerazione`, sezione 11.4.*
+### Codici errore
+
+* `E_ATTIVO_BLOCK_CHILDREN_ACTIVE` — la famiglia ha registri accesi.
+* `E_ATTIVO_BLOCK_CHILDREN_EXIST` — la famiglia ha documenti numerati.
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-famiglie-documento-crud-v1.sql` — lo spegnimento con e senza registri.
+
+---
+
+### Note di migrazione
+
+* 2026-09-01 — nasce con l'amministrazione delle famiglie.
+
+---
+
+{% include-markdown "signature-core.md" %}

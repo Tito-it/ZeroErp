@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/vendite/manual/fn_listino_contratti_senza_prezzi.md" %}
 # ⚙️ Funzione `fn_listino_contratti_senza_prezzi`
 
 ```sql

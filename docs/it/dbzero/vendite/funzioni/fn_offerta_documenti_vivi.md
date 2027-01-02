@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/vendite/manual/fn_offerta_documenti_vivi.md" %}
 # ⚙️ Funzione `fn_offerta_documenti_vivi`
 
 ```sql

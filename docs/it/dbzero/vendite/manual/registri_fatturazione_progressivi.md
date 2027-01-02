@@ -1,185 +1,156 @@
 ## 📘 Documentazione Concettuale – Tabella `vendite.registri_fatturazione_progressivi`
 
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-**Approfondimento tabelle:**
+> Approfondimento tabelle:
 >
-• [vendite.registri_fatturazione](/dbzero/vendite/tabelle/registri_fatturazione)  
-> • [vendite.fatture](/dbzero/vendite/tabelle/fatture)  
+> * [vendite.registri_fatturazione](/dbzero/vendite/tabelle/registri_fatturazione) — il registro, con la serie e la politica di azzeramento
+> * [dbops.porte_manutenzione_passaggi](/dbzero/dbops/tabelle/porte_manutenzione_passaggi) — la traccia di chi passa dalla porta di manutenzione
 >
-**Approfondimento funzioni:**
+> Approfondimento funzioni:
 >
-> • [vendite.fn_get_next_progressivo](/dbzero/vendite/funzioni/fn_get_next_progressivo) — il motore  
-> • [vendite.fn_seme_secchio_progressivo](/dbzero/vendite/funzioni/fn_seme_secchio_progressivo) — il seme di un secchio nuovo  
-> • [vendite.fn_blocca_sequenza_progressivo](/dbzero/vendite/funzioni/fn_blocca_sequenza_progressivo) — il lock della sequenza  
-> • [vendite.trgfn_registri_fatturazione_progressivi_guard_non_arretra](/dbzero/vendite/funzioni/trgfn_registri_fatturazione_progressivi_guard_non_arretra) — il guard di monotonia  
+> * [vendite.fn_get_next_progressivo](/dbzero/vendite/funzioni/fn_get_next_progressivo) — il motore, che li scrive
+> * [vendite.fn_seme_secchio_progressivo](/dbzero/vendite/funzioni/fn_seme_secchio_progressivo) — da che numero parte un contatore nuovo
+> * [vendite.fn_blocca_sequenza_progressivo](/dbzero/vendite/funzioni/fn_blocca_sequenza_progressivo) — la fila della sequenza
+> * [vendite.trgfn_registri_fatturazione_progressivi_guard_non_arretra](/dbzero/vendite/funzioni/trgfn_registri_fatturazione_progressivi_guard_non_arretra) — il guard che non li lascia arretrare
+> * [vendite.fn_recupera_numeri_fatture](/dbzero/vendite/funzioni/fn_recupera_numeri_fatture) — il solo verbo che li fa scendere
 >
-### 🎯 Scopo Principale
-(latest review 22-12-2026)
-`vendite.registri_fatturazione_progressivi` memorizza i **progressivi di numerazione**
-per ciascun registro, anno e serie. E` la base per l’assegnazione del
-numero documento in fase di emissione.
-
-⚠️ **Aggiornato il 2026-09-01**: la colonna `mese` è stata **tolta** dalla
-chiave. Vedi la sezione in fondo.
+> Guide:
+>
+> * [Numerazione dei documenti e codici automatici](/guide/numerazione-documenti-e-codici) — i contatori nel quadro della numerazione
 
 ---
 
-### Campi chiave (semantica)
+### 🎯 Scopo Principale
 
-* **Registro**: `registro_id`.
-* **Periodo**: `anno` — ⚠️ è l'anno del **secchio**, non quello del documento:
-  vale `0` quando il registro ha `reset_policy = 'NESSUNA'`, cioè quando il
-  contatore non riparte mai. L'anno del documento (`fatture.anno`, `ddt.anno`, …)
-  è sempre quello solare, e lo compone `vendite.fn_assegna_numero_documento`.
-* **Serie**: `serie` (default stringa vuota).
-* **Contatore**: `last_numero`.
-* **Stato**: `attivo`.
+Tiene i contatori dei registri di numerazione: per ogni registro, anno e serie, l'ultimo numero consegnato e la data
+dell'ultimo documento numerato.
+
+---
+
+### La chiave: registro, anno, serie
+
+Ogni combinazione è un «secchio» che conta per conto suo.
+
+⚠️ **L'anno è quello del secchio, non del documento.** Per un registro che azzera ogni anno è l'anno solare; per uno che
+non azzera mai vale zero, e il secchio è uno solo. L'anno del documento sta sul documento, ed è sempre quello solare.
+
+⭐ **Ogni asse di questa chiave deve stare anche nell'unicità del documento** che riceve il numero. Altrimenti il contatore
+consegna numeri che il documento non sa distinguere. Per questo non c'è il mese: nessun documento lo porta. Un asse in
+più, anche se fermo a un valore solo, è un difetto pronto a scattare il giorno in cui qualcuno lo usa.
 
 ---
 
 ### ⛔ Un contatore va solo avanti
 
-(rev 2026-12-22)
+Se scendesse, il documento dopo riceverebbe un numero **già dato**, e l'unicità del documento non sempre se ne
+accorgerebbe: i documenti nati prima dei registri hanno il registro vuoto, e una riga vuota contro una piena non collide
+mai. La regola sta sulla tabella e non nel motore, perché una scrittura diretta dal motore non passa.
 
-Il contatore dice qual è l'ultimo numero consegnato su una sequenza. Se scendesse, il
-documento dopo riceverebbe un numero **già dato**, e il vincolo di unicità del documento non
-sempre se ne accorgerebbe: i documenti nati prima dei registri hanno il registro vuoto, e una
-riga vuota contro una piena non collide mai. La regola sta sulla tabella, non nel motore,
-perché un `UPDATE`, un `INSERT` o un `DELETE` diretti dal motore non passano:
-
-| Scrittura | Che cosa la ferma | Codice |
+| Scrittura | Che cosa succede | Codice |
 | --- | --- | --- |
-| `last_numero` che scende | il guard `a10` di monotonia | `E_CONTATORE_NON_ARRETRA` |
-| `ultima_data` che scende o torna `NULL` | lo stesso guard: è il pavimento del cancello delle date | `E_CONTATORE_NON_ARRETRA` |
-| un secchio scritto a mano sotto il seme | lo stesso guard, in `INSERT` | `E_CONTATORE_SOTTO_IL_SEME` |
-| la cancellazione, anche per cascata dal registro | DELETE_BLOCK | `E_DELETE_NOT_ALLOWED` |
-| il cambio di registro, anno o serie | LOCK_COLUMNS, in `a03` | `E_CONTATORE_CHIAVE_IMMUTABILE` |
+| l'ultimo numero scende | rifiutata | `E_CONTATORE_NON_ARRETRA` |
+| l'ultima data scende o si svuota | rifiutata: è il pavimento del cancello delle date | `E_CONTATORE_NON_ARRETRA` |
+| un contatore scritto a mano sotto il seme | rifiutato | `E_CONTATORE_SOTTO_IL_SEME` |
+| la cancellazione, anche per cascata dal registro | rifiutata | `E_DELETE_NOT_ALLOWED` |
+| il cambio di registro, anno o serie | rifiutato | `E_CONTATORE_CHIAVE_IMMUTABILE` |
 
-* ⭐ **Il seme ha una sede sola**: [vendite.fn_seme_secchio_progressivo](/dbzero/vendite/funzioni/fn_seme_secchio_progressivo).
-  La leggono il motore, quando crea un secchio, e il guard, quando un secchio è scritto a mano,
-  tutti e due sotto lo stesso lock, [vendite.fn_blocca_sequenza_progressivo](/dbzero/vendite/funzioni/fn_blocca_sequenza_progressivo).
-* ⭐ **Ne discende che un registro che ha numerato non si cancella**: la cascata della FK passa
-  dal blocco del DELETE dei suoi contatori. È coerente con la regola che già non lo lascia
-  spegnere finché ha contatori accesi.
-* `attivo` resta libero: spegnere i contatori è il passo che il modello chiede prima di
-  spegnere il registro. ⚠️ Il motore **non** filtra `attivo`: un contatore spento continua a
-  numerare, se il registro è acceso.
-* La porta di manutenzione `zeroerp.maintenance_progressivi` apre al solo migratore, e ogni
-  passaggio lascia una riga in `dbops.porte_manutenzione_passaggi`. Per l'applicazione resta
-  chiusa anche con la GUC accesa.
-* ⚠️ Un contatore troppo alto lascia un buco nella progressione: è il prezzo accettato
-  ([guida della numerazione](/guide/numerazione-documenti-e-codici) §6.7). Uno troppo basso
-  ridà un numero.
+Si confrontano i valori: un salvataggio identico passa.
+
+* ⭐ **Un registro che ha numerato non si cancella**: la cascata si ferma sui suoi contatori.
+* ⚠️ Un contatore troppo alto lascia un buco nella progressione, ed è il prezzo accettato. Uno troppo basso ridà un
+  numero.
 
 ---
 
-### Note operative
+### Le due porte
 
-* Il vincolo univoco `(registro_id, anno, serie)` impedisce duplicazioni.
-  ⭐ **Ogni asse che sta in questa chiave deve poter stare anche nel vincolo di
-  unicità del documento** che riceve il numero, o il contatore consegna numeri
-  che il documento non sa ospitare — è l'invariante del cantiere della chiave del
-  contatore.
-* La tabella e` aggiornata dal processo di numerazione (fase emissione).
+* **Il recupero dei numeri di fattura.** Su un registro della famiglia `FATTURA` l'ultimo numero e l'ultima data possono
+  scendere insieme alla coda di fatture liberate, mai sotto il seme (`E_CONTATORE_SOTTO_IL_SEME`). La porta si apre solo
+  dall'interno del verbo. Su un registro di un'altra famiglia non esiste.
+* **La manutenzione.** Apre al solo migratore, e ogni passaggio lascia una traccia. Per l'applicazione resta chiusa anche
+  se ne accende l'interruttore.
+
+Registro, anno e serie non cambiano da nessuna delle due.
 
 ---
 
-### 🔄 rev 2026-08-25 — `ultima_data`, la memoria della sequenza
+### Da che numero parte un contatore
 
-Brief: `brief-db-numerazione-data-documento-e-sequenza` (**DB-7**).
+Dal suo **seme**: il numero più alto degli altri contatori dello stesso registro e della stessa serie con cui si potrebbe
+scontrare. Senza nessuno con cui scontrarsi è zero, e il primo numero è 1: è il caso dell'anno nuovo sotto l'azzeramento
+annuale.
 
-Nuova colonna `ultima_data date NULL`: la data del documento a cui è stato dato
-**l'ultimo numero uscito da questa riga di contatore**. La scrive
-`fn_get_next_progressivo` a ogni numero emesso, con `GREATEST` — **non arretra
-mai**, nemmeno se un documento legittimo portasse una data uguale.
+Il seme ha una sede sola. Lo leggono il motore quando crea un contatore e il guard quando un contatore è scritto a mano,
+tutti e due dentro la stessa fila.
 
-#### ⭐ Perché la memoria sta qui e non su `vendite.fatture`
+---
 
-Il cancello di monotonia deve chiedersi *«qual è la data dell'ultimo numero
-emesso su questo sezionale?»*. La risposta si potrebbe cercare in
-`vendite.fatture` con un `max(data)` — e sarebbe **sbagliato**: quella tabella ha
-la RLS (`rls_fatture_ef_whitelist`, `FOR ALL`) e la funzione che numera è
-`SECURITY INVOKER`.
+### L'ultima data: la memoria della sequenza
 
-Sotto un perimetro emittente ristretto quel `max()` tornerebbe `NULL`, e un
-cancello che legge `NULL` dice **«via libera» proprio quando non sa**. Uno zero —
-o un `NULL` — non è un dato: è l'assenza di una risposta.
+È la data più alta fra i documenti numerati da quel contatore, e il cancello la usa per rifiutare un documento datato
+prima.
 
-⭐ Questa tabella **non ha RLS** (verificato su `pg_class.relrowsecurity`): il
-dato è sempre completo, per chiunque, è `O(1)`, ed è su una riga che il cancello
-ha già bloccato con l'advisory lock e il `FOR UPDATE`. Il problema si elimina
-alla radice invece di essere aggirato.
+* ⭐ **Sta qui e non si cerca fra le fatture.** Le fatture hanno le regole di visibilità per riga: chi ne vede solo una
+  parte leggerebbe un massimo vuoto, e il cancello direbbe «via libera» proprio quando non sa. Questa tabella non le ha, e
+  la risposta è completa per chiunque.
+* **Vuota vuol dire «non è ancora uscito niente»**, quindi nessun vincolo. Non è lo stesso vuoto di prima: là era «non lo
+  vedo», qui è «non è successo».
+* ⚠️ **Si legge attraverso gli anni**, non dalla sola riga dell'anno. Un documento retrodatato al 31 dicembre finirebbe
+  altrimenti nel contatore dell'anno scorso e aprirebbe un numero in un anno già chiuso. Per la stessa ragione la fila
+  della sequenza non porta l'anno.
+* Si scrive per ogni famiglia, ma il cancello la usa solo per quelle che presidiano la data: oggi la fattura.
 
-#### ℹ️ `NULL` significa «non è ancora successo»
+---
 
-Una riga di contatore nasce **prima** di aver emesso qualcosa
-(`fn_get_next_progressivo` la crea con `last_numero = 0`). Il cancello legge
-quel `NULL` come «nessun vincolo da rispettare», ed è corretto.
+### Cambiare la serie di un registro
 
-⚠️ Non è lo stesso `NULL` fail-open descritto sopra: lì era «non lo vedo», qui è
-«non è ancora successo».
+Il motore cerca il contatore con la serie risolta del documento. Cambiando la serie predefinita di un registro i contatori
+vecchi restano sulla serie vecchia, e il documento dopo ne apre uno nuovo: parte da 1 e senza pavimento di date. È così
+che si apre una serie, e non si spostano righe a mano.
 
-#### ⚠️ Il cancello legge il massimo ATTRAVERSO GLI ANNI
+---
 
-Non il valore della riga dell'anno corrente. Altrimenti un documento retrodatato
-al 31/12 dell'anno scorso finirebbe nel contatore dell'anno scorso e passerebbe
-indisturbato, **aprendo un numero in un anno già chiuso**.
+### Spegnere un contatore
 
-⭐ Per la stessa ragione l'advisory lock di `fn_get_next_progressivo` ha perso
-l'anno dalla chiave: il perimetro del lock deve coincidere con quello del
-controllo.
+Lo stato acceso o spento è libero: spegnere i contatori è il passo che il modello chiede prima di spegnere il registro.
+⚠️ Il motore **non** lo guarda: un contatore spento continua a numerare.
 
-#### ⛔ La `serie` di una riga deve essere quella che il registro USA
+---
 
-`fn_get_next_progressivo` cerca la riga con la serie **risolta**
-(`COALESCE(f.serie, r.serie_default, '')`). Se qualcuno rinomina il
-`serie_default` di un registro, le righe di contatore restano sulla serie vecchia
-e diventano **orfane**: la numerazione successiva non le trova, ne crea una a
-zero e riparte da 1 — con `ultima_data` a `NULL`, cioè **senza pavimento**.
+### ⚠️ Che cosa oggi non copre
 
-📌 Successo davvero il 2026-08-25 sul registro 5. Diagnosi:
+* **Il contatore ritrovato.** Se un registro cambia politica di azzeramento e poi torna a quella di prima, il motore
+  riprende il contatore vecchio da dove era rimasto: il seme vale solo per un contatore che nasce. Il guard non lo ferma,
+  perché quel contatore sale. Gli effetti sono nella pagina del
+  [registro](/dbzero/vendite/tabelle/registri_fatturazione) (NU-1).
 
-```sql
-SELECT r.id, r.codice, COALESCE(r.serie_default,'') AS serie_che_usera, rp.serie
-  FROM vendite.registri_fatturazione_progressivi rp
-  JOIN vendite.registri_fatturazione r ON r.id = rp.registro_id
- WHERE rp.serie <> COALESCE(r.serie_default, '');   -- righe orfane
-```
+---
 
-#### 🔴 rev 2026-09-01 — la colonna `mese` è stata TOLTA
+### Codici errore
 
-> ~~ℹ️ La colonna `mese` resta, ferma a 0. Toglierla vorrebbe dire rifare due
-> `UNIQUE`, un `CHECK` e il corpo di `fn_get_next_progressivo` per due byte — e
-> il giorno in cui `MENSILE` servisse davvero, la chiave c'è già.~~
->
-> 🔴 **Superata.** Quella frase misurava il costo di toglierla e non il costo di
-> **tenerla**, che era più alto.
+Sono nella tabella di «Un contatore va solo avanti». Il contesto dice quale colonna arretra.
 
-⛔ **Il difetto: una dimensione dormiente in una chiave è ARMATA, non
-inutilizzata.** `mese` stava nella chiave del contatore e **in nessun vincolo di
-unicità di nessun documento** — verificato su `fatture`, `ddt`, `ordini`, `resi`
-e `commesse`. Era innocua solo perché **inchiodata** in due punti: `v_mese := 0`
-nella funzione e un `CHECK` che ammetteva il solo `ANNUALE`.
+---
 
-⇒ Il giorno che qualcuno avesse acceso `MENSILE` — cioè fatto proprio la cosa
-per cui la colonna esisteva — il contatore sarebbe ripartito da 1 **ogni mese** e
-sarebbero collidati **tutti e cinque** i documenti. E a tenerlo chiuso non era un
-vincolo: era una **rinuncia**, che si revoca per distrazione.
+### Test
 
-⭐ **Se un giorno servirà davvero**, l'asse torna **insieme** alla colonna sui
-documenti, dichiarato in `vendite.famiglie_documento` come lo è oggi
-`colonna_serie`. Cioè il lavoro vero: tenere la colonna qui non lo anticipava.
+* `db/pgtap/vendite/test-registri-progressivi-non-arretrano-v1.sql` — le scritture dirette che si fermano, da chi la
+  porta non la deve aprire, e il seme.
+* `db/pgtap/vendite/test-registri-progressivi.sql` — l'azzeramento annuale, l'ultima data, il pavimento attraverso gli
+  anni, le due serie indipendenti.
+* `db/pgtap/vendite/test-recupera-numeri-fatture-v1.sql` — il contatore che scende dalla porta del recupero.
+* `db/pgtap/vendite/test-chiave-contatore-assi-dichiarati-v1.sql` — la chiave a tre assi.
 
-⭐ **E togliendola è venuto via anche `uq_registri_progressivi_scope`**, che con
-quattro colonne `NOT NULL` aveva i `COALESCE` a no-op ed esprimeva la **stessa
-chiave** di `uq_regprog_key`. ⚠️ `dbops.vw_duplicate_indexes` non lo vedeva: il
-confronto lavora sulle colonne, e lì una chiave era colonne e l'altra
-espressioni — *un duplicato nascosto dietro espressioni che non fanno niente è
-invisibile proprio al presidio nato per i duplicati.*
+---
 
-Cantiere: `brief-db-registri-numerazione-chiave-del-contatore`, changeSet
-`20260901-07` e `20260901-08`.
+### Note di migrazione
+
+* 2026-09-01 — il mese esce dalla chiave. Era fermo a zero e nessun documento lo portava: se un giorno servisse, torna
+  insieme alla colonna sui documenti.
+* 2026-12-22 — la regola «solo avanti» passa dal motore alla tabella.
 
 ---
 

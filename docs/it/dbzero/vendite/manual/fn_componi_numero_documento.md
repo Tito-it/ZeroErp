@@ -1,95 +1,88 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_componi_numero_documento`
 
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-> • [vendite.fn_assegna_numero_documento](/dbzero/vendite/manual/fn_assegna_numero_documento) (l'unica chiamante)
-> • [vendite.registri_fatturazione](/dbzero/vendite/manual/registri_fatturazione)
-> • Guida: [Numerazione dei documenti e codici automatici](/guide/numerazione-documenti-e-codici)
+> Approfondimento tabelle:
+>
+> * [vendite.registri_fatturazione](/dbzero/vendite/tabelle/registri_fatturazione) — da dove vengono prefisso, suffisso e cifre
+>
+> Approfondimento funzioni:
+>
+> * [vendite.fn_assegna_numero_documento](/dbzero/vendite/funzioni/fn_assegna_numero_documento) — chi la chiama, dopo aver controllato le cifre
+>
+> Guide:
+>
+> * [Numerazione dei documenti e codici automatici](/guide/numerazione-documenti-e-codici) — «La composizione si prova in una riga»
 
 ---
 
 ### 🎯 Scopo Principale
 
-(rev 2026-12-21)
+Compone la stringa di un numero di documento: prefisso, corpo, progressivo completato con gli zeri, suffisso.
 
-Compone la stringa di un numero documento:
-
-```
-prefisso  ||  corpo  ||  progressivo con le cifre di riempimento  ||  suffisso
-```
-
-```
-'DDT'  +  ''            +  0000123    +  ''    →  DDT0000123
-'CMM-' +  'ACME-2026-'  +  000000007  +  ''    →  CMM-ACME-2026-000000007
-''     +  ''            +  0000001    +  '/A'  →  0000001/A
-```
+Per esempio `DDT` e il progressivo 123 su sette cifre danno `DDT0000123`; `CMM-`, il corpo `ACME-2026-` e il progressivo
+7 su nove cifre danno `CMM-ACME-2026-000000007`; un suffisso `/A` senza prefisso dà `0000001/A`.
 
 ---
 
-### ⭐ È **pura**, e il guadagno è tutto lì
+### ⭐ È pura, ed è il motivo per cui esiste da sola
 
-Riceve dei valori e restituisce una stringa. Non legge niente, non scrive niente,
-non sa cosa sia un documento.
+Riceve dei valori e restituisce una stringa. Non legge, non scrive, e non sa che cosa sia un documento.
 
-Prima, per verificare che un numero venisse formattato bene, bisognava
-**fabbricare un documento intero** — un documento di trasporto con le sue righe, il
-suo indirizzo, la sua causale e la sua transizione di stato. Oggi si scrive una riga
-di prova con i valori che si vogliono.
-
-⇒ Il costo di verificare un caso in più è passato da venti righe di preparazione a
-**una riga**. È il motivo per cui questa funzione è separata dall'altra, e non un
-gusto stilistico: è anche `IMMUTABLE`, quindi si può inlineare e ci si potrebbe
-appoggiare un indice.
+Per verificare che un numero esca formattato bene non serve quindi fabbricare un documento intero, con le sue righe e le
+sue transizioni: basta una riga di prova coi valori che si vogliono. Essendo pura, il pianificatore la può anche
+assorbire nella query.
 
 ---
 
-### Il parametro `corpo` — la parte che varia
+### Il corpo: la parte che varia
 
-⚠️ Un parametro che serve a un solo chiamante è di solito un cattivo segno. Qui no,
-e la ragione è che **prefisso e suffisso sono condivisi da tutti e quattro**: con
-quelli in comune la forma è la stessa per tutti, e il `corpo` non generalizza un
-caso particolare — **nomina la parte che varia**.
-
-* vuoto per documenti di trasporto, ordini e resi;
-* `<sigla>-<anno>-` per la commessa.
+Prefisso, cifre e suffisso sono di tutte le famiglie. Il corpo nomina ciò che cambia: può essere vuoto, portare l'anno,
+o la sigla dell'azienda e l'anno. Che cosa ci va lo decide chi chiama.
 
 ---
 
 ### ⚠️ Il separatore non è un parametro, ed è una decisione
 
-Non esiste più un campo «separatore» a sé: se serve, si scrive **dentro il
-prefisso** (`CMM-`).
+Se serve, si scrive **dentro il prefisso** (`CMM-`). Con un campo a parte, un prefisso vuoto lascerebbe il separatore
+orfano in testa, e chi spezza quel codice sul trattino troverebbe un primo pezzo vuoto.
 
-⛔ Con due campi distinti, un prefisso vuoto lasciava il separatore **orfano in
-testa** — `-ACME-2026-000000001` — e chi spezzava quel codice sul trattino trovava
-un primo pezzo vuoto. Un caso speciale che la commessa aveva e gli altri no, sparito
-insieme al campo.
-
-⚠️ Resta invece un separatore **dentro il corpo** della commessa (`sigla-anno-`):
-quello è del dominio commessa, non della forma del numero, e vive dove si costruisce
-il corpo.
+Resta un trattino dentro il corpo, fra sigla, anno e progressivo: quello è del documento e non della forma, e nasce dove
+si costruisce il corpo.
 
 ---
 
 ### ⛔ Le cifre in più si tagliano: il controllo sta in chi chiama
 
-Il riempimento con gli zeri **taglia** un progressivo più lungo delle cifre: `100` su
-due cifre diventa `10`. La funzione non lo impedisce, perché è pura e sollevare un
-errore scrive nel log. Lo impedisce l'unica chiamante,
-[vendite.fn_assegna_numero_documento](/dbzero/vendite/manual/fn_assegna_numero_documento),
-che si ferma prima di comporre. Un chiamante nuovo fa lo stesso controllo.
+Il riempimento con gli zeri **taglia** un progressivo più lungo delle cifre: `100` su due cifre diventa `10`. La funzione
+non lo impedisce, perché è pura e sollevare un errore scrive nel log. Lo impedisce chi la chiama, che si ferma prima di
+comporre. Un chiamante nuovo deve fare lo stesso controllo.
+
+Se le cifre non si passano, valgono sette.
 
 ---
 
-### ⚠️ Progressivo assente → nessun numero
+### ⚠️ Senza progressivo, nessun numero
 
-Se il progressivo manca, la funzione restituisce **niente**, non un numero
-parziale: chi compone senza progressivo sta sbagliando, e mezzo numero sarebbe
-peggio di nessun numero.
+Se il progressivo manca il risultato è vuoto, non un numero a metà: chi compone senza progressivo sta sbagliando.
 
-⭐ Non è `STRICT`: gli altri parametri assenti sono **casi legittimi** — un registro
-senza prefisso, un documento senza suffisso — e `STRICT` li trasformerebbe tutti in
-un risultato vuoto.
+⭐ Gli altri pezzi invece possono mancare: un registro senza prefisso o senza suffisso è un caso legittimo. Per questo la
+funzione **non** è dichiarata «vuota se manca un parametro»: quella scorciatoia trasformerebbe tutti quei casi in un
+numero assente.
+
+---
+
+### Codici errore
+
+Nessuno.
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-numero-prefisso-registro-v1.sql` — la composizione su una tabella di casi, senza documenti.
 
 ---
 

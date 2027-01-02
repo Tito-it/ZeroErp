@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_build_gruppo_fatturabile_key`
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
 > 👀 **Vedi anche**
 >
@@ -111,7 +111,7 @@ chiave che poi non risolve in silenzio.
 
 ### ⚠️ Dalla `segment_key` si legge solo l'uid
 
-`segment_key` è `ORDINE_VENDITA:<uid>:R:<n>`, `CONTRATTO:<uid>:R:<n>:M:…`, `MAN:<commessa>:<n>`…
+`segment_key` è `ORDINE_VENDITA:<uid>:R:<n>`, `CONTRATTO:<uid>:R:<n>:D:<giorno>`, `MAN:<commessa>:<n>`…
 Il prefisso è il codice del tipo, e il guard della `segment_key` lo verifica, ma il prefisso della
 chiave del gruppo viene sempre da `config.sorgenti.codice_interno` del tipo della riga, letto dal
 catalogo. Della `segment_key` si usa solo l'uid del documento, con il BB che lo estrae.

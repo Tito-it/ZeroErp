@@ -1,79 +1,94 @@
-## 📘 Documentazione Concettuale – Funzione `vendite.trgfn_commesse_sorgenti_guard_emittente`
+## 📘 Documentazione Concettuale – Trigger function `vendite.trgfn_commesse_sorgenti_guard_emittente`
 
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-Approfondimenti funzioni:
+> Approfondimento tabelle:
 >
-[script.fn_get_sorgente_emittente_sr_id](/dbzero/script/manual/fn_get_sorgente_emittente_sr_id)
+> * [vendite.commesse_sorgenti](/dbzero/vendite/tabelle/commesse_sorgenti) — la tabella su cui è montato
 >
-[script.trgfn_doc_guard_emittente_ba](/dbzero/script/manual/trgfn_doc_guard_emittente_ba)
+> Approfondimento funzioni:
 >
-Approfondimenti tabelle:
->
-[vendite.commesse_sorgenti](/dbzero/vendite/tabelle/commesse_sorgenti)
+> * [vendite.fn_guard_commessa_sorgente_emittente](/dbzero/vendite/funzioni/fn_guard_commessa_sorgente_emittente) — compone il rifiuto
+> * [vendite.fn_check_commessa_sorgente_emittente_omogeneo](/dbzero/vendite/funzioni/fn_check_commessa_sorgente_emittente_omogeneo) — la regola: sì o no
+> * [script.fn_get_sorgente_emittente_sr_id](/dbzero/script/funzioni/fn_get_sorgente_emittente_sr_id) — l'azienda di un documento, per qualunque tipo
+> * [script.trgfn_guard_sorgente](/dbzero/script/funzioni/trgfn_guard_sorgente) — verifica prima che il documento esista
 
 ---
+
 ### 🎯 Scopo Principale
-(latest review 26-08-26)
 
-Impedisce che a una commessa vengano collegati documenti **di emittenti
-diversi**.
+Impedisce che a una commessa si colleghino documenti di aziende emittenti diverse dalla sua.
 
 ---
 
-### Perche' conta davvero
+### Perché conta davvero
 
-Una commessa raccoglie il lavoro che verra' fatturato insieme, e porta con se'
-**un** emittente: e' quello a decidere su quale registro la fattura verra'
-numerata.
-
-Se dentro la stessa commessa finiscono documenti di due emittenti, quella scelta
-smette di essere vera per una parte delle righe: il documento esce da un
-emittente che con quel lavoro non c'entra, con una numerazione che non e' la sua.
-E' la regola detta in una riga: **una commessa non puo' aggregare diversi
-emittenti insieme**.
+Una commessa raccoglie il lavoro che verrà fatturato insieme, e porta con sé **un** emittente: è quello a decidere su quale registro la
+fattura verrà numerata. Se dentro ci finissero documenti di due aziende, una parte delle righe uscirebbe da un'azienda che con quel lavoro
+non c'entra, con una numerazione non sua.
 
 ---
 
-### Il criterio e' l'emittente, non il cliente
+### ⭐ Il criterio è l'emittente, non il cliente
 
-Il controllo confronta gli **emittenti**, non i clienti. Sembra una sfumatura e
-non lo e'.
-
-Piu' clienti possono stare sotto lo stesso emittente — e' esattamente a questo
-che serve l'albero dei clienti — quindi vietare che un documento di un cliente
-«figlio» contribuisca alla commessa di un cliente «padre» sarebbe una regola piu'
-severa di quella che si e' deciso di dare, e nessuno l'ha mai decisa. Il
-controllo dice quello che la regola dice: **stesso emittente**.
+Più clienti possono stare sotto la stessa azienda, ed è a questo che serve l'albero dei clienti: un documento di un cliente «figlio» può
+contribuire alla commessa del «padre». Il confronto è quindi fra due aziende, quella scritta sulla commessa e quella che il documento dice
+di sé. Non passa dal billing account, che su alcuni documenti può mancare.
 
 ---
 
-### Perche' non sta dentro la funzione che collega
+### ⛔ «Non lo so» vale no
 
-Perche' quella funzione e' **uno** dei modi di scrivere su questa tabella, e ce
-ne sono altri. Un controllo che vive dentro una funzione protegge da chi ci
-passa; messo sulla tabella, vale per chiunque scriva — compresi i percorsi che
-verranno aggiunti domani da qualcuno che non sapra' che questa regola esiste.
+Se l'azienda del documento o quella della commessa non si risolvono, il collegamento si rifiuta. Due aziende ignote non sono la stessa
+azienda.
 
----
-
-### L'ordine, che e' una decisione
-
-Sulla stessa tabella c'e' gia' un controllo che verifica **che il documento
-esista davvero**. Deve parlare per primo: e' piu' preciso, e questo controllo —
-che del documento deve leggere l'emittente — su un documento inesistente non
-avrebbe niente da leggere.
-
-L'ordine fra due controlli dello stesso tipo lo decide il **nome**, in ordine
-alfabetico. Non e' un dettaglio estetico: e' il motivo per cui questo si chiama
-cosi', e c'e' un test che lo sorveglia.
+La regola legge la commessa coi diritti del proprietario: con quelli di chi scrive, una commessa fuori dal suo perimetro sembrerebbe
+inesistente, e la risposta sarebbe falsa.
 
 ---
 
-### Impatto e Vantaggi
+### Chi fa che cosa
 
-* la regola vale per ogni scrittore, non solo per il percorso previsto oggi;
-* il messaggio nomina **la commessa, il documento e i due emittenti**: chi lo
-  legge sa cosa sistemare senza andarlo a cercare;
-* la decisione vive in **una** funzione di verifica riusabile: qui c'e' solo il
-  blocco e la frase, non una seconda copia della regola.
+Il trigger delega e basta. La decisione sta in una funzione che risponde sì o no, e una seconda compone la frase: nomina **la commessa, il
+documento e le due aziende**. Se comporre la frase fallisce, il rifiuto esce lo stesso con un punto interrogativo al posto dell'azienda: il
+messaggio non deve mai mangiarsi il verdetto.
+
+---
+
+### Perché sta sulla tabella
+
+La funzione che collega è **uno** dei modi di scrivere qui. Un controllo dentro la funzione protegge chi ci passa; sulla tabella vale per
+chiunque scriva.
+
+---
+
+### ⚠️ L'ordine fra due controlli
+
+Sulla stessa tabella un altro guard verifica **che il documento esista davvero**, e deve parlare per primo: è più preciso, e di un documento
+inesistente non c'è nessuna azienda da leggere. Fra due trigger dello stesso momento decide il **nome**, in ordine alfabetico: è il motivo
+per cui questo si chiama così.
+
+---
+
+### Codici errore
+
+* `E_COMMESSA_SORGENTE_EMITTENTE_MISTO` — il documento è di un'azienda diversa, o non si sa di quale.
+* `E_SORG_*` — dalla lettura dell'azienda del documento: un tipo mal configurato, o un riferimento rotto.
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-commesse-emittente-invariante-v1.sql` — l'emittente della commessa e dei suoi documenti.
+
+---
+
+### Note di migrazione
+
+* 2026-08-26 — nasce (brief-db-emittente-commessa-invariante).
+
+---
+
+{% include-markdown "signature-core.md" %}

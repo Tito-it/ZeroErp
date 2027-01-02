@@ -1,59 +1,83 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_documento_listino_operativo`
 
-> **Ultimo aggiornamento**: 17 dicembre 2026
-
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-> **La regola della versione in vigore:** [vendite.fn_listino_versione_in_vigore](/dbzero/vendite/funzioni/fn_listino_versione_in_vigore)
+> Approfondimento tabelle:
 >
-> **Chi la chiede:** [vendite.fn_documento_righe_preview](/dbzero/vendite/funzioni/fn_documento_righe_preview) ·
-> [vendite.fn_offerta_righe_espanse](/dbzero/vendite/funzioni/fn_offerta_righe_espanse) ·
-> [script.fn_check_esclusione_articolo_documento](/dbzero/script/funzioni/fn_check_esclusione_articolo_documento) ·
-> [script.fn_check_articolo_riga](/dbzero/script/manual/fn_check_articolo_riga) (dal 2026-10-13, al posto del guard «aggiunta fuori listino»)
+> * [vendite.contratti](/dbzero/vendite/tabelle/contratti) — la testata del contratto
+> * [vendite.offerte_commerciali](/dbzero/vendite/tabelle/offerte_commerciali) — la testata dell'offerta
 >
-> **Verifica:** `db/pgtap/vendite/test-righe-esclusione-solo-non-si-vende-v1.sql` ·
-> `db/pgtap/vendite/test-listino-versione-in-vigore-v1.sql` (test 13)
+> Approfondimento funzioni:
+>
+> * [vendite.fn_listino_versione_operativa](/dbzero/vendite/funzioni/fn_listino_versione_operativa) — la regola, sui valori della testata
+> * [vendite.fn_documento_righe_preview](/dbzero/vendite/funzioni/fn_documento_righe_preview) — la lista delle righe del documento
+> * [vendite.fn_offerta_righe_espanse](/dbzero/vendite/funzioni/fn_offerta_righe_espanse) — le righe espanse dell'offerta
+> * [script.fn_articolo_riga_contesto](/dbzero/script/funzioni/fn_articolo_riga_contesto) — quali articoli sono nel listino del documento
+> * [script.trgfn_righe_default_periodicita_da_listino](/dbzero/script/funzioni/trgfn_righe_default_periodicita_da_listino) — la periodicità proposta a una riga
+> * [script.fn_check_esclusione_articolo_documento](/dbzero/script/funzioni/fn_check_esclusione_articolo_documento) — l'esclusione di un articolo del listino
+>
+> Guide:
+>
+> * [Gestione contratti](/guide/gestione-contratti) — il contratto segue il listino, salvo i prezzi bloccati
 
 ---
 
 ### 🎯 Scopo Principale
 
-(funzione nata il 2026-10-04, `20261004-42`)
+Dice quale versione del listino governa adesso le righe di un contratto o di un'offerta, partendo dal solo documento.
 
-**Quale versione del listino vale per le righe di questo contratto, o di
-questa offerta?** La risposta, in un posto solo:
-
-1. se il documento ha già una versione fissata (il contratto a prezzi bloccati,
-   l'offerta all'emissione), è quella;
-2. altrimenti, se ha un listino, la versione **in vigore**, dalla sede unica
-   [`fn_listino_versione_in_vigore`](/dbzero/vendite/funzioni/fn_listino_versione_in_vigore)
-   (la bozza non conta): oggi, o il primo giorno del contratto se deve ancora cominciare;
-3. senza listino (solo un contratto può non averlo), nessuna versione.
-
-Restituisce anche la variazione globale del documento (tipo e valore), che
-serve alla lista delle righe per calcolare i prezzi del listino.
+Restituisce anche la variazione globale della testata (tipo e valore), che serve a chi calcola i prezzi del listino su quelle righe.
 
 ---
 
-### Perché esiste
+### La risposta
 
-Fino al 2026-10-04 la stessa domanda era scritta in quattro funzioni: la lista
-delle righe del contratto, il controllo dell'aggiunta fuori listino, il
-controllo dell'esclusione del componente di un bundle, le righe espanse
-dell'offerta. Portare le regole del contratto anche sull'offerta
-(brief-db-righe-esclusione-solo-non-si-vende) le avrebbe raddoppiate: si è
-estratta la risposta (regola del 2).
+1. Se il documento ha una versione **fissata** (il contratto a prezzi bloccati, l'offerta emessa), è quella, anche se nel frattempo è
+   finita.
+2. Altrimenti, se ha un listino, è la versione **in vigore** oggi. Per un contratto che deve ancora cominciare è quella in vigore il suo
+   primo giorno. Una bozza non conta.
+3. Senza listino, che solo un contratto può non avere, nessuna versione.
+
+La regola non è scritta qui: la dice `vendite.fn_listino_versione_operativa`, la stessa che usano l'emissione dell'offerta e l'attivazione
+del contratto. Questa funzione legge la testata e gliela passa.
 
 ---
 
-### Forma
+### ⚠️ Non è la versione di un addebito
 
-- Primo argomento: il documento (`CONTRATTO`, `OFFERTA`); un altro valore è un
-  errore di chi chiama (`E_DOC_TIPO_NON_GESTITO`).
-- Documento che non c'è, o che chi chiede non vede: nessuna riga. Chi scrive
-  passa comunque da policy e chiavi esterne.
-- `SECURITY INVOKER`: la domanda si fa dentro il perimetro di chi scrive, come
-  facevano le copie che sostituisce.
+Serve a comporre il documento e a mostrarne le righe. Il prezzo di ciò che un contratto addebita si chiede alla data dell'addebito, con
+[vendite.fn_listino_versione_alla_data](/dbzero/vendite/funzioni/fn_listino_versione_alla_data).
+
+---
+
+### Come si indica il documento
+
+Col codice della sorgente in `config.sorgenti`: `CONTRATTO` o `OFFERTA_COMMERCIALE`. Un altro valore è un errore di chi chiama.
+
+Un documento che non c'è, o che chi chiede non vede, non dà nessuna riga: la funzione legge col perimetro di chi la chiama.
+
+---
+
+### Codici errore
+
+* `E_DOC_TIPO_NON_GESTITO` — il tipo di documento non è uno dei due.
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-listino-versione-in-vigore-v1.sql` — la versione operativa viene dalla sede unica.
+* `db/pgtap/vendite/test-grammatica-eccezioni-codice-sorgente-v1.sql` — il documento si indica col codice della sorgente.
+* `db/pgtap/vendite/test-righe-esclusione-solo-non-si-vende-v1.sql` — le regole delle righe che la leggono.
+
+---
+
+### Note di migrazione
+
+* 2026-10-04 — nasce: la stessa domanda era scritta in quattro funzioni, e portare le regole del contratto sull'offerta le avrebbe
+  raddoppiate.
 
 ---
 

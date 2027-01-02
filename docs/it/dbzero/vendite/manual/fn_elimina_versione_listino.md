@@ -1,39 +1,80 @@
-## 📘 Documentazione Concettuale – Funzione `vendite.fn_elimina_versione_listino(p_versione_id)`
+## 📘 Documentazione Concettuale – Funzione `vendite.fn_elimina_versione_listino`
 
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-> [script.fn_check_versione_listino_eliminabile](/dbzero/script/funzioni/fn_check_versione_listino_eliminabile) ·
-> [vendite.vw_listini_versioni_azioni](/dbzero/vendite/views/vw_listini_versioni_azioni) ·
-> [vendite.fn_attiva_versione_listino](/dbzero/vendite/funzioni/fn_attiva_versione_listino)
+> Approfondimento tabelle:
+>
+> * [vendite.listini_versioni](/dbzero/vendite/tabelle/listini_versioni) — la versione che si elimina
+>
+> Approfondimento viste:
+>
+> * [vendite.vw_listini_versioni_azioni](/dbzero/vendite/views/vw_listini_versioni_azioni) — perché «Elimina» è spento
+>
+> Approfondimento funzioni:
+>
+> * [script.fn_check_versione_listino_eliminabile](/dbzero/script/funzioni/fn_check_versione_listino_eliminabile) — che cosa vieta l'eliminazione
+> * [vendite.trgfn_listini_versioni_guard_per_stato](/dbzero/vendite/funzioni/trgfn_listini_versioni_guard_per_stato) — la stessa regola, per chi cancella a mano
+>
+> Guide:
+>
+> * [Gestione listini](/guide/gestione-listini) — che cosa si cambia in ogni stato
 
-### 🎯 Scopo
-(28-10-2026 — brief `brief-modello-documento-vendita` §16.11, opzione a; rivisto il 1-11-2026)
+---
 
-**Il verbo dell'eliminazione di una versione di listino.** Elimina una versione in bozza con i
-suoi prezzi (righe e componenti dei compositi) e i suoi kit, in una sola transazione. Prende il posto dei tre
-DELETE che il backend faceva da sé.
+### 🎯 Scopo Principale
 
-### Il percorso
-
-1. La versione, bloccata per la durata dell'operazione: chi intanto la cita o le aggiunge righe
-   aspetta. Non trovata o fuori perimetro: `E_VENDITE_LISTINO_VERSIONE_NOT_FOUND`.
-2. Prima ciò che vieta: il primo motivo di
-   [`script.fn_check_versione_listino_eliminabile`](/dbzero/script/funzioni/fn_check_versione_listino_eliminabile)
-   (non in bozza; usata da un documento), lo stesso che il pulsante «Elimina» mostra.
-3. Kit ([`vendite.listini_kit`](/dbzero/vendite/manual/listini_kit)), componenti, righe, versione.
+È il verbo «Elimina» di una versione di listino: cancella una versione in bozza con tutto ciò che contiene, in una sola transazione.
 
 Restituisce la versione e quante righe e quanti componenti ha cancellato.
 
-### Regole
+---
 
-* Gira con i permessi di chi la chiama (`SECURITY INVOKER`): vede e cancella solo nel suo
-  perimetro. Il permesso d'area lo chiede il backend.
-* I guard delle quattro tabelle restano la difesa di chi scrive a mano: tutti accettano il DELETE in
-  bozza e lo rifiutano fuori.
+### Il percorso
 
-### 🧪 Il presidio
+1. **La versione**, bloccata per tutta l'operazione: chi intanto la cita o le aggiunge righe aspetta. Non trovata o fuori perimetro:
+   `E_VENDITE_LISTINO_VERSIONE_NOT_FOUND`.
+2. **Ciò che vieta**, prima di toccare i prezzi: il primo motivo della stessa regola che il pulsante mostra. La versione non è in bozza, oppure
+   un documento la usa.
+3. **La cancellazione**, dal basso: kit, componenti, righe, versione.
 
-`db/pgtap/vendite/test-fn-elimina-versione-listino-v1.sql`.
+---
+
+### ⭐ Solo una bozza, e solo se nessuno la usa
+
+Una versione attivata ha dato prezzi: è storia, e si chiude con la fine. Una bozza può comunque essere citata da un documento, e allora resta.
+Righe, componenti e kit della versione non la trattengono: se ne vanno con lei.
+
+---
+
+### Permessi
+
+Gira coi permessi di chi la chiama: vede e cancella solo nel suo perimetro. Il permesso d'area lo chiede il backend.
+
+I guard delle quattro tabelle restano la difesa contro chi cancella a mano: tutti lasciano cancellare in bozza e rifiutano fuori.
+
+---
+
+### Codici errore
+
+* `E_VENDITE_CHIAMATA_NON_VALIDA` — manca la versione.
+* `E_VENDITE_LISTINO_VERSIONE_NOT_FOUND` — non c'è, o è fuori perimetro.
+* `E_LISTINO_VERSIONE_NON_ELIMINABILE` — non è in bozza.
+* `E_LISTINO_VERSIONE_CITATA` — un documento la usa.
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-fn-elimina-versione-listino-v1.sql` — l'eliminazione e i suoi rifiuti.
+* `db/pgtap/vendite/test-listino-kit-e-periodicita-v1.sql` — la bozza se ne va coi suoi kit.
+
+---
+
+### Note di migrazione
+
+* 2026-10-28 — nasce al posto delle tre cancellazioni che il backend faceva da sé.
 
 ---
 

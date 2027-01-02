@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_diagnostica_gruppi_fatturabili`
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
 > 👀 **Vedi anche**
 >
@@ -104,6 +104,14 @@ saprebbe distinguere «chiave ignota» da «chiave mai chiesta».
 
 Le chiavi in ingresso si ripuliscono dagli spazi, come fa `vendite.fn_build_gruppo_fatturabile_key`:
 una chiave con spazi in coda non combacerebbe mai, e filtrerebbe zero righe senza dirlo.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+* **Gli spazi li toglie solo la diagnosi.** La corsia, la scoperta delle commesse, l'emissione e la selezione
+  confrontano la chiave così com'è: con uno spazio in più la corsia non offre niente, e la diagnosi risponde
+  «pronta» (CO-13).
 
 ---
 

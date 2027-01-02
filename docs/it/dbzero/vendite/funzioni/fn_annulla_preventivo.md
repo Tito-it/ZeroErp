@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/vendite/manual/fn_annulla_preventivo.md" %}
 # ⚙️ Funzione `fn_annulla_preventivo`
 
 ```sql

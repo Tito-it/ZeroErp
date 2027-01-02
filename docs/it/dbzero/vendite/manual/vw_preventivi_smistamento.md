@@ -1,55 +1,68 @@
 ## 📘 Documentazione Concettuale – Vista `vendite.vw_preventivi_smistamento`
 
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-[vw_preventivi_smistamento_righe](vw_preventivi_smistamento_righe.md) (dettaglio per riga)
-> [vendite.fn_preventivo_ha_residuo_ordine](/dbzero/vendite/funzioni/fn_preventivo_ha_residuo_ordine)
-> [vendite.fn_preventivo_ha_residuo_commessa](/dbzero/vendite/funzioni/fn_preventivo_ha_residuo_commessa)
+> Approfondimento viste:
+>
+> * [vendite.vw_preventivi_smistamento_righe](/dbzero/vendite/views/vw_preventivi_smistamento_righe) — riga per riga: da lì vengono i conti
+>
+> Approfondimento funzioni:
+>
+> * [vendite.fn_preventivo_proietta_stato_smistamento](/dbzero/vendite/funzioni/fn_preventivo_proietta_stato_smistamento) — chi decide davvero quando il preventivo è evaso
+>
+> Guide:
+>
+> * [Gestione preventivi](/guide/gestione-preventivi) — lo smistamento e il pannello
 
 ---
+
 ### 🎯 Scopo Principale
-Aggregata per preventivo della vista righe smistamento: **contatori per ramo**
-per badge e progress della UI. Sostituisce `vw_preventivi_stato_fatturazione`
-(rename + rework natura-aware, 2026-06-12).
+
+Conta, per ogni preventivo, a che punto è lo smistamento delle sue righe: quante sono merce e quante servizi, quante sono andate in un ordine
+o in commessa, quante restano.
+
+Serve al pannello dello smistamento, per l'avanzamento «quante smistate su quante».
 
 ---
 
-### Contatori
+### Che cosa si conta
 
-| Campo | Descrizione |
-|-------|-------------|
-| `righe_totali` | Righe attive del preventivo |
-| `righe_merce` | Righe con destinazione effettiva `ORDINE` |
-| `righe_servizi` | Righe con destinazione effettiva `COMMESSA` (incluse le pregresse a natura NULL) |
-| `righe_a_ordine` | Righe smistate al ramo ordine |
-| `righe_in_commessa` | Righe emesse in commessa (progressivo: include emesse AF e fatturate) |
-| `righe_emesse_af` | Righe emesse come attivita' fatturabili (progressivo: include fatturate) |
-| `righe_fatturate` | Righe con fattura generata |
-| `righe_residue` | Righe non smistate su **alcun ramo** — alimenta il progress "X/Y smistate → EVASO" del pannello (gate D6) |
-
-I contatori del ramo commessa mantengono la semantica progressiva dei vecchi
-flag (fatturata ⊂ emessa ⊂ in commessa).
+* Solo le righe **attive**.
+* Merce e servizi si distinguono dalla destinazione della riga. Una riga senza natura conta fra i servizi.
+* Ogni riga ha un solo stato di smistamento, quello della vista delle righe.
 
 ---
 
-### Esempio d'uso
+### ⚠️ I conti del ramo commessa si contengono
 
-```sql
--- Badge "X/Y smistate" per il pannello
-SELECT preventivo_numero,
-       righe_totali - righe_residue AS smistate,
-       righe_totali
-  FROM vendite.vw_preventivi_smistamento
- WHERE preventivo_id = 42;
-```
+Una riga fatturata conta anche fra le emesse, e una emessa anche fra quelle in commessa. Ogni numero risponde a «quante sono arrivate almeno
+fin qui»: **non si sommano** fra loro.
+
+Le righe andate in un ordine hanno un conto solo: la loro fatturazione segue l'ordine e la bolla.
 
 ---
 
-### Note operative
+### ⚠️ Che cosa oggi non copre
 
-* `security_invoker = on` (policy RLS).
-* `righe_residue = 0` e' la condizione "tutte le righe smistate", coerente con
-  il passaggio a `EVASO` del DB (`vendite.fn_preventivo_proietta_stato_smistamento`,
-  che usa le due fn `fn_preventivo_ha_residuo_*`; fino al 2026-10-12 lo faceva il
-  backend dopo l'invio in commessa).
-* Test: `db/pgtap/vendite/test-vw-preventivi-smistamento-v1.sql`.
+* **Zero righe residue non è la stessa domanda di «preventivo evaso».** Qui è residua ogni riga attiva che non è in un ordine né in commessa.
+  Lo stato del preventivo si decide invece sulle righe che si possono ancora smistare, e fra i servizi quelle con quantità o prezzo negativo
+  non ci sono. Con una riga così il preventivo diventa evaso e il pannello mostra ancora una riga residua, che non si chiuderà mai (PR-7).
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-vw-preventivi-smistamento-v1.sql` — i contatori per ramo e il residuo.
+* `db/pgtap/rls/test-rls-viste-security-invoker.sql` — il perimetro di chi legge.
+
+---
+
+### Note di migrazione
+
+* 2026-06-12 — prende il posto di `vw_preventivi_stato_fatturazione`, con la distinzione fra merce e servizi.
+
+---
+
+{% include-markdown "signature-core.md" %}

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_split_gruppo_fatturabile_key`
 
-> **Ultimo aggiornamento**: 26 dicembre 2026
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
 > 👀 **Vedi anche**
 >
@@ -69,8 +69,9 @@ sparsa.
 
 ### Regole
 
-* ⛔ **Non solleva mai.** La chiama una lista: una chiave storta deve produrre un ripiego, non una
-  lista rotta. Torna **sempre una riga**, con tre `NULL` quando non riconosce la forma;
+* ⛔ **Una chiave storta non è un errore.** La chiama una lista: deve produrre un ripiego, non una
+  lista rotta. Torna **sempre una riga**, con tre `NULL` quando non riconosce la forma. C'è
+  un'eccezione, qui sotto;
 * ⚠️ il resto della chiave dopo il primo `:` si prende per intero: una chiave malformata con un
   secondo `:` non viene **troncata in silenzio**, perché un troncamento silenzioso è peggio di un
   ripiego dichiarato;
@@ -90,6 +91,14 @@ annullato o uscito dal giro: la risoluzione si svuoterebbe **proprio dopo** — 
 si legge dopo.
 
 ⭐ Spacchettare la chiave dipende solo dal **documento**, che resta.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+* **Una chiave `MAN:` con un numero fuori misura solleva un errore** invece di dare il ripiego: la
+  funzione controlla che siano solo cifre, non che il numero stia in un identificativo. Lo stesso
+  vale per chi la chiama (CO-12).
 
 ---
 

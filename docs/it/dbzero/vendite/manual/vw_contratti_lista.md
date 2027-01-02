@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Vista `vendite.vw_contratti_lista`
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
 > 👀 **Vedi anche**
 >
@@ -14,7 +14,7 @@
 >
 > * [pratiche.fn_pratica_del_documento](/dbzero/pratiche/funzioni/fn_pratica_del_documento) — la pratica del contratto
 > * [vendite.fn_documento_lineage_sintesi](/dbzero/vendite/funzioni/fn_documento_lineage_sintesi) — frontiera e transito, per le righe della pagina
-> * [vendite.trgfn_contratti_set_categoria_cliente_snapshot](/dbzero/vendite/funzioni/trgfn_contratti_set_categoria_cliente_snapshot) — la categoria congelata
+> * [vendite.trgfn_contratti_set_categoria_cliente_snapshot](/dbzero/vendite/funzioni/trgfn_contratti_set_categoria_cliente_snapshot) — la categoria copiata alla nascita
 
 ---
 
@@ -45,8 +45,8 @@ non i dati.*
 
 `categoria_cliente_id_snapshot` e le due colonne derivate (`categoria_cliente_snapshot_codice`,
 `..._descrizione`) vengono dallo **snapshot preso sul contratto**, non dal billing account di oggi.
-Lo mantiene `trgfn_contratti_set_categoria_cliente_snapshot`, che lo riempie alla creazione e lo
-congela fuori da `DRAFT`.
+Lo riempie `trgfn_contratti_set_categoria_cliente_snapshot` alla creazione; fuori dalla bozza lo ferma
+il lucchetto della testata.
 
 ⚠️ Se il cliente viene riclassificato dopo la firma, questa lista continua a mostrare la categoria
 **del contratto** — ed è il dato corretto per un contratto. La categoria attuale del cliente sta in

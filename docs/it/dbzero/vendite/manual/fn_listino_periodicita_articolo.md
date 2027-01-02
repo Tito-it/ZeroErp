@@ -1,40 +1,71 @@
-## 📘 Documentazione Concettuale – Funzione `vendite.fn_listino_periodicita_articolo(p_listino_versione_id, p_articolo_id)`
+## 📘 Documentazione Concettuale – Funzione `vendite.fn_listino_periodicita_articolo`
 
-> **Ultimo aggiornamento**: 16 dicembre 2026
-
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-> [vendite.listini_kit](/dbzero/vendite/manual/listini_kit) ·
-> [vendite.listini_righe](/dbzero/vendite/manual/listini_righe) ·
-> [vendite.fn_contratti_addebiti_maturati](/dbzero/vendite/manual/fn_contratti_addebiti_maturati)
+> Approfondimento tabelle:
+>
+> * [vendite.listini_kit](/dbzero/vendite/tabelle/listini_kit) — la periodicità di un kit
+> * [vendite.listini_righe](/dbzero/vendite/tabelle/listini_righe) — la periodicità di un articolo semplice
+>
+> Approfondimento funzioni:
+>
+> * [vendite.fn_listino_quote_fisse](/dbzero/vendite/funzioni/fn_listino_quote_fisse) — il ritmo di ogni quota fissa
+> * [vendite.fn_contratti_addebiti_maturati_con_provenienza](/dbzero/vendite/funzioni/fn_contratti_addebiti_maturati_con_provenienza) — gli addebiti dei contratti
+> * [script.trgfn_righe_default_periodicita_da_listino](/dbzero/script/funzioni/trgfn_righe_default_periodicita_da_listino) — la proposta su una riga a canone
+> * [vendite.fn_documento_righe_preview](/dbzero/vendite/funzioni/fn_documento_righe_preview) — la proposta di «Aderisci»
+> * [vendite.fn_prezzo_listino_a_periodicita](/dbzero/vendite/funzioni/fn_prezzo_listino_a_periodicita) — la conversione del prezzo
+> * [script.fn_check_versione_listino_attivabile](/dbzero/script/funzioni/fn_check_versione_listino_attivabile) — la quota fissa senza periodicità
+> * [vendite.fn_articolo_quota_fissa_a_canone](/dbzero/vendite/funzioni/fn_articolo_quota_fissa_a_canone) — quando la periodicità è dovuta
+>
+> Guide:
+>
+> * [Gestione listini](/guide/gestione-listini) — la periodicità sul listino
+> * [Gestione contratti](/guide/gestione-contratti) — il canone
 
-### 🎯 Scopo
-(31-10-2026 — brief `brief-db-contratto-righe-periodiche-in-commessa` §7.7, L12, D-2-bis)
+---
 
-**La periodicità con cui un articolo si addebita su una versione di listino.** Per un kit quella
-di [`vendite.listini_kit`](/dbzero/vendite/manual/listini_kit); per gli altri quella della riga di
-listino attiva. Fra due righe sullo stesso articolo, la prima che ha la periodicità. `NULL` =
-nessuna periodicità su quel listino.
+### 🎯 Scopo Principale
 
-### Perché una funzione
+Dice la periodicità con cui un articolo si addebita su una versione di listino, che sia un kit o un articolo semplice. Se il listino non la dice,
+non risponde niente.
 
-È la **sede unica** (regola del 2). Prima della tabella dei kit la periodicità si leggeva dalla
-riga di listino in due posti, il default della riga a canone e il lister dei canoni; con i kit
-le copie sarebbero diventate due regole. Ritirate nello stesso giro.
+---
 
-| Chi la legge | Per che cosa |
-| --- | --- |
-| [`script.trgfn_righe_default_periodicita_da_listino`](/dbzero/script/funzioni/trgfn_righe_default_periodicita_da_listino) | la periodicità proposta a una riga a canone senza indicazione (l'adesione) |
-| [`vendite.fn_contratti_addebiti_maturati`](/dbzero/vendite/manual/fn_contratti_addebiti_maturati) | il ritmo di una quota fissa del listino, riga o kit |
-| [`vendite.fn_documento_righe_preview`](/dbzero/vendite/manual/fn_documento_righe_preview) | la proposta di «Aderisci» sulla riga del listino |
-| [`vendite.fn_prezzo_listino_a_periodicita`](/dbzero/vendite/manual/fn_prezzo_listino_a_periodicita) | il periodo a cui vale il prezzo del listino, da convertire |
-| [`script.fn_check_versione_listino_attivabile`](/dbzero/script/manual/fn_check_versione_listino_attivabile) | il motivo 3: una quota fissa a canone senza periodicità |
+### Dove la trova
 
-### Regole
+* Per un **kit**, nella sua riga di `vendite.listini_kit`.
+* Per gli altri, sulla **riga di listino** accesa. Se l'articolo ha più righe, in unità diverse, vale la prima che ha la periodicità.
 
-* `STABLE`, `SECURITY INVOKER`: legge sotto la sicurezza per riga di chi chiede.
-* Non dice se l'articolo deve avere la periodicità: lo dice
-  [`vendite.fn_articolo_quota_fissa_a_canone`](/dbzero/vendite/manual/fn_articolo_quota_fissa_a_canone).
+---
+
+### ⭐ Una sede sola, perché i posti sono due
+
+La periodicità serve a cose diverse: il ritmo di una quota fissa, la proposta a chi aderisce, il periodo a cui vale il prezzo da convertire, il
+controllo all'attivazione della versione. Se ognuno la leggesse da sé, qualcuno si dimenticherebbe dei kit, e un kit di quota fissa non si
+addebiterebbe.
+
+---
+
+### Che cosa non dice
+
+Non dice se l'articolo **deve** avere una periodicità: lo dice `vendite.fn_articolo_quota_fissa_a_canone`. Non guarda se la versione è in vigore:
+la sceglie chi chiama.
+
+Legge col perimetro di chi chiede.
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-listino-kit-e-periodicita-v1.sql` — il kit dalla sua riga, la quota dalla riga di listino, l'attivazione fermata.
+
+---
+
+### Note di migrazione
+
+* 2026-10-31 — nasce con la tabella dei kit; prima la periodicità si leggeva in due posti, e solo dalla riga di listino.
 
 ---
 

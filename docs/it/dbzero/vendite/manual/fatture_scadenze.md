@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `vendite.fatture_scadenze`
 
-> **Ultimo aggiornamento**: 15 dicembre 2026
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
 > 👀 **Vedi anche**
 >
@@ -55,6 +55,8 @@ non esiste.
 ricalcolato. Rieseguire ricostruisce lo stesso piano invece di sommarcisi. La cancellazione precede i casi a base
 zero, e questo è voluto: una fattura diventata **interamente coperta da acconti** deve *perdere* le rate che aveva,
 non tenersele senza che nessuno lo dica.
+
+⛔ Una rata a cui punta un incasso non si toglie: il piano di quella fattura non si rifà.
 
 ---
 
@@ -128,8 +130,8 @@ testata.
 
 ### 🔒 Il piano si congela col documento
 
-Un trigger di guard impedisce di inserire, modificare o cancellare le rate di una fattura che ha superato DRAFT ed
-EMESSA: da lì in poi il documento è una fotografia fiscale e il suo piano rate è quello. La cancellazione in cascata
+Un trigger di guard impedisce di inserire, modificare o cancellare le rate di una fattura congelata
+(`config.stati_doc_fiscale.congela_fiscale`): da lì in poi il documento è una fotografia fiscale e il suo piano rate è quello. La cancellazione in cascata
 dalla testata resta ammessa: senza quel ramo una fattura congelata non sarebbe più cancellabile. Il generatore
 intercetta il caso prima, con `E_SCADENZE_FATTURA_BLOCCATA`, così l'errore dice la ragione invece di presentarsi
 come una violazione di trigger a metà giro.
@@ -170,7 +172,8 @@ Li solleva l'unico scrittore, `vendite.fn_genera_scadenze_fattura`:
 * `E_SCADENZE_BASE_NON_PRONTA`: il totale da pagare non è ancora calcolato;
 * `E_SCADENZE_TERMINE_MANCANTE`: la fattura non ha un termine di pagamento;
 * `E_SCADENZE_TERMINE_INVALIDO`: il termine non descrive un piano generabile;
-* `E_SCADENZE_FATTURA_BLOCCATA`: la fattura ha superato la soglia oltre la quale il piano è congelato.
+* `E_SCADENZE_FATTURA_BLOCCATA`: la fattura ha superato la soglia oltre la quale il piano è congelato;
+* `E_SCADENZE_RATE_IMPEGNATE`: una rata ha già un incasso, registrato o in distinta, e il piano non si rifà.
 
 L'avviso sul totale negativo, `W_SCADENZE_TOTALE_NEGATIVO`, non è un errore: si scrive nel registro della fattura e
 il giro prosegue.

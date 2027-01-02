@@ -1,58 +1,51 @@
 ## 📘 Documentazione Concettuale – Tabella `vendite.articoli_gruppi`
 
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-Approfondimenti tabelle:
+> Approfondimento tabelle:
 >
-[vendite.articoli](/dbzero/vendite/tabelle/articoli)
-> [vendite.articoli_spesa](/dbzero/vendite/tabelle/articoli_spesa)
-> [vendite.articoli_tipologie](/dbzero/vendite/tabelle/articoli_tipologie)
-
-La tabella **`vendite.articoli_gruppi`** gestisce la classificazione di **livello superiore** degli articoli.
-Ogni gruppo rappresenta un insieme logico di articoli con finalità di catalogazione, controllo gestionale, reporting e totalizzazione nei documenti di vendita e fatturazione.
+> * [catalogo.articoli](/dbzero/catalogo/tabelle/articoli) — gli articoli, ognuno col suo gruppo
+> * [vendite.articoli_tipologie](/dbzero/vendite/tabelle/articoli_tipologie) — il tipo di voce, un altro modo di raggruppare
+> * [vendite.articoli_spesa](/dbzero/vendite/tabelle/articoli_spesa) — la voce di spesa
+> * [anagrafiche.soggetti_titoli_iva_ambiti](/dbzero/anagrafiche/tabelle/soggetti_titoli_iva_ambiti) — a quali articoli si applica un titolo IVA
+>
+> Guide:
+>
+> * [Il risolutore IVA di riga](/guide/iva-risolutore-di-riga) — dove il gruppo decide il codice IVA
 
 ---
+
 ### 🎯 Scopo Principale
-(latest review 13-01-26)
-* Consentire la **classificazione gerarchica** degli articoli in gruppi omogenei.
-* Facilitare **statistiche e analisi di vendita** per categoria.
-* Supportare **criteri di stampa e raggruppamento** nei documenti fiscali e gestionali.
-* In modo pratico il gruppo può rappresentare un totalizzatore simile a quello di conto contabile. 
+
+Il catalogo dei gruppi di voce: la classificazione più ampia di un articolo. Si può leggere come un totalizzatore, simile a un conto
+contabile: imposte, addizionali, bolli, e così via.
 
 ---
 
-### Vincoli e Logiche Aziendali
+### ⭐ Dove il gruppo decide qualcosa
 
-* **Unicità**: ogni gruppo ha un `codice` univoco.
-* **Obbligatorietà**: `descrizione` deve sempre essere valorizzata.
-* **Attivazione**: il flag `attivo` consente di marcare i gruppi obsoleti senza eliminarli.
-* **Audit automatico**: i campi `user_insert`, `user_update`, `data_insert`, `data_update` vengono gestiti automaticamente.
+Un titolo IVA di un cliente, come un'esenzione o un'aliquota agevolata, può valere solo per una parte degli articoli, e uno dei modi di
+delimitarlo è il gruppo di voce. Spostare un articolo da un gruppo all'altro può quindi **cambiare il codice IVA** delle sue righe per i
+clienti che hanno quel titolo.
 
----
-
-### Relazioni e Indici
-
-* **Indice univoco**: `uq_articoli_gruppi_codice` garantisce l’unicità del codice.
-* **Relazioni**: utilizzata come riferimento in `vendite.articoli` per la classificazione.
+Per il resto il gruppo è una classificazione: si vede sulla scheda dell'articolo, e nessuna stampa o fattura totalizza per gruppo.
 
 ---
 
-### Trigger Associati
+### Tre classificazioni indipendenti
 
-* **`trg_upd_articoli_gruppi_audit_data_user`**
-
-  * **Quando**: `BEFORE UPDATE`
-  * **Cosa**: aggiorna in automatico `data_update` e `user_update` tramite la funzione generica `script.trgfn_audit_data_user_generic()`.
+Gruppo, tipo di voce e voce di spesa sono tre modi diversi di raggruppare gli stessi articoli. Non sono livelli uno dentro l'altro: un
+articolo li porta tutti e tre, e sceglierne uno non limita gli altri.
 
 ---
 
-### Vantaggi Operativi
+### Un gruppo in uso non si spegne
 
-* **Gestione flessibile**: possibilità di attivare/disattivare gruppi senza perdita dati.
-* **Supporto analitico**: agevola la produzione di report per categorie merceologiche.
-* **Allineamento documentale**: semplifica la stampa di riepiloghi e la totalizzazione di righe di fattura. Se impostato correttamente può essere usato per riscontri contabili.
-* **Governance**: garantisce consistenza e integrità logica sugli articoli.
+Si spegne un gruppo che non serve più, senza cancellarlo. Finché un articolo attivo o l'ambito di un titolo IVA lo usa, lo spegnimento è
+rifiutato. Il codice è unico, e si scrive in maiuscolo.
 
 ---
 
-> **“I gruppi articoli costituiscono il primo livello di classificazione, abilitando una visione aggregata e coerente delle vendite.”**
+{% include-markdown "signature-core.md" %}

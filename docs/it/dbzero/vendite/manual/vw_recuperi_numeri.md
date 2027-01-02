@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Vista `vendite.vw_recuperi_numeri`
 
-> **Ultimo aggiornamento**: 24 dicembre 2026
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
 > 👀 **Vedi anche**
 >
@@ -41,7 +41,7 @@ prima si ritroverebbe solo interrogando il database.
 | `registro_id`, `registro_codice`, `registro_descrizione` | il registro di numerazione |
 | `contatore_anno`, `serie` | il contatore chiesto. L'anno è 0 quando il registro numera senza azzerare; la serie è vuota quando il registro non ne ha |
 | `numero_da`, `numero_a` | la coda liberata **su quel contatore** |
-| `fatture_liberate`, `lotti_riaperti` | quante fatture e quanti lotti sono tornati in bozza, **su tutti i contatori** che il recupero ha toccato |
+| `fatture_liberate`, `lotti_riaperti` | quante fatture hanno perso il numero e quanti lotti le contenevano, **su tutti i contatori** che il recupero ha toccato |
 | `motivo` | il motivo scritto da chi ha confermato |
 | `auth_user_id`, `utente` | chi ha confermato, col suo nome utente |
 | `avvisi_accettati`, `plafond_movimenti_cancellati` | quanti avvisi erano mostrati alla conferma, e quanti movimenti di plafond sono stati cancellati |
@@ -53,6 +53,9 @@ prima si ritroverebbe solo interrogando il database.
 Un recupero si chiede su un contatore, ma libera lotti interi, e un lotto numera su più registri e serie. Per questo
 le fatture liberate possono essere più di quelle fra `numero_da` e `numero_a`: le altre stavano su altri contatori
 dello stesso insieme. Il dettaglio, fattura per fattura, è in `vendite.recuperi_numeri_fatture`.
+
+⚠️ Si contano solo le fatture che avevano un numero. In un lotto fermo a metà tornano in bozza anche quelle che non
+l'avevano ancora preso: non hanno liberato niente, e non sono contate.
 
 ---
 
@@ -71,3 +74,7 @@ nell'elenco e `utente` è vuoto.
 * Non espone le tre fotografie dell'atto (contatori prima e dopo, avvisi, movimenti di plafond): di avvisi e
   movimenti dà il numero. Chi le vuole per intero legge `vendite.recuperi_numeri`.
 * Si legge soltanto. La traccia la scrive il verbo del recupero, e nessuno la modifica.
+
+---
+
+{% include-markdown "signature-core.md" %}

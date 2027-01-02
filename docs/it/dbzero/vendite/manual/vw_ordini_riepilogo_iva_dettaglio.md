@@ -1,91 +1,78 @@
 ## 📘 Documentazione Concettuale – Vista `vendite.vw_ordini_riepilogo_iva_dettaglio`
 
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-Approfondimento tabelle:
-> [vendite.ordini](/dbzero/vendite/tabelle/ordini)
-> [vendite.ordini_righe](/dbzero/vendite/tabelle/ordini_righe)
-> [config.iva](/dbzero/config/tabelle/iva)
+> Approfondimento tabelle:
 >
-Approfondimento viste e funzioni:
-> [vendite.vw_ordini_righe_iva_base](/dbzero/vendite/views/vw_ordini_righe_iva_base)
-> [vendite.fn_ricalcola_totali_ordine](/dbzero/vendite/funzioni/fn_ricalcola_totali_ordine)
-> [config.fn_get_aliquota_iva](/dbzero/config/funzioni/fn_get_aliquota_iva)
+> * [vendite.ordini](/dbzero/vendite/tabelle/ordini) — l'ordine, che ne porta i totali
+> * [config.iva](/dbzero/config/tabelle/iva) — i codici IVA
+>
+> Approfondimento viste:
+>
+> * [vendite.vw_ordini_righe_iva_base](/dbzero/vendite/views/vw_ordini_righe_iva_base) — le righe che somma
+> * [vendite.vw_preventivi_riepilogo_iva_dettaglio](/dbzero/vendite/views/vw_preventivi_riepilogo_iva_dettaglio) — il riepilogo del preventivo, che è congelato
+> * [vendite.vw_ddt_riepilogo_iva_dettaglio](/dbzero/vendite/views/vw_ddt_riepilogo_iva_dettaglio) — il riepilogo della bolla
+>
+> Approfondimento funzioni:
+>
+> * [vendite.fn_ricalcola_totali_ordine](/dbzero/vendite/funzioni/fn_ricalcola_totali_ordine) — ne fa i totali di testata
+> * [script.fn_esigibilita_iva_documento](/dbzero/script/funzioni/fn_esigibilita_iva_documento) — esigibilità e scissione dei pagamenti
 
 ---
 
 ### 🎯 Scopo Principale
 
-(latest review 05-06-2026)
+Il riepilogo IVA di un ordine: una riga per codice IVA e aliquota, con imponibile, imposta, arrotondamento e totale.
 
-`vendite.vw_ordini_riepilogo_iva_dettaglio` espone il riepilogo IVA derivato di
-un ordine vendita. E' la sorgente DB da leggere per il breakdown per aliquota
-nel backend, nel drawer e nella stampa ordine.
-
-Replica la logica fiscalmente corretta gia' adottata sui preventivi:
-**si sommano prima gli imponibili della stessa aliquota e poi si applica
-l'IVA sul totale aggregato**. Non si sommano imposte calcolate riga per riga.
+È ciò che mostrano il dettaglio dell'ordine e la stampa, ed è da qui che vengono i totali di testata. Un ordine senza righe attive non ha riepilogo.
 
 ---
 
-### Algoritmo
+### Si calcola ogni volta
 
-1. Legge `vendite.vw_ordini_righe_iva_base`.
-2. Aggrega per:
+Se cambia una riga, il riepilogo cambia con lei. Sulla testata restano scritti solo i totali. Il preventivo invece congela il suo, perché è un'offerta e deve restare confrontabile nel tempo; l'ordine è un documento di lavoro.
 
-   ```text
-   ordine_id, iva_id, aliquota_effettiva
-   ```
-
-3. Calcola:
-
-   ```sql
-   imponibile = ROUND(SUM(imponibile_riga_full), 2)
-   imposta    = ROUND(imponibile * COALESCE(aliquota_effettiva, 0) / 100, 2)
-   ```
-
-4. Espone `totale_riga = imponibile + imposta`.
-5. Espone `arrotondamento = imponibile_full - ROUND(imponibile_full, 2)` per
-   tracciabilita' dello scarto da full precision.
+Non c'è un id: una riga si riconosce da ordine, codice IVA e aliquota.
 
 ---
 
-### Shape
+### Si arrotonda una volta sola, alla fine
 
-La vista non espone un `id` tecnico: il riepilogo e' derivato e la chiave logica
-e' la combinazione `ordine_id + iva_id + aliquota_effettiva`.
+1. Si sommano gli imponibili pieni delle righe con lo stesso codice IVA e la stessa aliquota.
+2. Si arrotonda la **somma** a due decimali. Lo scarto non si butta: sta in `arrotondamento`, e il totale pieno resta ricostruibile.
+3. L'imposta si calcola sull'imponibile già arrotondato.
 
-| Campo | Descrizione |
-| --- | --- |
-| `ordine_id` | Ordine vendita |
-| `iva_id`, `iva_codice`, `iva_descrizione` | Codice IVA e descrizioni da `config.iva` |
-| `iva_aliquota` | Aliquota effettiva usata per il calcolo |
-| `natura_id`, `natura_codice` | Sempre `NULL` per ordini |
-| `esigibilita`, `split_payment` | Dal 2026-10-01 (D-4): per codice IVA da [script.fn_esigibilita_iva_documento](/dbzero/script/funzioni/fn_esigibilita_iva_documento), con emittente e cliente dell'ordine — la stessa regola delle righe di fattura, calcolata al momento. Senza cliente: `NULL` |
-| `imponibile` | Imponibile aggregato e arrotondato a 2 decimali |
-| `imposta` | IVA calcolata sull'imponibile aggregato |
-| `arrotondamento` | Differenza tra full precision e imponibile arrotondato |
-| `totale_riga` | `imponibile + imposta` |
+Arrotondare riga per riga accumulerebbe l'errore. La regola è la stessa su tutti i documenti, e un test controlla che non si separino.
+
+⚠️ Un'aliquota che non si conosce dà **imposta zero**, non un errore. Il perché va cercato nella vista di base.
 
 ---
 
-### Differenza rispetto ai preventivi
+### Natura, esigibilità e scissione
 
-I preventivi persistono il riepilogo IVA in una tabella fisica
-(`preventivi_riepiloghi_iva`). Gli ordini non hanno questo requisito: il
-riepilogo resta live in vista, mentre i soli totali aggregati vengono
-persistiti in `vendite.ordini` da `fn_ricalcola_totali_ordine`.
+* La **natura** è sempre vuota: nasce col documento fiscale. Le colonne ci sono perché la forma sia la stessa degli altri riepiloghi.
+* **Esigibilità** e **scissione dei pagamenti** escono per codice IVA, con l'azienda e il cliente dell'ordine, dalla stessa regola delle righe di fattura. Sono calcolate al momento.
 
 ---
 
-### Esempio
+### Chi vede che cosa
 
-```sql
-SELECT iva_codice, iva_aliquota, imponibile, imposta, totale_riga
-  FROM vendite.vw_ordini_riepilogo_iva_dettaglio
- WHERE ordine_id = 42
- ORDER BY iva_aliquota, iva_id;
-```
+Gira con i permessi di chi interroga: di un ordine fuori dal perimetro non mostra niente.
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-ordini-riepilogo-iva-totali.sql` — la somma per aliquota, i centesimi, i totali di testata.
+* `db/pgtap/vendite/test-riepilogo-iva-equivalenza-cross-doc.sql` — la stessa regola su tutti i documenti.
+
+---
+
+### Note di migrazione
+
+* 2026-10-01 — esigibilità e scissione non sono più sempre vuote (brief-db-esigibilita-iva-per-cassa-emittente).
 
 ---
 

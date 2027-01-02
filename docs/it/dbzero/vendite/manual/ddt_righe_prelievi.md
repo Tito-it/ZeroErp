@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `vendite.ddt_righe_prelievi`
 
-> **Ultimo aggiornamento**: 8 dicembre 2026
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
 > 👀 **Vedi anche**
 >
@@ -24,7 +24,7 @@
 > Approfondimento viste:
 >
 > * [dbops.vw_ddt_emessi_senza_scarico](/dbzero/dbops/views/vw_ddt_emessi_senza_scarico) — bolle emesse a cui manca lo scarico di un prelievo
-> * [dbops.vw_ddt_trasferimenti_consegnati_senza_arrivo](/dbzero/dbops/views/vw_ddt_trasferimenti_consegnati_senza_arrivo) — trasferimenti consegnati senza l'ubicazione di arrivo
+> * [dbops.vw_ddt_trasferimenti_consegnati_senza_arrivo](/dbzero/dbops/views/vw_ddt_trasferimenti_consegnati_senza_arrivo) — trasferimenti consegnati a cui manca l'arrivo di un prelievo
 
 ---
 
@@ -35,8 +35,9 @@ ubicazione. La riga è l'unità **commerciale** (prezzo, IVA, legame all'ordine,
 l'unità **fisica**. Trenta pezzi possono uscire venti dal lotto A e dieci dal lotto B: si scrivono due prelievi
 sulla stessa riga, invece di spezzare la riga e con lei il prezzo e il legame all'ordine.
 
-Il prelievo è la **sorgente del movimento di magazzino** (`DDT_VENDITA_PRELIEVO`): un prelievo, uno scarico. Una
-bolla di trasferimento ne genera due, l'uscita e l'arrivo, e l'arrivo usa `ubicazione_arrivo_id`.
+Da ogni prelievo nasce **un movimento di magazzino**: un prelievo, uno scarico. Il movimento dichiara come origine la bolla
+(`DDT_VENDITA`), e porta la riga e il prelievo come dettaglio. Una bolla di trasferimento ne genera due, l'uscita e l'arrivo, e
+l'arrivo usa `ubicazione_arrivo_id`.
 
 Per la merce semplice (niente lotto, seriale né ubicazioni) l'operatore non scrive prelievi: il verbo
 dell'emissione li crea da sé.
@@ -109,7 +110,7 @@ lucchetto non la apre.
 * 2026-09-28 — nasce col lotto 3 del magazzino (brief-db-magazzino-lotto-3-scarico-da-ddt, D-L3-b, D-L3-d, D-L3-f):
   la riga commerciale e il prelievo fisico si separano.
 * 2026-10-08 — la regola «solo in bozza, salvo l'arrivo» passa dal guard al building block
-  `vendite.trgfn_doc_righe_lock_fuori_bozza` (`20261008-92`, `-93`).
+  `vendite.trgfn_doc_righe_lock_fuori_bozza`.
 * 2026-12-08 — riga e componente entrano nel lucchetto delle colonne, col codice
   `E_DDT_PRELIEVO_RIGA_IMMUTABILE`; il guard tiene la sola regola del kit, in `a10`
   (brief-db-immutabilita-parla-per-prima, giro 4b).

@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/vendite/manual/fn_ordine_proietta_stato_evasione.md" %}
 # ⚙️ Funzione `fn_ordine_proietta_stato_evasione`
 
 ```sql

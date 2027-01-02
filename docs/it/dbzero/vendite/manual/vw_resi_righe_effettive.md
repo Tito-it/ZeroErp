@@ -1,96 +1,76 @@
 ## 📘 Documentazione Concettuale – Vista `vendite.vw_resi_righe_effettive`
 
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-Approfondimento tabelle:
+> Approfondimento tabelle:
 >
-[vendite.resi](/dbzero/vendite/tabelle/resi)
-> [vendite.resi_righe](/dbzero/vendite/tabelle/resi_righe)
-> [config.stati_doc_reso](/dbzero/config/tabelle/stati_doc_reso)
-> [config.tipi_reso](/dbzero/config/tabelle/tipi_reso)
+> * [vendite.resi_righe](/dbzero/vendite/tabelle/resi_righe) — la merce resa
+> * [vendite.resi](/dbzero/vendite/tabelle/resi) — la testata, col suo stato
+> * [config.tipi_reso](/dbzero/config/tabelle/tipi_reso) — se il reso riapre il residuo
 >
-Consumatori:
+> Approfondimento viste:
 >
-[vw_partite_merce](vw_partite_merce.md)
-> [vw_resi_da_accreditare](vw_resi_da_accreditare.md)
-> Brief autorevole: `docs/it/dev/work-in-progress/brief-db-fatturazione-ddt-resi.md` §3b
+> * [script.vw_stati_doc_reso_merce_rientrata](/dbzero/script/views/vw_stati_doc_reso_merce_rientrata) — in quali stati la merce è rientrata
+> * [vendite.vw_partite_merce](/dbzero/vendite/views/vw_partite_merce) — il conto della merce, che toglie questi pezzi
+>
+> Approfondimento funzioni:
+>
+> * [vendite.fn_ordine_riga_qta_riconsegna](/dbzero/vendite/funzioni/fn_ordine_riga_qta_riconsegna) — il residuo dell'ordine, dai soli resi per riconsegna
+> * [vendite.fn_conferma_reso](/dbzero/vendite/funzioni/fn_conferma_reso) — la bolla resa per intero
+> * [vendite.trgfn_resi_righe_guard_quantita](/dbzero/vendite/funzioni/trgfn_resi_righe_guard_quantita) — la definizione diversa, voluta
 
 ---
+
 ### 🎯 Scopo Principale
-(latest review 2026-07-18)
 
-`vendite.vw_resi_righe_effettive` risponde a **una domanda sola**: *quale merce è davvero
-tornata indietro?*
+Dice quale merce è davvero tornata indietro: le righe attive dei resi in uno stato in cui la merce è rientrata.
 
-Serve perché quella domanda, prima, aveva **tre risposte diverse** sparse nel sistema — il
-calcolo del residuo d'ordine, il flip di stato del DDT e le code resi filtravano ciascuno a
-modo proprio, e le differenze fra quei filtri erano bug con i soldi in mezzo. Questa vista è
-la **definizione unica**, e i consumatori la adottano invece di ripetere la catena di join.
-
-**Merce effettivamente tornata = riga di reso CONFERMATA e attiva.**
-
-| Filtro | Perché |
-|---|---|
-| `stati_doc_reso.codice_interno = 'CONFERMATO'` | ⚠️ **whitelist, mai `<> 'ANNULLATO'`**: il dominio contiene anche `DRAFT`, e una bozza non è merce tornata — è un'intenzione. Contarla significa sottrarre pezzi che il cliente ha ancora in mano |
-| `resi_righe.attivo IS TRUE` | una riga disattivata non conta |
-
-**Tutti i tipi di reso, senza distinzione.** Se la merce è tornata è tornata, che debba essere
-accreditata o ri-spedita: il tipo dice cosa succederà dopo, non cosa c'è adesso. Chi ha bisogno
-della distinzione la applica **sopra** la vista — che infatti espone `riapre_residuo` apposta.
+È la definizione unica. Il conto della merce, il residuo dell'ordine, la coda degli accrediti e lo stato della bolla la leggono, invece di filtrare ciascuno a modo suo: differenze fra quei filtri sono errori con dei soldi in mezzo.
 
 ---
 
-### JOIN principali
+### Quando la merce è rientrata
 
-| Tabella | Ruolo |
-|---------|-------|
-| `vendite.resi_righe` | La riga di merce resa (quantità in unità base) |
-| `vendite.resi` | Testata: porta lo stato del documento |
-| `config.stati_doc_reso` | Filtro `CONFERMATO` per `codice_interno` (mai id letterale) |
-| `config.tipi_reso` | Espone `riapre_residuo`, il discriminante che i consumatori usano sopra |
+Lo dice il vocabolario degli stati, attraverso `script.vw_stati_doc_reso_merce_rientrata`: dalla conferma in poi, e mai un reso annullato.
 
----
+⚠️ Non basta «non annullato»: una **bozza** non è merce tornata, è un'intenzione. Contarla toglierebbe pezzi che il cliente ha ancora in mano.
 
-### 📑 Campi chiave esposti
-
-* **Chiave**: `resi_riga_id`
-* **Legami**: `reso_id`, `ddt_riga_id`, `ordine_riga_id` — le due chiavi con cui i consumatori
-  agganciano la merce (per riga DDT o per partita d'ordine)
-* **Discriminante**: `tipo_reso_id`, `riapre_residuo`
-* **Misura**: `quantita` (unità base)
+Una riga disattivata non conta.
 
 ---
 
-### Esempio d'uso
+### Tutti i tipi di reso
 
-```sql
--- Merce tornata su una partita, di qualunque tipo (uso del contatore).
-SELECT SUM(quantita)
-FROM vendite.vw_resi_righe_effettive
-WHERE ordine_riga_id = 12345;
+Se la merce è tornata è tornata, che si debba accreditare o rispedire: il tipo dice che cosa succederà dopo, non che cosa c'è adesso. Chi ha bisogno della distinzione la applica **sopra** la vista, che per questo espone `riapre_residuo`.
 
--- Solo la merce che dovrà essere ri-spedita (il filtro-tipo sta SOPRA la vista).
-SELECT SUM(quantita)
-FROM vendite.vw_resi_righe_effettive
-WHERE ordine_riga_id = 12345 AND riapre_residuo IS TRUE;
-```
+Le chiavi per agganciare la merce sono due: la riga di bolla, sempre presente, e la riga d'ordine, quando c'è. Le quantità sono in unità base.
 
 ---
 
-### Note operative
+### ⭐ Una definizione resta fuori, ed è giusto
 
-* **Chi la usa oggi**: la partita di merce — `fn_partite_merce`, di cui
-  `vw_partite_merce` è la proiezione — (addendo dei tenuti, tutti i tipi),
-  `fn_ordine_riga_qta_riconsegna` (solo `riapre_residuo`), il flip di stato del DDT in
-  `fn_conferma_reso` / `fn_annulla_reso`.
-* ⚠️ **Una definizione resta deliberatamente fuori**: il guard anti-over-return
-  (`resi_righe`), che deve contare anche le **bozze** — se due bozze insieme superano il
-  consegnato va bloccato subito, non alla conferma. È l'unico posto dove «tornata indietro»
-  significa un'altra cosa, ed è giusto così.
-* `security_invoker=on`: legge `vendite.resi`, che è sotto RLS di scope emittente. ⚠️ Chi la
-  modifica con `CREATE OR REPLACE` **deve ri-specificare la reloption** — non è visibile in
-  `pg_get_viewdef` e sparirebbe in silenzio.
-* Test: `db/pgtap/vendite/test-vw-resi-righe-effettive-v1.sql`.
+Il controllo che impedisce di rendere più di quanto consegnato conta anche le **bozze**: due bozze che insieme superano il consegnato vanno fermate subito, non alla conferma. È l'unico posto dove la domanda è un'altra.
+
+---
+
+### Perimetro
+
+Vale la policy di chi legge. ⚠️ Chi ricrea la vista deve ridichiarare `security_invoker`: non si vede nella definizione, e sparirebbe in silenzio.
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-vw-resi-righe-effettive-v1.sql` — la riga confermata c'è, la bozza e la riga disattivata no, il tipo si legge giusto.
+
+---
+
+### Note di migrazione
+
+* 2026-07-17 — nasce come definizione unica della merce tornata (brief-db-fatturazione-ddt-resi).
+* 2026-11-09 — lo stato si legge dal vocabolario; prima era il codice `CONFERMATO` (brief-db-sorgente-documento-e-riga).
 
 ---
 

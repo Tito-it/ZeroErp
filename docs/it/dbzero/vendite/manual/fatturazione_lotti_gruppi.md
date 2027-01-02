@@ -1,109 +1,116 @@
 ## 📘 Documentazione Concettuale – Tabella `vendite.fatturazione_lotti_gruppi`
 
-> **Versione**: 2026-07-27 (brief-db-emissione-fattura-per-documento-sorgente
-> PARTE A step A2, decisione D-3 · migration `20260727-11`)
-
-> **Vedi anche**
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
-[vendite.fatturazione_lotti](/dbzero/vendite/tabelle/fatturazione_lotti)
-> [vendite.fn_build_gruppo_fatturabile_key](/dbzero/vendite/funzioni/fn_build_gruppo_fatturabile_key)
-> [vendite.vw_dash_competenza_gruppi](/dbzero/vendite/views/vw_dash_competenza_gruppi)
+> 👀 **Vedi anche**
+>
+> Approfondimento tabelle:
+>
+> * [vendite.fatturazione_lotti](/dbzero/vendite/tabelle/fatturazione_lotti) — il lotto
+> * [vendite.fatturazione_lotti_esiti](/dbzero/vendite/tabelle/fatturazione_lotti_esiti) — com'è andato ciascun documento
+>
+> Approfondimento viste:
+>
+> * [vendite.vw_dash_competenza_gruppi](/dbzero/vendite/views/vw_dash_competenza_gruppi) — i gruppi da cui l'operatore sceglie
+>
+> Approfondimento funzioni:
+>
+> * [vendite.fn_build_gruppo_fatturabile_key](/dbzero/vendite/funzioni/fn_build_gruppo_fatturabile_key) — la forma della chiave
+> * [vendite.fn_esito_gruppi_giro](/dbzero/vendite/funzioni/fn_esito_gruppi_giro) — il consuntivo: richiesti contro serviti
 
 ---
 
 ### 🎯 Scopo Principale
 
-Registra il **perimetro di un lotto mirato**: quali gruppi fatturabili quel
-lotto ha il permesso di lavorare.
+Registra il perimetro di un lotto mirato: quali gruppi fatturabili quel lotto ha il permesso di lavorare, una riga per
+gruppo.
 
 | Contenuto | Significato |
-|---|---|
-| **righe presenti** per un lotto | lotto **MIRATO**: pull e select lavorano **solo** quei gruppi |
-| **nessuna riga** per un lotto | **nessuna restrizione** = esattamente il comportamento odierno |
+| --- | --- |
+| **righe presenti** per un lotto | lotto **mirato**: la pipeline lavora **solo** quei gruppi |
+| **nessuna riga** per un lotto | **nessuna restrizione**: è il giro schedulato, che lavora tutto ciò che trova |
 
 ---
 
-### La convenzione portante: l'assenza di criterio *è* il criterio storico
+### ⭐ L'assenza di criterio è un criterio
 
-Non esiste un flag «lotto mirato» da valorizzare. Un lotto senza righe qui si
-comporta come si è sempre comportato il giro schedulato — ed è ciò che rende la
-slice **retro-compatibile per costruzione**: nessun percorso esistente deve
-essere adattato, perché nessun percorso esistente scrive in questa tabella.
+Non esiste un flag «lotto mirato» da valorizzare. Un lotto senza righe si comporta come un giro di massa.
+
+⛔ Per questo qui non si scrivono righe «per completezza»: scriverle trasformerebbe un giro di massa in un giro mirato.
+
+---
+
+### Solo il permesso, non l'esito
+
+La tabella risponde a una domanda sola: **quali** documenti. Com'è andato ciascuno lo dice
+`vendite.fatturazione_lotti_esiti`, che ha una riga anche per i documenti dei giri senza perimetro. Quanti documenti un
+lotto ha preso in carico si conta là: qui, su un giro di massa, la risposta sarebbe zero.
+
+Un documento tolto dal giro **resta** nel perimetro: il lotto ricorda di averlo preso in carico.
 
 ---
 
 ### ⚠️ Perché una tabella e non un parametro di chiamata
 
-È la ragione per cui questa tabella esiste, e non è ovvia.
+Gli step della pipeline ricevono **solo il lotto**, e ricostruiscono tutto dalla sua riga. I parametri con cui il giro
+è stato chiesto non arrivano agli step.
 
-Gli step della pipeline ricevono **solo `lotto_id`** e ricostruiscono tutto dal
-`LottoContext`, cioè dalla riga del lotto:
-
-- `_handle_pull_attivita_da_commessa_task` chiama `fn_list_commesse_emittibili`
-  coi campi del contesto;
-- `run_select_attivita_task` passa a `fn_select_attivita_fatturabili` solo
-  valori del contesto più i params JSON della pipeline.
-
-**I parametri dell'endpoint non arrivano agli step.** Senza persistenza, il
-design non parte proprio.
-
-**Corollario meno ovvio**: i verbi *Rerun step* e *Avanza step* del
-`LottoDrawer` ri-eseguono uno step su un lotto **esistente**. Se il perimetro
-fosse un parametro di chiamata, un rerun lo perderebbe e **allargherebbe in
-silenzio** il lotto mirato a tutto il perimetro. Persistendolo, il rerun
-riproduce lo stesso perimetro per costruzione.
+**Conseguenza meno ovvia**: rilanciare o far avanzare uno step lavora su un lotto **esistente**. Se il perimetro fosse
+un parametro di chiamata, un rilancio lo perderebbe e **allargherebbe in silenzio** il lotto mirato a tutto ciò che
+trova. Persistendolo, il rilancio riproduce lo stesso perimetro per costruzione.
 
 ---
 
-### Perché non `fatturazione_lotti.meta`
+### Perché non nel `meta` del lotto
 
-Alternativa valutata e scartata:
-
-- `meta` è già il canale di **configurazione** della pipeline (ci vive
-  `fatturazione_immediata`): metterci dati di **perimetro** sovraccarica un
-  campo che ha già un ruolo;
-- il filtro serve dentro il **SQL dinamico** di
-  `fn_select_attivita_fatturabili`, dove un `= ANY(...)` su tabella è naturale e
-  indicizzabile mentre un `jsonb` andrebbe destrutturato;
-- una tabella porta **audit e `tx_id` veri**: il perimetro di un lotto fiscale è
-  un dato da poter ricostruire a distanza di tempo.
+* Il `meta` è già il canale di **configurazione** della pipeline: metterci dati di **perimetro** sovraccarica un campo
+  che ha già un ruolo.
+* Il filtro serve dentro la selezione delle attività, dove confrontare con una tabella è naturale e indicizzabile,
+  mentre un JSON andrebbe destrutturato.
+* Una tabella porta **audit e `tx_id` veri**: il perimetro di un lotto fiscale è un dato da poter ricostruire a
+  distanza di tempo.
 
 ---
 
 ### Regole principali
 
-- `UNIQUE (lotto_id, gruppo_key)` — idempotenza della selezione: chiedere due
-  volte lo stesso gruppo per lo stesso lotto non è un errore da propagare;
-- `ON DELETE CASCADE` — il perimetro non ha vita propria: senza il suo lotto non
-  significa nulla;
-- `CHECK` chiave non vuota — `''` vorrebbe dire «nessun gruppo» e sarebbe
-  indistinguibile da «nessuna restrizione», cioè **il contrario** di quello che
-  l'operatore ha chiesto;
-- `gruppo_key` **non è una FK**: è una chiave di dominio calcolata da
-  `fn_build_gruppo_fatturabile_key`, e un gruppo può legittimamente riferirsi a
-  un documento che nel frattempo ha cambiato stato. **Non costruirla a mano**:
-  usare sempre la funzione.
+* Un gruppo compare **una volta sola** per lotto: chiederlo due volte non è un errore da propagare.
+* Le righe seguono il lotto: senza il loro lotto non significano nulla.
+* Una chiave vuota è rifiutata: vorrebbe dire «nessun gruppo» e si confonderebbe con «nessuna restrizione», cioè **il
+  contrario** di quello che l'operatore ha chiesto.
+* `gruppo_key` **non è una chiave esterna**: è una chiave di dominio calcolata, e un gruppo può legittimamente riferirsi
+  a un documento che nel frattempo ha cambiato stato. ⛔ Non si costruisce a mano: si usa sempre
+  `vendite.fn_build_gruppo_fatturabile_key`.
 
 ---
 
-### ⚠️ Nessun indice FK dedicato, e non è una dimenticanza
+### Nessun indice dedicato al lotto, e non è una dimenticanza
 
-La `UNIQUE (lotto_id, gruppo_key)` è un btree con `lotto_id` come **prefisso**:
-copre già `WHERE lotto_id = ?`, che è l'unico accesso previsto (i filtri leggono
-i gruppi di *un* lotto). Un secondo indice sul solo `lotto_id` sarebbe
-ridondante e verrebbe segnalato da `dbops.vw_indici_ridondanti_prefisso` (`vw_duplicate_indexes` vede solo i duplicati esatti).
-
-Stessa logica già applicata su `vendite.resi_righe_riconsegne`. La FK è coperta,
-quindi la scoperta della politica degli indici (`dbops.fk_index_policy`) non la
-registra: non c'è niente da decidere.
+Il vincolo univoco su lotto e gruppo comincia dal lotto, e copre già l'unico accesso previsto: i gruppi di *un* lotto.
+Un secondo indice sul solo lotto sarebbe ridondante, e lo segnalerebbe
+[dbops.vw_indici_ridondanti_prefisso](/dbzero/dbops/views/vw_indici_ridondanti_prefisso).
 
 ---
 
 ### Chi la popola
 
-Il **backend**, alla creazione del lotto e **nella stessa transazione** — non
-uno step della pipeline. È il punto del contratto BE che va rispettato: non
-esiste un modo di passare i gruppi «allo step».
+Il **backend**, alla creazione del lotto e **nella stessa transazione**, non uno step della pipeline: non esiste un modo
+di passare i gruppi «allo step».
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-emissione-mirata-gruppi-fatturabili-v1.sql` — il lotto mirato lavora solo i suoi gruppi.
+* `db/pgtap/rls/test-rls-lotti-satelliti.sql` — il perimetro di chi legge.
+
+---
+
+### Note di migrazione
+
+* 2026-07-27 — nasce con l'emissione mirata (brief-db-emissione-fattura-per-documento-sorgente).
+* 2026-09-07 — l'esito di ciascun documento, che stava qui, passa a `vendite.fatturazione_lotti_esiti`
+  (brief-db-esito-gruppo-lotto §15).
 
 ---
 

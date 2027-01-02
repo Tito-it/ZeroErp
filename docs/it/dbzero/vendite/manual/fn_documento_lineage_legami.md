@@ -1,69 +1,94 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_documento_lineage_legami`
 
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-> • [vendite.fn_documento_lineage](fn_documento_lineage.md) — il pannello «Passaggi», che la legge (colonna `is_legame_ritirato`)
-> • [vendite.fn_documento_lineage_sintesi](fn_documento_lineage_sintesi.md) — la sintesi delle liste e della barra, che scarta gli archi ritirati
-> • [vendite.fn_documento_lineage_nodi](fn_documento_lineage_nodi.md) — la gemella: i nodi danno lo stato, questa il legame
-> • [vendite.fn_documento_lineage_archi](fn_documento_lineage_archi.md) — la grammatica degli archi, da cui vengono le lettere
+> Approfondimento funzioni:
+>
+> * [vendite.fn_documento_lineage](/dbzero/vendite/funzioni/fn_documento_lineage) — il pannello «Passaggi», che mostra l'arco ritirato come storia
+> * [vendite.fn_documento_lineage_sintesi](/dbzero/vendite/funzioni/fn_documento_lineage_sintesi) — la sintesi delle liste e della barra, che lo scarta
+> * [vendite.fn_documento_lineage_nodi](/dbzero/vendite/funzioni/fn_documento_lineage_nodi) — la gemella: i nodi danno lo stato, questa il legame
+> * [vendite.fn_documento_lineage_archi](/dbzero/vendite/funzioni/fn_documento_lineage_archi) — la grammatica degli archi, da cui vengono le lettere
+> * [script.fn_sorgente_documento_da_chiave](/dbzero/script/funzioni/fn_sorgente_documento_da_chiave) — dalla chiave del nodo al documento
+>
+> Guide:
+>
+> * [I legami della fattura e i passaggi fra documenti](/guide/legami-della-fattura) — da dove viene un documento e dove è arrivato
 
 ---
 
 ### 🎯 Scopo Principale
 
-(nata il 2026-10-13, richiesta R-17/R-18 del backend, dal collaudo)
+Dice se il legame di un passaggio fra due documenti è ancora vivo, cioè se quello che il primo ha portato nel secondo è ancora lì.
 
-**Il legame di un arco è ancora vivo?** Un arco della lineage dice due cose
-diverse, e prima ne diceva una sola:
+Un passaggio dice due cose diverse:
 
-* «il documento dall'altra parte è vivo?» — lo dice il **nodo** (`to_is_abortito`);
-* «quello che **questo** documento ha portato dall'altra parte è ancora lì?» — lo
-  dice questa funzione.
+* «il documento dall'altra parte è vivo?»: lo dice il **nodo**, col suo stato;
+* «ciò che **questo** documento ci ha portato è ancora lì?»: lo dice questa funzione.
 
-Coincidono quando un documento si annulla. Divergono quando si ritira un
-documento da una commessa che resta viva: il preventivo è annullato, le sue
-righe di commessa sono annullate, e la commessa continua per gli altri.
+Coincidono quando un documento si annulla. Divergono quando si ritira un documento da una commessa che resta viva: il preventivo è
+annullato, le sue righe di commessa sono annullate, e la commessa continua per gli altri.
 
-Risposta per arco: `true` (ritirato), `false` (vivo), `NULL` per una lettera che
-la funzione non conosce: «non so», mai «vivo».
+La risposta è sì, no, oppure vuota per una lettera che la funzione non conosce: vuol dire «non so», mai «vivo».
 
-### 🧭 Il censimento, arco per arco
+---
+
+### Il censimento, arco per arco
 
 | Arco | Da → a | Ritirato quando | Con i due nodi vivi? |
 | --- | --- | --- | --- |
-| B, E, F, U | preventivo, ordine, contratto, bolla → commessa | nella commessa non resta nessuna riga del documento con stato diverso da `ANNULLATA` | ✅ sì: il ritiro all'annullo del documento |
-| A | preventivo → ordine | nessuna riga **attiva** dell'ordine viene da una riga del preventivo | ✅ sì: l'ordine in bozza perde quelle righe |
-| R | bolla → reso | nessuna riga **attiva** del reso viene da una riga della bolla | ✅ sì: il reso in bozza perde le righe |
+| B, E, F, U | preventivo, ordine, contratto, bolla → commessa | nella commessa non resta nessuna riga del documento che non sia annullata | sì: il ritiro all'annullo del documento |
+| A | preventivo → ordine | nessuna riga **attiva** dell'ordine viene da una riga del preventivo | sì: l'ordine in bozza perde quelle righe |
+| R | bolla → reso | nessuna riga **attiva** del reso viene da una riga della bolla | sì: il reso in bozza perde le righe |
 | H | ordine → bolla | nessuna riga **attiva** della bolla evade una riga dell'ordine | calcolato, ma oggi solo col ritiro della bolla: una riga evasa non si spegne né si cancella |
-| C, D | offerta → contratto / ordine | — `false` | ⛔ no: il legame è solo di testata |
-| V | revisione d'offerta: madre → figlia (dal 31-10-2026) | — `false` | ⛔ no: il legame è solo di testata (`revisione_padre_id`) |
-| G, N, S, T | commessa → fattura, fattura → nota di credito, reso → fattura, reso → riconsegna | — `false` | ⛔ no: l'arco nasce dalle righe di legame e sparisce con loro |
+| C, D | offerta → contratto, ordine | mai | no: il legame è solo di testata |
+| V | offerta → la sua revisione | mai | no: il legame è solo di testata |
+| G, N, S, T | commessa → fattura, fattura → nota di credito, reso → fattura, reso → riconsegna | mai | no: l'arco nasce dalle righe di legame e sparisce con loro |
 
-⚠️ **Una riga EMESSA è viva.** Lì il documento è stato fatturato, e quella è
-storia viva, non ritirata.
+⚠️ **Una riga di commessa emessa è viva.** Lì il documento è avviato alla fattura, e quella è storia viva, non ritirata.
 
-⚠️ **La chiave.** Le righe di commessa portano l'`uid` della testata del
-documento (la stessa chiave con cui le legge e le ritira
-`fn_documento_legami`), mentre l'arco porta la chiave canonica del nodo (`uid`
-per il preventivo, `id` per ordine, contratto e bolla). La funzione le traduce.
+---
 
-### 🧭 Chi la legge, e cosa ne fa (D-15 di Tid, 2026-10-13)
+### La chiave del nodo e quella della riga
+
+Un nodo porta la chiave del documento come testo; le righe di commessa portano la provenienza, con l'id o con l'uid del documento secondo il
+suo tipo. La funzione risolve prima il documento dalla chiave del nodo, poi cerca le righe con l'uno **o** con l'altro. Vale per ogni tipo
+allo stesso modo.
+
+---
+
+### Che cosa ne fa chi la legge
 
 | Chi | Con un legame ritirato |
 | --- | --- |
-| `fn_documento_lineage` (pannello «Passaggi») | l'arco **resta**, come storia, con `is_legame_ritirato = true`: il frontend lo indica |
-| `fn_documento_lineage_sintesi` (liste, barra) | l'arco **si scarta**: non è una destinazione né una sorgente, quindi non conta per frontiera, discendenti, «transitato», sorgenti e radice |
-| la barra dei collegamenti (frontend) | il chip non conta, come per un documento annullato |
+| il pannello «Passaggi» | l'arco **resta**, come storia, e si mostra come ritirato |
+| la sintesi delle liste e della barra | l'arco **si scarta**: non è una destinazione né una sorgente |
+| la barra dei collegamenti | la voce non conta, come per un documento annullato |
 
-### ⛔ Perché SECURITY DEFINER
+---
 
-Righe di commessa, di ordine, di bolla e di reso hanno la RLS. Sotto quella di
-chi legge, righe vive fuori perimetro sparirebbero, e l'arco direbbe «ritirato»
-a torto. La funzione restituisce un booleano per un arco che chi legge ha già:
-nessun dato in più.
+### ⛔ Perché guarda oltre il perimetro di chi legge
 
-Presidio: `db/pgtap/vendite/test-lineage-legame-ritirato-v1.sql`. Il test 2
-pretende che ogni lettera della grammatica degli archi abbia il suo ramo: un arco
-nuovo senza ramo diventa rosso lì.
+Le righe di commessa, ordine, bolla e reso sono divise per azienda. Con gli occhi di chi legge, le righe fuori perimetro sparirebbero e
+l'arco risulterebbe «ritirato» a torto. La funzione le vede tutte, e restituisce solo un sì o un no su un arco che chi chiede ha già: non
+rivela nessun dato in più.
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-lineage-legame-ritirato-v1.sql` — i casi, e che ogni lettera della grammatica degli archi abbia il suo ramo: un
+  arco nuovo che qui manca diventa rosso.
+
+---
+
+### Note di migrazione
+
+* 2026-11-06 — le righe di commessa si cercano con la provenienza, per id o per uid; prima solo con l'uid della testata.
+* 2026-10-31 — entra la revisione dell'offerta.
+* 2026-10-13 — nasce: prima un arco diceva una cosa sola.
+
+---
 
 {% include-markdown "signature-core.md" %}

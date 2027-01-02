@@ -1,60 +1,64 @@
-## 📘 Documentazione Concettuale – Funzione `vendite.trgfn_offerte_commerciali_revisione()`
+## 📘 Documentazione Concettuale – Trigger function `vendite.trgfn_offerte_commerciali_revisione`
 
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
 > Approfondimento tabelle:
-> [vendite.offerte_commerciali](/dbzero/vendite/tabelle/offerte_commerciali)
-> [config.stati_doc_offerte](/dbzero/config/tabelle/stati_doc_offerte)
-> [config.stati_doc_offerte_transizioni](/dbzero/config/tabelle/stati_doc_offerte_transizioni)
 >
-> Funzioni correlate:
-> [vendite.fn_offerta_proietta_stato_revisione](/dbzero/vendite/funzioni/fn_offerta_proietta_stato_revisione) ·
-> [vendite.trgfn_offerte_commerciali_rientro_padre](/dbzero/vendite/funzioni/trgfn_offerte_commerciali_rientro_padre) ·
-> [vendite.trgfn_offerte_commerciali_guard_transizione](/dbzero/vendite/funzioni/trgfn_offerte_commerciali_guard_transizione)
+> * [vendite.offerte_commerciali](/dbzero/vendite/tabelle/offerte_commerciali) — la tabella su cui è montato
 >
-> Guida: [Il modello del documento di vendita](/guide/modello-documento-di-vendita) §5 (i passaggi di processo)
+> Approfondimento funzioni:
+>
+> * [vendite.fn_offerta_proietta_stato_revisione](/dbzero/vendite/funzioni/fn_offerta_proietta_stato_revisione) — la regola, e chi scrive lo stato
+> * [vendite.trgfn_offerte_commerciali_rientro_padre](/dbzero/vendite/funzioni/trgfn_offerte_commerciali_rientro_padre) — l'inverso: la revisione che si annulla o si cancella
+> * [vendite.trgfn_offerte_commerciali_guard_transizione](/dbzero/vendite/funzioni/trgfn_offerte_commerciali_guard_transizione) — giudica il passaggio
+> * [vendite.fn_crea_revisione_offerta](/dbzero/vendite/funzioni/fn_crea_revisione_offerta) — il verbo che crea la revisione
+>
+> Guide:
+>
+> * [Il modello del documento di vendita](/guide/modello-documento-di-vendita) — i passaggi di processo
 
 ---
 
 ### 🎯 Scopo Principale
 
-(rev 2026-05-24; ultima revisione 2026-10-26)
-
-Quando nasce una revisione di un'offerta (rev.N+1), la revisione precedente (rev.N) passa
-nello stato di **superamento** (`SUPERATA`). Questa funzione prende la **causa** — l'inserimento
-di una revisione, da qualunque strada arrivi — e chiede alla proiezione
-[`vendite.fn_offerta_proietta_stato_revisione`](/dbzero/vendite/funzioni/fn_offerta_proietta_stato_revisione)
-di portare il padre nello stato che le sue revisioni vive dicono.
-
-E' applicata dal trigger `trg_offerte_commerciali_z90_revisione_ins` (fase `_z90_`,
-`AFTER INSERT ON vendite.offerte_commerciali`).
+Quando nasce la revisione di un'offerta, fa passare a superata l'offerta di partenza.
 
 ---
 
-### Logica operativa
+### ⭐ Prende la causa, non la regola
 
-1. Se la riga inserita non ha `revisione_padre_id`, e' una prima revisione: niente da fare.
-2. Altrimenti chiama la proiezione sul padre. La proiezione legge lo stato di superamento dal
-   vocabolario (`is_superato`, esattamente uno) e lo scrive attraverso la porta
-   (`script.fn_doc_scrivi_stato`); la matrice la giudica il guard di transizione del padre.
+Il trigger si accorge che è nata una revisione, da qualunque strada arrivi, e chiede alla proiezione di portare l'offerta di partenza nello stato che le sue revisioni vive dicono. Quale stato sia, e se ci si possa arrivare, non lo decide lui.
 
-Fino al 2026-10-26 la funzione scriveva il padre con un aggiornamento suo: con la porta sulla
-colonna di stato (lo stato si cambia solo dai verbi) quell'aggiornamento sarebbe rifiutato,
-perche' il trigger gira come chi inserisce la revisione.
+Una prima offerta, senza una precedente, non fa succedere niente.
 
 ---
 
-### Note operative
+### Se l'offerta di partenza non è emessa
 
-* La funzione non giudica lo stato del padre: se il padre non e' `EMESSA` (per esempio una
-  revisione inserita su un padre in bozza, fuori da `vendite.fn_crea_revisione_offerta`, che lo
-  rifiuta gia'), il superamento lo rifiuta la matrice con `E_OFFERTA_TRANSIZIONE_NON_AMMESSA`.
-* L'inverso — il padre che torna emesso quando si annulla l'ultima revisione viva — lo chiede
-  [`vendite.trgfn_offerte_commerciali_rientro_padre`](/dbzero/vendite/funzioni/trgfn_offerte_commerciali_rientro_padre),
-  alla stessa proiezione.
+Il trigger non la giudica. Una revisione inserita a mano su un'offerta in bozza chiederebbe un superamento che la matrice non ammette: è rifiutata con `E_OFFERTA_TRANSIZIONE_NON_AMMESSA`, e non nasce. Il verbo che crea le revisioni lo rifiuta già prima, con un errore suo.
+
+---
+
+### Il ritorno
+
+Se la revisione si annulla, o si cancella da bozza, e non ne resta un'altra viva, l'offerta di partenza torna emessa. Lo chiede il trigger inverso, alla stessa proiezione.
+
+---
+
+### Test
+
+* `db/pgtap/vendite/offerte_commerciali/test_offerte_commerciali_revisione_trigger.sql` — il superamento alla nascita.
+* `db/pgtap/vendite/offerte_commerciali/test-trgfn-offerte-revisione-guard-config.sql` — il vocabolario senza uno stato di superamento.
+* `db/pgtap/vendite/test-offerta-al-modello-v1.sql` — il passaggio di processo.
+
+---
+
+### Note di migrazione
+
+* 2026-10-26 — lo stato lo scrive la proiezione. Prima lo scriveva il trigger, e la porta sulla colonna di stato lo fermerebbe (brief-modello-documento-vendita).
 
 ---
 
 {% include-markdown "signature-core.md" %}
-
----

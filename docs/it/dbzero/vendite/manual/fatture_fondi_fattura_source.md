@@ -1,180 +1,183 @@
 ## 📘 Documentazione Concettuale – Tabella `vendite.fatture_fondi_fattura_source`
 
-> **Ultimo aggiornamento**: 24 dicembre 2026
-
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-**Approfondimento tabelle:**
+> Approfondimento tabelle:
 >
-• [vendite.fatture](/dbzero/vendite/tabelle/fatture)  
-> • [vendite.tipi_fondi_fattura](/dbzero/vendite/tabelle/tipi_fondi_fattura)  
-> • [vendite.fatture_fondi_fattura](/dbzero/vendite/tabelle/fatture_fondi_fattura)  
+> * [vendite.fatture](/dbzero/vendite/tabelle/fatture) — la fattura sorgente e la figlia
+> * [vendite.fatture_fondi_fattura](/dbzero/vendite/tabelle/fatture_fondi_fattura) — il fondo applicato alla figlia
+> * [vendite.tipi_fondi_fattura](/dbzero/vendite/tabelle/tipi_fondi_fattura) — il tipo del fondo
+> * [pagamenti.sistemazioni](/dbzero/pagamenti/tabelle/sistemazioni) — la decisione da cui nasce un riporto
+> * [anagrafiche.emittenti_fiscali_utilities](/dbzero/anagrafiche/tabelle/emittenti_fiscali_utilities) — le due soglie della banda
 >
-### 🔴 rev 31-08-2026 — LA ROW SECURITY SI ACCENDE (D-20)
-
-Due policy, le stesse della famiglia dei satelliti della fattura:
-
-| Policy | Comando | Chi | Scope |
-| --- | --- | --- | --- |
-| `rls_fatture_fondi_fattura_source_ef_whitelist` | `FOR ALL` | `OPERATORE` | `fn_scope_ef_perimetro`, sull'azienda risolta da `emittente_soggetto_ruolo_id` |
-| `rls_fatture_fondi_fattura_source_ba_ownership` | `FOR SELECT` | `CLIENTE` | `fn_scope_ba_perimetro`, su `billing_account_id` |
-
-⚠️ **Non era cambiata la conclusione: era scaduta la PREMESSA.** Quando si decise
-«niente RLS, il perimetro passa dalla fattura», l'unico accesso era **la lista**,
-protetta dal `JOIN INNER` con `vendite.fatture`. Oggi la tabella ha un lettore
-applicativo, una pagina aperta agli operatori, uno scrittore in un **altro
-schema** (`pagamenti.fn_conferma_sistemazione`) e un accesso **per id** — e un id
-non ha nessun `JOIN` davanti.
-
-⭐ **Qui è più semplice che sugli altri satelliti**: `emittente_soggetto_ruolo_id`
-e `billing_account_id` sono **in colonna e NOT NULL**, quindi la `WITH CHECK` li
-legge da `NEW` invece di cercare il legame che l'`INSERT` sta scrivendo — che è
-precisamente l'errore corretto su `pagamenti.enti_incasso`.
-
-> ⭐ **E la misura ha trovato più della domanda.** Guardando *quali* satelliti
-> della fattura hanno i presidi, il fondo era l'assente di **due** famiglie:
-> niente congelamento oltre `EMESSA` e niente RLS. Erano la stessa dimenticanza
-> vista da due lati, discussa in due posti diversi — e quell'oggetto è l'unico
-> che muove denaro. L'altra metà la chiude `fn_check_fondo_cancellabile`.
-
-ℹ️ Niente `FORCE ROW LEVEL SECURITY`, come tutta la famiglia: l'owner non è un
-ruolo applicativo. Il giro notturno non attraversa la RLS: dal 2026-10-15 gira come
-l'applicazione, con un utente tecnico per azienda, e vede le righe della sua azienda.
-Il ruolo `zeroerp_batch_fatturazione`, che aveva `BYPASSRLS`, è ritirato.
+> Approfondimento viste:
+>
+> * [vendite.vw_fondi_fattura_da_decidere](/dbzero/vendite/views/vw_fondi_fattura_da_decidere) — i casi che chiedono una persona
+>
+> Approfondimento funzioni:
+>
+> * [vendite.fn_genera_fondi_fattura_source](/dbzero/vendite/funzioni/fn_genera_fondi_fattura_source) — la nascita automatica
+> * [pagamenti.fn_conferma_sistemazione](/dbzero/pagamenti/funzioni/fn_conferma_sistemazione) — la nascita del riporto
+> * [vendite.fn_applica_fondi_fattura](/dbzero/vendite/funzioni/fn_applica_fondi_fattura) — l'assegnazione a una figlia
+> * [vendite.fn_sync_contabili_fondo_fattura](/dbzero/vendite/funzioni/fn_sync_contabili_fondo_fattura) — la riga contabile, e la caduta del fondo
+> * [vendite.fn_cancella_fondo_fattura](/dbzero/vendite/funzioni/fn_cancella_fondo_fattura) · [vendite.fn_reset_fondi_fattura](/dbzero/vendite/funzioni/fn_reset_fondi_fattura) — la cancellazione, a mano e quando la figlia si svuota
+> * [vendite.trgfn_fondi_source_guard_transizione](/dbzero/vendite/funzioni/trgfn_fondi_source_guard_transizione) · [vendite.trgfn_fondi_source_guard_importo](/dbzero/vendite/funzioni/trgfn_fondi_source_guard_importo) · [vendite.trgfn_fondi_source_guard_motivo](/dbzero/vendite/funzioni/trgfn_fondi_source_guard_motivo) — i guard: stati, importo, motivo
+>
+> Guide:
+>
+> * [Fatturazione](/guide/fatturazione) — la fattura minima e il fondo che la riporta
+> * [Gestione dei pagamenti](/guide/gestione-dei-pagamenti) — il riporto, e il fondo visto dagli incassi
 
 ---
 
 ### 🎯 Scopo Principale
-(latest review 15-08-2026)  
-`vendite.fatture_fondi_fattura_source` registra la **sorgente** dei fondi
-fattura derivati da documenti precedenti. Serve a garantire idempotenza e
-selezione deterministica dei fondi disponibili per l’addebito/accredito.
 
-> ⭐ **Dal 2026-08-15 una riga è un ATTO, non un valore.** Si compie una volta e
-> non si riscrive: l'importo, la sorgente, il tipo e l'origine sono immutabili
-> (`E_FONDO_ATTO_IMMUTABILE`), e ciò che non è più dovuto **si annulla con una
-> ragione** invece di essere aggiornato. Prima di allora ogni giro di
-> fatturazione riallineava l'importo delle source non assegnate — anche di
-> fatture già stampate.
+`vendite.fatture_fondi_fattura_source` contiene gli **atti di fondo fattura**: ogni riga dice che un importo di una fattura, la **sorgente**, passa a una
+fattura successiva, la **figlia**, invece di essere incassato o rimborsato da solo.
 
 ---
 
-### Campi chiave (semantica)
+### ⭐ Una riga è un atto, non un valore
 
-* `fattura_sorgente_id`: fattura che genera il fondo. **Immutabile.**
-* `tipo_fondo_fattura_id`: tipologia fondo. **Immutabile.**
-* `importo`: valore del fondo. **Immutabile**, e vincolato a *corrispondere* alla
-  sorgente (stesso segno del `totale_a_pagare`, non superiore in valore assoluto).
-* `stato`: `DISPONIBILE` / `ASSEGNATO` / **`ESEGUITO`** / `ANNULLATO` —
-  vocabolario chiuso da `CHECK` e cammino presidiato da un guard; `ESEGUITO` e
-  `ANNULLATO` sono **terminali**.
-* `origine`: `AUTOMATICA` / `MANUALE`. ⭐ Non dice *chi* ha creato il fondo: dice
-  **quale regola si applica**. L'atto automatico è *vincolato* dal guard di
-  corrispondenza, quello manuale è *governato* (motivo obbligatorio, e arriva dal
-  processo rimborsi di `pagamenti`). **Immutabile.**
-* `motivo`: la ragione dell'atto, **obbligatoria dove l'atto è straordinario** —
-  su `MANUALE` e su ogni `ANNULLATO`. È il posto dove la ragione smette di essere
-  un testo di diario in `fatture_log` e diventa un dato interrogabile.
-* `fattura_figlia_id`: fattura che utilizza il fondo (opzionale).
-* `data_assegnazione`, `user_assegnazione`: audit assegnazione.
-* Chiavi denormalizzate: `billing_account_id`, `utility_id`, `tipo_doc_fiscale_id`,
-  `emittente_soggetto_ruolo_id`, `valuta_id`.
+Si compie una volta e non si riscrive. Sorgente, importo, tipo e origine sono **immutabili** (`E_FONDO_ATTO_IMMUTABILE`). Ciò che non è più dovuto si
+cancella se non è mai diventato un fatto, oppure si annulla **con una ragione**; non si aggiorna.
+
+Un fondo esistente quindi non insegue il saldo della sua fattura: se non è più giustificato, semplicemente **non viene applicato**.
 
 ---
 
-### Note operative
+### Quattro stati, due definitivi
 
-* La generazione è vincolata alla **fattura sorgente**, che deve rientrare nella
-  **banda** delle due soglie di `anagrafiche.emittenti_fiscali_utilities`
-  (`minimo_soglia_min` / `minimo_soglia_max`). La banda **contiene lo zero**:
-  ⭐ un `importo` **negativo** è quindi legittimo — è un credito riportato
-  avanti, non un difetto.
-* L’applicazione avviene solo per record `DISPONIBILE`.
-* La tabella è pensata anche per scenari di **compensazione** tra insoluti
-  e crediti cliente (tipici nei processi utilities).
-* Stato `ANNULLATO`: usato quando la source non è più eseguibile
-  (es. documento sorgente già saldato/compensato, o reset bloccato da una
-  distinta contabile già chiusa).
-* ⭐ Stato **`ESEGUITO`** (dal 21-08-2026): il trasferimento è stato
-  **registrato in contabilità**. Non lo scrive una persona: lo scrive un
-  trigger, quando la riga contabile nata dal fondo entra in uno stato
-  registrato.
+| Stato | Che cosa dice |
+| --- | --- |
+| `DISPONIBILE` | l'atto esiste e nessuna fattura lo ha ancora preso |
+| `ASSEGNATO` | è applicato a una figlia |
+| `ESEGUITO` | il trasferimento è **registrato in contabilità** |
+| `ANNULLATO` | l'atto non si fa più: la sorgente si è coperta da sola, o il reset lo ha trovato in una distinta già chiusa |
 
-> ⭐ **Perché sono quattro e non tre.** `ANNULLATO` portava **tre** significati
-> diversi — «non si deve fare più», «non si è più capienti», «è già stato
-> eseguito» — e il terzo produceva un record che si contraddiceva: stato
-> `ANNULLATO` con la fattura figlia **ancora agganciata**. Dare una parola al
-> terzo caso non è cosmesi: i tre lettori dei fondi filtrano tutti sullo stato,
-> quindi un atto che passa a `ESEGUITO` **esce da tutti e tre** senza che
-> nessuno di loro cambi.
->
-> ⚠️ **`ESEGUITO` è terminale**, per la ragione opposta e simmetrica di
-> `ANNULLATO`: là si è tolto denaro dal tavolo, qui lo si è **mosso**. In
-> entrambi i casi tornare indietro non disfa niente. Un fondo eseguito che si
-> rivelasse sbagliato si corregge con un **atto nuovo**, ed è la ragione per cui
-> i rimborsi sono un processo e non un `UPDATE`.
+`ESEGUITO` non lo scrive una persona: lo scrive un trigger, quando la riga contabile nata dal fondo viene registrata.
 
-### Reset
+⭐ **Perché sono quattro e non tre.** «Già eseguito» e «non si fa più» sono due fatti opposti: in uno il denaro si è **mosso**, nell'altro è stato **tolto
+dal tavolo**. Con una parola sola non si saprebbe se l'importo sulla figlia vale ancora. Chi applica, sincronizza o elenca i fondi
+filtra sullo stato, quindi un atto eseguito esce da solo da tutti e tre.
 
-* In caso di reset tecnico della fattura figlia, l'atto **non eseguito** viene
-  **cancellato** insieme alle sue righe: è una *proposta*, non un fatto, e il
-  giro successivo ne fa una nuova letta sul residuo **di adesso**.
-* Un atto **`ESEGUITO` non si tocca mai**: il reset lo segnala nel diario della
-  fattura e prosegue con gli altri.
-* La logica di reset è centralizzata in `vendite.fn_reset_fondi_fattura()`.
-* ⚠️ È un'operazione **tecnica sulla figlia** (ritorno del lotto in bozza),
-  **non una reazione ai pagamenti**: nessun incasso riapre o chiude un fondo.
+⚠️ **Da questi due non si torna**: tornare indietro non disferebbe niente. Un fondo eseguito che si rivelasse sbagliato si corregge con un **atto nuovo**.
 
-> ⚠️ **Prima del 21-08-2026 il reset riapriva** (`stato = 'DISPONIBILE'`) con
-> l'importo vecchio congelato. Il passaggio `ASSEGNATO → DISPONIBILE` resta
-> *ammesso* dalla matrice, ma **non lo percorre più nessuno**: è rimasto come
-> unica strada per disfare l'assegnazione senza cancellare l'atto.
+---
 
-### 🔴 ~~Storni e riapertura per tipologia~~ — concetto ritirato (2026-08-15)
+### ⭐ L'origine dice quale regola si applica, non chi ha creato l'atto
 
-> ~~«In caso di storni, la policy di riapertura va gestita per tipologia fondo»~~
-> e ~~«Reset per tipologie non standard (WIP): funzioni specifiche di
-> ripristino»~~ **non si faranno**, per due ragioni indipendenti:
->
-> 1. **lo storno non esiste più come concetto**: una correzione è una
->    contabile con importi negativi (cantiere incassi, decisione D3-d);
-> 2. una riapertura automatica sarebbe **un automatismo che riscrive uno stato
->    in reazione a un pagamento**, e sono stati esclusi tutti: *i fatti si
->    aggiungono, i saldi si leggono, le decisioni le prende una persona.*
->
-> Un fondo esistente **resta com'è**; se non è più giustificato, semplicemente
-> **non viene applicato**.
-
-### ✅ I presidi, e da dove vengono (applicati il 2026-08-15)
-
-Piano completo: [brief-db-fondo-fattura…](/dev/work-done/2026/brief-db-fondo-fattura-ricalcolo-e-governo) §8.
-
-| Prima | Adesso | Chi lo fa |
+| `origine` | Come nasce | Che cosa lo presidia |
 | --- | --- | --- |
-| l'importo di una source non assegnata veniva **riallineato** dai giri successivi | **congelato**: la sorgente `DEFINITIVA` ha un fondo definitivo | `trg_..._a10_lock_atto_upd` |
-| la sorgente poteva essere in **qualunque** stato, `ANNULLATA` compresa | solo sorgenti **`DEFINITIVA`**, e la generazione **crea soltanto** | `fn_genera_fondi_fattura_source` |
-| nessun vincolo impediva **due fondi vivi** sulla stessa sorgente | un solo atto automatico vivo per (sorgente, tipo) | `uq_fondi_source_atto_vivo_automatico` |
-| `stato` era un `varchar` **senza CHECK**: il vocabolario viveva solo nelle funzioni | vocabolario chiuso **e** cammino presidiato | `chk_fondi_source_stato` + `trgfn_fondi_source_guard_transizione` |
-| l'`importo` non aveva **nessun CHECK** | `importo <> 0` + **corrispondenza con la sorgente** | `chk_fondi_source_importo_non_zero` + `trgfn_fondi_source_guard_importo` |
-| un annullamento non lasciava una ragione sul dato | `motivo` obbligatorio su `ANNULLATO` e su `MANUALE` | `trgfn_fondi_source_guard_motivo` (`E_FONDO_MOTIVO_OBBLIGATORIO`, campo `motivo`) + `chk_fondi_source_motivo_obbligatorio` come rete |
+| `AUTOMATICA` | dal giro di fatturazione, `DISPONIBILE` | è **vincolato**: l'importo deve corrispondere alla sorgente (stesso segno, non più grande) |
+| `MANUALE` | da un **riporto** confermato nei pagamenti, già `ASSEGNATO` alla fattura scelta | è **governato**: il motivo è obbligatorio, e l'atto viene da una sistemazione |
 
-> ⚠️ **I due presidi sull'importo non sono in serie come sembra.** I trigger
-> `BEFORE ROW` girano **prima** dei `CHECK`: su una sorgente con totale diverso
-> da zero, un `importo = 0` lo intercetta il **guard**, e il `CHECK` non entra
-> mai in gioco. Conta quando si scrive un test.
->
-> ⚠️ **Lo stesso vale per il motivo.** Il guard del motivo è un `BEFORE ROW` e
-> parla prima di `chk_fondi_source_motivo_obbligatorio`: chi scrive un atto
-> straordinario senza motivo riceve `E_FONDO_MOTIVO_OBBLIGATORIO` col campo
-> `motivo`, non la violazione del vincolo. Parla dopo il guard di transizione:
-> un fondo che non può nascere, o passare, `ANNULLATO` riceve quel rifiuto,
-> non la richiesta di un motivo.
+Un atto manuale può avere il segno opposto alla sua sorgente: l'eccedenza di una fattura pagata due volte è un credito su un documento a debito.
 
-🔵 **Cosa non è ancora presidiato**: l'`ANNULLATO` che
-[fn_sync_contabili_fondo_fattura](/dbzero/vendite/funzioni/fn_sync_contabili_fondo_fattura)
-scrive da sé quando la sorgente non è più capiente. Ora almeno **dichiara la sua
-ragione**, ma resta uno stato cambiato senza una persona: si toglie quando
-`pagamenti` avrà il processo rimborsi.
+---
+
+### Il motivo è obbligatorio dove l'atto è straordinario
+
+Su ogni atto `MANUALE` e su ogni `ANNULLATO`. È il posto dove la ragione è un dato interrogabile, e non una frase in un diario. Un motivo di soli spazi non
+vale. Sugli atti automatici vivi non serve: la loro ragione è la regola.
+
+---
+
+### Da quali fatture nasce un fondo automatico
+
+Dalle fatture **definitive** il cui totale cade nella **banda** delle due soglie dell'azienda per quell'utility. La banda di solito contiene lo zero: ⭐ un importo
+**negativo** è quindi legittimo, è un credito riportato avanti.
+
+Su una sorgente può esserci **un solo atto automatico vivo** per tipo: lo garantisce un indice. La generazione è più stretta: se un atto di quel tipo esiste, in
+qualunque stato e di qualunque origine, non ne crea un altro.
+
+---
+
+### I presidi, e in che ordine parlano
+
+| Regola | Chi la tiene |
+| --- | --- |
+| l'atto non si riscrive | il blocco delle colonne (`script.trgfn_lock_columns`) |
+| l'importo non è zero, e corrisponde alla sorgente | `vendite.trgfn_fondi_source_guard_importo`, e un vincolo sullo zero |
+| lo stato nasce e cammina come deve | `vendite.trgfn_fondi_source_guard_transizione`, e un vincolo sul vocabolario |
+| l'atto straordinario ha un motivo | `vendite.trgfn_fondi_source_guard_motivo`, e un vincolo come rete |
+| un solo atto automatico vivo per sorgente e tipo | un indice unico |
+
+⚠️ **I guard parlano prima dei vincoli**, e nell'ordine della tabella. Un importo zero su una sorgente che ha un totale lo ferma il guard, non il vincolo. Un
+atto straordinario senza motivo riceve `E_FONDO_MOTIVO_OBBLIGATORIO`, col campo da evidenziare. E uno stato a cui non si può arrivare riceve il suo rifiuto,
+non la richiesta di un motivo. Conta quando si scrive un test.
+
+---
+
+### Che cosa succede a un fondo quando la figlia si svuota
+
+L'atto **non eseguito** si **cancella** con le sue righe: è una *proposta*, e il giro successivo ne fa una nuova letta sul residuo **di adesso**. Un atto
+`ESEGUITO` non si tocca. La regola sta in [vendite.fn_reset_fondi_fattura](/dbzero/vendite/funzioni/fn_reset_fondi_fattura).
+
+⛔ È un'operazione **tecnica sulla figlia**, non una reazione ai pagamenti. Nessun automatismo riapre un fondo: i fatti si aggiungono, i saldi si leggono, le
+decisioni le prende una persona.
+
+---
+
+### ⭐ L'unico automatismo che annulla un fondo
+
+Al ricalcolo della figlia, se la sorgente è ormai coperta da altro, il fondo automatico **cade**: si tolgono le sue righe e l'atto va ad `ANNULLATO`, con la
+ragione. Serve a non contare due volte lo stesso denaro. Non tocca un riporto, che disfa una persona, né il fondo di una figlia definitiva. Lo fa
+[vendite.fn_sync_contabili_fondo_fattura](/dbzero/vendite/funzioni/fn_sync_contabili_fondo_fattura).
+
+---
+
+### Chi la vede e chi la scrive
+
+È sotto RLS: l'operatore vede e scrive gli atti delle sue aziende, il cliente legge quelli dei suoi billing account. Azienda e billing account stanno **sulla
+riga**, quindi il perimetro non passa dalla fattura: serve perché a un atto si arriva anche per id, senza passare da lì. Anche il giro di fatturazione gira
+sotto la RLS, con un utente tecnico per azienda.
+
+Billing account, utility, tipo di documento, emittente e valuta sono una copia di quelli della sorgente.
+
+Cancellare un atto col gesto dell'elenco chiede `governa_fondo_fattura`. ⚠️ Una scrittura diretta dell'applicazione sulla tabella è limitata dalla RLS e dai guard, non
+da quel permesso.
+
+La tabella **non è storicizzata**: una cancellazione è definitiva.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+* **Stato e figlia non sono legati da un vincolo.** Un atto `ASSEGNATO` senza figlia, o `DISPONIBILE` con una figlia, è scrivibile. Il primo non lo vedrebbe nessuno:
+  non l'applicazione, non il sync, non il reset (FO-8).
+* **Un atto annullato tiene il riferimento alla sua figlia.** Il fondo caduto al ricalcolo resta nella tabella, e la chiave esterna
+  impedisce di cancellare quella fattura: il reset guarda solo gli atti `ASSEGNATO`, e non lo toglie.
+* **Un atto di tipo diverso da `F_F_ADD_ACC`** può nascere e applicarsi, ma non arriva mai a `ESEGUITO` e il reset non lo toglie (FO-3).
+
+---
+
+### Codici errore
+
+* `E_FONDO_ATTO_IMMUTABILE` — si cambia sorgente, importo, tipo o origine di un atto.
+* `E_FONDO_NON_CORRISPONDE_SORGENTE` — l'importo di un atto automatico non assomiglia alla sua fattura.
+* `E_FONDO_STATO_NON_AMMESSO` — nascita o passaggio di stato fuori dalla matrice.
+* `E_FONDO_MOTIVO_OBBLIGATORIO` — atto manuale o annullato senza un motivo.
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-fondi-fattura-governo.sql` — immutabilità, corrispondenza, vocabolario, atto unico, motivo.
+* `db/pgtap/vendite/test-fondi-source-guard-motivo-v1.sql` — il guard del motivo, e l'ordine in cui parla.
+* `db/pgtap/vendite/test-fondo-fattura-eseguito.sql` — lo stato `ESEGUITO`, da cui non si esce.
+* `db/pgtap/rls/test-rls-fondi-fattura-source-functional.sql` — il perimetro, in lettura e in scrittura.
+
+---
+
+### Note di migrazione
+
+* 2026-08-15 — l'atto diventa immutabile; arrivano `origine` e `motivo`. Prima ogni giro di fatturazione riallineava l'importo degli atti non
+  assegnati, anche di fatture già stampate (brief-db-fondo-fattura-ricalcolo-e-governo).
+* 2026-08-21 — nasce lo stato `ESEGUITO`; il reset cancella l'atto non eseguito invece di riportarlo a `DISPONIBILE` con l'importo vecchio.
+* 2026-08-31 — si accende la row security: fino ad allora l'unico accesso era un elenco che passava dalla fattura.
 
 ---
 

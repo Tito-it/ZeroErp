@@ -1,119 +1,79 @@
 ## 📘 Documentazione Concettuale – Tabella `vendite.articolo_regole_fatturazione`
 
-> **Ultimo aggiornamento**: 27 dicembre 2026
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
 > 👀 **Vedi anche**
 >
-**Approfondimento tabelle:**   
+> Approfondimento tabelle:
 >
-• [catalogo.articoli](/dbzero/catalogo/tabelle/articoli)    
-> • [catalogo.articoli_componenti](/dbzero/catalogo/tabelle/articoli_componenti)   
-> • [vendite.preventivi_righe](/dbzero/vendite/tabelle/preventivi_righe)   
-> • [vendite.ordini_righe](/dbzero/vendite/tabelle/ordini_righe)   
-> • [vendite.fatture_righe](/dbzero/vendite/tabelle/fatture_righe)   
+> * [catalogo.articoli](/dbzero/catalogo/tabelle/articoli) — l'articolo a cui la regola appartiene
+> * [catalogo.articoli_componenti](/dbzero/catalogo/tabelle/articoli_componenti) — la distinta, che dice come si espone un componente
+> * [vendite.attivita_fatturabili](/dbzero/vendite/tabelle/attivita_fatturabili) — le attività, le cui quantità la regola riguarda
+> * [vendite.fatture_righe](/dbzero/vendite/tabelle/fatture_righe) — le righe, il cui importo non dipende da qui
+>
+> Guide:
+>
+> * [Distinta dei kit](/guide/distinta-dei-kit) — i componenti e la loro esposizione
+> * [Fatturazione](/guide/fatturazione) — come si aggregano le attività
 
 ---
+
 ### 🎯 Scopo Principale
-Questa tabella definisce, **per ciascun articolo**, le regole di business che governano:
 
-* **Generazione delle righe** (esistenza effettiva nel DB) per articoli **kit/BOM**.
-* **Visibilità delle componenti** nei documenti (preventivi, ordini, DDT, fatture).
-* **Calcolo della quantità del padre** (se fissa o calcolata dalla somma delle componenti flaggate).
-* **Arrotondamento** (numero di decimali e metodo) delle **quantità**.
+Le **regole di fatturazione di un articolo**: come si calcola la quantità del padre di un kit, e con quanti decimali e quale metodo si
+arrotondano le quantità.
 
-Il vincolo `UNIQUE (articolo_id)` garantisce una relazione **1:1** tra articolo e policy: ogni articolo ha una sola configurazione di regole attiva.
+Ogni articolo ha al massimo una riga. Un articolo senza riga vale come se avesse i valori di default: quantità del padre fissa, tre decimali,
+metodo `HALF_UP`.
 
 ---
 
-### Collocazione nel flusso
+### Che cosa dicono i tre campi
 
-Le regole vengono lette dal motore documentale durante:
+* **Quantità del padre**: `fissa`, cioè quella richiesta; oppure `somma_componenti_flaggate`, cioè la somma dei componenti scelti.
+* **Decimali della quantità**: da 0 a 6.
+* **Metodo**: `UP`, `DOWN`, `HALF_UP` o `HALF_DOWN`.
 
-1. **Generazione righe documento** (preventivo → ordine → DDT → fattura).
-2. **Esplosione kit/BOM**:
-   * definisce **quali righe vengono generate** in DB (padre, componenti, entrambi);
-   * definisce anche **come vengono mostrate** in stampa/visibilità.
-3. **Determinazione quantità padre**:
-
-   * `fissa` → quantità del padre invariata.
-   * `somma_componenti_flaggate` → quantità padre calcolata come somma di componenti selezionate.
-4. **Quantità della singola attività**: applica i decimali e il metodo configurati.
-
-> I valori utilizzati nei documenti vengono **copiati** nelle righe in fase di generazione, così eventuali modifiche successive alla policy non alterano i documenti già emessi.
+⚠️ La regola sulle quantità è della **singola attività**, mai della quantità aggregata di una riga di fattura: arrotondare la somma perderebbe
+precisione.
 
 ---
 
-### Visibilità vs generazione
+### ⛔ Che cosa non si decide qui
 
-È importante distinguere:
-
-* **Generazione** → determina **se la riga esiste nel DB** (`fatture_righe`, `ordini_righe`, ecc.).
-* **Visibilità** → determina **come la riga viene presentata** in stampa o UI.
-
-In fatturazione può accadere di **generare righe componenti** (per calcolo e tracciabilità)
-e **aggregarle in stampa** (visibilità), mantenendo nel DB il dettaglio completo.
-
-
-**Per visibilità su stampa e UI sarà generata un apposita tabella**
----
-
-### Campi chiave
-
-* `visibilita_componenti`: `solo_padre` | `padre_componenti` | `solo_componenti`
-  → controlla la visibilità dei componenti (non necessariamente la loro generazione).
-* `calcolo_qta_padre`: `fissa` | `somma_componenti_flaggate`
-  → stabilisce la logica di calcolo della quantità padre.
-* Nessun parametro d'importo: l'importo di una riga di fattura è sempre ai centesimi.
-* `arrotondamento_quantita_dec`, `metodo_arrotondamento_quantita`: precisione e metodo per le quantità.
-* `meta`: campo estensibile (criteri speciali, regole di esclusione, override per canale, ecc.).
+* **Gli importi.** L'importo di una riga di fattura è sempre ai centesimi, per ogni articolo.
+* **La visibilità dei componenti** di un kit. La dice la distinta, `catalogo.articoli_componenti.esposizione_in_fattura`, e non c'è un'altra
+  impostazione.
+* **Quali righe nascono da un kit.** In commessa entrano sempre i soli componenti.
 
 ---
 
-### Esempi d’uso
+### Una regola trattiene il suo articolo
 
-* **Esplosione kit (visibilità)**
-
-  * `solo_padre`: una sola riga riepilogativa.
-  * `padre_componenti`: mostra il padre e i componenti.
-  * `solo_componenti`: solo righe componenti in stampa e calcolo.
-* **Quantità padre**
-
-  * `fissa`: la quantità del padre rimane quella richiesta.
-  * `somma_componenti_flaggate`: la quantità padre è la somma delle componenti definite come rilevanti.
-* **Arrotondamenti**
-
-  * Quantità: `arrotondamento_quantita_dec` e `metodo_arrotondamento_quantita`.
+Un articolo con una regola non si cancella, e una regola non si aggiunge a un articolo spento. Le modifiche lasciano una versione nello storico.
 
 ---
 
-### Relazioni e dipendenze
+### ⚠️ Che cosa oggi non copre
 
-* **FK** → `catalogo.articoli(id)` (ON UPDATE CASCADE, ON DELETE RESTRICT).
-  Previene l’eliminazione di articoli con regole definite.
-
----
-
-### Aspetti positivi
-
-* Coerenza 1:1 con `catalogo.articoli`.
-* Check constraint completi su domini e range (0–6 decimali).
-* Audit aggiornamento gestito da trigger.
-* Default coerenti e semantica chiara (`solo_padre` / `fissa` / `HALF_UP`).
+* **Le regole si leggono ma non si applicano.** La generazione delle righe di fattura le legge e le porta nella chiave di raggruppamento, dove
+  non cambiano niente, perché dipendono dall'articolo e l'articolo è già nella chiave. Nessuna funzione del database e nessun servizio
+  calcola con loro la quantità di un padre, o arrotonda la quantità di un'attività.
+* **Quali componenti sono «flaggati»** non è scritto da nessuna parte: la distinta non ha una colonna che lo dica per questa regola.
 
 ---
 
-### ⚠️ Osservazioni e possibili migliorie
+### Test
 
-1. **Storicizzazione** – L’unicità su `articolo_id` impedisce versioning delle regole (ok se gestisci snapshot nei documenti).
-2. **Campo `meta`** – Valutare `NOT NULL` per coerenza con altri schemi.
-3. **HALF_EVEN** – Non supportato nativamente da PostgreSQL; richiede funzione custom.
-4. **Precisione quantità** – Allineare con i decimali ammessi in `catalogo.unita_misura`.
-5. **Flag componenti** – Definire la logica di selezione componenti “flaggate” (es. in `catalogo.articoli_componenti`).
-
+* `db/pgtap/vendite/test-articolo-regole-fatturazione.sql` — una riga per articolo, i valori ammessi.
 
 ---
 
-### Importanza nel sistema
+### Note di migrazione
 
-Tabella cruciale per la **consistenza dei calcoli** e la **leggibilità dei documenti**.
-Stabilisce come un articolo composito viene visualizzato e valorizzato, garantendo uniformità nei calcoli di quantità e importi in tutto il ciclo documentale (`preventivo → ordine → DDT → fattura`).
+* 2026-07-28 — si ritira `visibilita_componenti`, che nessuno applicava.
+* 2026-12-26 — si ritirano i parametri sugli importi: l'importo di riga è sempre ai centesimi.
+
+---
+
+{% include-markdown "signature-core.md" %}

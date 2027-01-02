@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/vendite/manual/fn_listino_versione_stato_visibile.md" %}
 # ⚙️ Funzione `fn_listino_versione_stato_visibile`
 
 ```sql

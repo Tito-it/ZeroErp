@@ -1,160 +1,116 @@
-## 📘 Documentazione Concettuale – Funzione `vendite.fn_af_merce_per_riga(p_segment_keys)`
+## 📘 Documentazione Concettuale – Funzione `vendite.fn_af_merce_per_riga`
 
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-> [vendite.vw_af_merce_per_riga](/dbzero/vendite/views/vw_af_merce_per_riga) — la stessa cosa, senza filtro
-> [vendite.fn_partite_merce](/dbzero/vendite/funzioni/fn_partite_merce) — la chiama con le chiavi della chiusura
-> [vendite.fn_situazione_merce_ordine](/dbzero/vendite/funzioni/fn_situazione_merce_ordine) — la chiama con le chiavi delle righe in uscita
-> [script.fn_get_stato_push_segment](/dbzero/script/funzioni/fn_get_stato_push_segment) — lo stesso range, per una chiave sola
-> [vendite.commesse_attivita](/dbzero/vendite/tabelle/commesse_attivita) — la tabella e l'indice `ix_commesse_attivita_segment_key`
-> Brief: `docs/it/dev/work-done/2026/brief-db-partita-merce-per-documento.md` §11 (giro 4, D5)
+> Approfondimento tabelle:
+>
+> * [vendite.commesse_attivita](/dbzero/vendite/tabelle/commesse_attivita) — le righe di commessa, con la loro chiave di segmento
+> * [vendite.attivita_fatturabili](/dbzero/vendite/tabelle/attivita_fatturabili) — le quantità che conta
+>
+> Approfondimento viste:
+>
+> * [vendite.vw_af_merce_per_riga](/dbzero/vendite/views/vw_af_merce_per_riga) — la stessa cosa, senza filtro: qui si spiega che cosa misura il conto
+>
+> Approfondimento funzioni:
+>
+> * [script.fn_segment_key](/dbzero/script/funzioni/fn_segment_key) — come si compone una chiave di segmento
+> * [vendite.fn_partite_merce](/dbzero/vendite/funzioni/fn_partite_merce) — la partita di merce, che la chiama per le sue righe
+> * [vendite.fn_situazione_merce_ordine](/dbzero/vendite/funzioni/fn_situazione_merce_ordine) — la situazione per riga d'ordine, che la chiama allo stesso modo
+> * [script.fn_get_stato_push_segment](/dbzero/script/funzioni/fn_get_stato_push_segment) — la stessa ricerca, per una chiave sola
 
 ---
+
 ### 🎯 Scopo Principale
 
-È il **contatore delle attività fatturabili per riga di documento** — la stessa
-domanda di `vw_af_merce_per_riga` (*«di questa riga, quanti pezzi sono entrati
-nella corsia di fatturazione?»*) — che risponde **solo per le righe che le si
-chiedono**. La vista ne è la proiezione senza filtro: `fn_af_merce_per_riga(NULL)`.
-Un corpo solo.
+Il contatore delle attività fatturabili per riga di documento: di una riga d'ordine o di bolla dice quanti pezzi sono entrati nella corsia
+della fatturazione, per le sole righe che le si chiedono.
 
-Esiste perché, dopo la chiusura della partita per documento, il contatore era
-l'unico pezzo del conto ancora letto **intero** anche chiedendo un solo DDT. E
-non è un pezzo qualsiasi: cresce con le **fatture**, che non si svuotano mai.
-Ogni lettura di una partita pagava tutta la storia della fatturazione.
+È lo stesso conto di `vendite.vw_af_merce_per_riga`, che ne è la proiezione senza filtro: un corpo solo. Che cosa misura il conto,
+come tratta i kit e quando si dichiara non misurabile lo spiega la pagina della vista.
 
 ---
 
-### Il seme: chiavi di segmento, senza suffisso
+### ⭐ Perché si chiede per chiave
 
-Si passano le **chiavi di segmento** delle righe di documento, come le
-compongono il push e la chiusura:
+Le attività fatturabili crescono con le fatture e non si svuotano mai. Chi vuole la partita di una bolla sola non deve pagare tutta la
+storia della fatturazione, e con una vista la pagherebbe, perché una vista non ha un parametro.
+
+---
+
+### Il seme: le chiavi di segmento delle righe
+
+Si passano le chiavi delle righe di documento, composte da `script.fn_segment_key`: il codice del tipo di documento, l'uid del documento e
+l'id della riga.
 
 ```text
-DDT:<uid del DDT>:R:<id riga di DDT>
-ORD:<uid dell'ordine>:R:<id riga d'ordine>
+DDT_VENDITA:<uid della bolla>:R:<id della riga di bolla>
+ORDINE_VENDITA:<uid dell'ordine>:R:<id della riga d'ordine>
 ```
 
-Di ciascuna chiave entrano nel conto la chiave **esatta** e tutte le chiavi che
-ne portano un **suffisso**: la rettifica (`#RET:<n>`), il componente di kit
-(`#CMP:<id>`), anche combinati (`#RET:1#CMP:<id>`). La regola è una sola: *la
-base di una chiave è ciò che precede il primo `#`* — la stessa con cui il conto
-ricava `riga_id` e l'istanza di kit.
+Di ciascuna entrano nel conto la chiave **esatta** e tutte quelle che la portano con un **suffisso**: la rettifica (`#RET:<n>`), il componente
+di un kit (`#CMP:<id>`), anche insieme. La base di una chiave è ciò che precede il primo `#`.
 
 | Argomento | Risposta |
-|---|---|
-| `NULL` | tutte le righe: la vista |
-| array vuoto `'{}'` | zero righe — vuoto **non** è «tutte» |
+| --- | --- |
+| vuoto (`NULL`) | tutte le righe: è la vista |
+| elenco senza elementi | nessuna riga: «nessuna» non è «tutte» |
 | chiavi | il conto delle sole righe di quelle chiavi |
 
-⚠️ Le chiavi sono **normalizzate**: la funzione ne prende la base e le rende
-distinte. Una chiave ripetuta, o passata con il suffisso accanto alla sua base,
-**non raddoppia** la somma — è successo davvero, provando con le chiavi vive
-passate tutte insieme, ed è il test 11 del presidio.
+Le chiavi si riducono alla base e si contano una volta: una chiave ripetuta, o passata col suffisso accanto alla sua base, non raddoppia la
+somma.
+
+⛔ **Le chiavi non si scrivono a mano.** Una chiave che nessuno ha non dà un errore: dà zero righe, che si legge come «niente di
+fatturato».
 
 ---
 
-### ⛔ La forma del predicato, e perché non è stile
+### Che cosa conta e che cosa no
 
-`commesse_attivita` è sotto RLS: ogni lettura passa dalla policy. E sotto una
-policy PostgreSQL mette in un indice **solo le clausole di cui si fida** — quelle
-i cui operatori sono dichiarati *leakproof* — perché una clausola valutata
-prima della policy potrebbe far trapelare, da un errore o da un tempo, righe
-che l'operatore non deve vedere.
-
-Il modo naturale di dire «la chiave e i suoi suffissi» è un `LIKE 'k#%'`. Ma
-`LIKE` **non è leakproof**: sotto una policy non diventa mai una condizione
-d'indice, nemmeno con una costante, e la lettura torna a essere la tabella
-intera con la policy valutata riga per riga. Senza policy il planner lo riscrive
-in un range e usa l'indice — è per questo che la prova «da owner» mente.
-
-La forma che regge è il **range scritto a mano** con gli operatori del pattern,
-che confrontano i byte e sono leakproof:
-
-```text
-segment_key = k
-OR (segment_key ~>=~ k || '#'  AND  segment_key ~<~ k || '$')
-```
-
-`$` è il byte che segue `#`: l'intervallo `[k#, k$)` è **esattamente** «comincia
-per `k#`». E `:R:1` non prende `:R:12`, perché la cifra `2` viene dopo `$` — è il
-caso costruito dal presidio (test 6). Tre condizioni perché il planner la usi
-davvero, tutte provate come applicazione sotto una policy:
-
-* i due bordi (`k || '#'`, `k || '$'`) stanno in una CTE `MATERIALIZED`, come
-  colonne — scritti dentro la clausola di join sarebbero una concatenazione, che
-  non è leakproof, e la clausola non salirebbe più;
-* l'`OR` contiene **solo** operatori leakproof: un `OR` con dentro una funzione
-  qualsiasi spegne i percorsi indicizzati per intero;
-* l'indice sulla colonna ha l'opclass dei pattern (`varchar_pattern_ops`): con la
-  collation `it_IT` del database un btree ordinario non conosce `~>=~`.
-
-### 🔄 rev 2026-10-10 — si entra dalla base del segmento
-
-Fino a questa data qui si leggeva che con il seme come parametro la plancache
-avrebbe tenuto i piani personalizzati. **La misura lo ha smentito**: dentro la
-capability del DDT (capability → diagnosi → `fn_partite_merce` → questa
-funzione) la plancache sceglie il piano **generico**. Lì il range, con bordi che
-il pianificatore non conosce, è stimato a circa l'11 % della tabella per chiave,
-e la tabella si leggeva per intero con la policy su ogni riga: ~20 ms invece di
-~1,6 (dbdev come app, 2026-10-10). E la stima cresce con la tabella: non sarebbe
-migliorata col volume.
-
-Da `20261010-81` la funzione entra in `commesse_attivita` dall'**uguaglianza**
-sulla colonna generata `segment_base` — la base della chiave, ciò che precede il
-primo `#` (`20261010-80`) — con il range di prima tenuto come filtro residuo.
-Il range implica l'uguaglianza, quindi le righe sono le stesse; l'uguaglianza è
-leakproof, indicizzata e stimata dalle statistiche vere della colonna.
-Presidio della forma: `vendite/test-commesse-attivita-segment-base-v1`.
-Brief: `brief-db-segment-base-commesse-attivita`.
+* Contano le righe di commessa che vengono da un ordine o da una bolla di vendita. Preventivi, contratti e consumi non sono merce che si muove.
+* Una riga di commessa **annullata** non conta: dalla corsia è uscita e non ci rientra.
+* Una riga non ancora emessa, o tornata tale dopo l'annullo di un lotto, conta se la sua attività fatturabile esiste: è ancora nella corsia.
 
 ---
 
-### Chi la chiama
+### ⛔ La forma della ricerca non è stile
 
-| Lettore | Chiavi |
-|---|---|
-| `vw_af_merce_per_riga` | `NULL` — tutte |
-| `fn_partite_merce` (giro 4) | `DDT:…` per ogni riga di O (origini di ri-consegna comprese); `ORD:…` per ogni riga d'ordine dei fulfillment della chiusura |
-| `fn_situazione_merce_ordine` (giro 4) | `ORD:…` per ogni riga d'ordine in uscita |
+La tabella delle righe di commessa è sotto la policy di riga. Sotto una policy il database porta dentro un indice solo le condizioni di cui
+si fida, quelle che non possono far trapelare righe da nascondere. Il confronto «comincia per» scritto con `LIKE` non è fra queste:
+funziona, ma legge la tabella intera, e valuta la policy riga per riga. Da proprietario del database non si vede, perché lì la policy non c'è.
 
-In entrambe il ramo «tutte» chiama `fn_af_merce_per_riga(NULL)` col letterale,
-che il planner **inlina** (le stesse scansioni della vista di prima); il ramo
-ristretto passa il seme calcolato, che resta una chiamata (`Function Scan`) con
-il piano nella plancache.
+Per questo la funzione entra dall'**uguaglianza sulla base della chiave**, una colonna calcolata e indicizzata, e poi filtra i suffissi con un
+confronto per intervallo che prende esattamente «comincia per la chiave e `#`». Così la riga 1 non si porta dietro la riga 12.
 
----
+L'uguaglianza serve anche alla stima: con il solo intervallo il pianificatore, che non conosce le chiavi in anticipo, credeva di leggere una
+grossa fetta della tabella e la leggeva tutta.
 
-### Esempio d'uso
-
-```sql
--- Il conto di una riga di DDT, con le sue rettifiche e i suoi componenti.
-SELECT corsia, riga_id, tipo_movimento, quantita, misurabile
-  FROM vendite.fn_af_merce_per_riga(ARRAY['DDT:0f3c…:R:17163']::varchar[]);
-
--- Le chiavi le compone chi ha in mano riga e documento:
-SELECT ('DDT:' || d.uid::text || ':R:' || dr.id::text)::varchar
-  FROM vendite.ddt_righe dr JOIN vendite.ddt d ON d.id = dr.ddt_id
- WHERE dr.ddt_id = 131;
-```
+⛔ **Niente `LIKE` qui dentro.** Chi cambia la forma della ricerca rilegge il piano come applicazione, non come proprietario. Le righe che
+escono sarebbero le stesse: nessun test sul risultato se ne accorgerebbe.
 
 ---
 
-### Note operative
+### Chi non vede la commessa non vede il conto
 
-* `BEGIN ATOMIC`: le dipendenze stanno in `pg_depend` — una rinomina a monte
-  viene rifiutata, e la catena vista → funzione → tabelle con RLS resta leggibile
-  dal presidio delle viste `security_invoker`.
-* `SECURITY INVOKER`: la RLS resta di chi legge. Chi non vede la commessa non
-  vede il conto (zero righe, non conti a zero).
-* Il `RETURNS TABLE` perde il typmod di `tipo_movimento` (`varchar(32)`): la
-  vista lo ricasta per nome, e il presidio pinna i tipi.
-* ⛔ **Niente `LIKE` qui dentro**, per il motivo scritto sopra. Se il predicato
-  cambia forma, il piano come applicazione va riletto.
-* Presidio: `db/pgtap/vendite/test-fn-af-merce-per-riga-chiusura-v1.sql` — casi
-  costruiti: chiave semplice con rettifica, il vicino numerico, kit, le due
-  corsie con lo stesso numero, suffisso ignoto, duplicati, vuoto, scope; e i
-  pin di forma (proiezione, tipi, opclass dell'indice).
+Gira con i permessi di chi legge. Chi non ha la commessa nel suo perimetro riceve **nessuna riga**, non righe a zero.
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-fn-af-merce-per-riga-chiusura-v1.sql` — la riga con la rettifica, il vicino di numero, il kit, le due corsie con lo
+  stesso numero di riga, i duplicati, l'elenco vuoto, il perimetro, e la forma (la vista è la sua proiezione, i tipi).
+* `db/pgtap/vendite/test-commesse-attivita-segment-base-v1.sql` — la base della chiave, e l'ingresso dall'uguaglianza.
+
+---
+
+### Note di migrazione
+
+* 2026-09-21 — il conto passa dalla vista alla funzione, per chiave (brief-db-partita-merce-per-documento).
+* 2026-10-10 — si entra dall'uguaglianza sulla base della chiave; prima solo dall'intervallo (brief-db-segment-base-commesse-attivita).
+* 2026-10-20 — le chiavi portano il codice della sorgente, `DDT_VENDITA:` e `ORDINE_VENDITA:`; prima erano `DDT:` e `ORD:`
+  (brief-db-grammatica-unica-documenti).
 
 ---
 

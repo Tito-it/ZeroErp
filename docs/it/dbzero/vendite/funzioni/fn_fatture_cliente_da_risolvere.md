@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/vendite/manual/fn_fatture_cliente_da_risolvere.md" %}
 # ⚙️ Funzione `fn_fatture_cliente_da_risolvere`
 
 ```sql

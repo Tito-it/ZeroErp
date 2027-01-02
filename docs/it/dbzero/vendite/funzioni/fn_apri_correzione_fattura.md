@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/vendite/manual/fn_apri_correzione_fattura.md" %}
 # ⚙️ Funzione `fn_apri_correzione_fattura`
 
 ```sql

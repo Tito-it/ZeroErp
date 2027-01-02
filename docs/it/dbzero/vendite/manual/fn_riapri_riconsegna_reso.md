@@ -1,65 +1,100 @@
-## 📘 Documentazione Concettuale – Funzione `vendite.fn_riapri_riconsegna_reso(...)`
+## 📘 Documentazione Concettuale – Funzione `vendite.fn_riapri_riconsegna_reso`
 
-> **Ultimo aggiornamento**: 14 novembre 2026
-
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-> Inversa:
-> [vendite.fn_chiudi_riconsegna_reso](/dbzero/vendite/funzioni/fn_chiudi_riconsegna_reso)
-> · precedente d'analogia:
-> [vendite.fn_annulla_reso](/dbzero/vendite/funzioni/fn_annulla_reso)
+> Approfondimento tabelle:
 >
-> Tabelle:
-> [vendite.resi_righe_rinunce](/dbzero/vendite/tabelle/resi_righe_rinunce) (cancellata/ridotta)
+> * [vendite.resi_righe_rinunce](/dbzero/vendite/tabelle/resi_righe_rinunce) — le rinunce, che cancella o riduce
+> * [config.stati_doc_reso](/dbzero/config/tabelle/stati_doc_reso) — quale stato è di emissione
 >
-> Gate:
-> [script.fn_check_rinuncia_reversibile](/dbzero/script/funzioni/fn_check_rinuncia_reversibile)
+> Approfondimento funzioni:
+>
+> * [vendite.fn_chiudi_riconsegna_reso](/dbzero/vendite/funzioni/fn_chiudi_riconsegna_reso) — la chiusura, che questa annulla
+> * [script.fn_check_rinuncia_reversibile](/dbzero/script/funzioni/fn_check_rinuncia_reversibile) — quando la rinuncia si può riaprire
+> * [vendite.fn_annulla_accredito_riga_reso](/dbzero/vendite/funzioni/fn_annulla_accredito_riga_reso) — la strada da prendere prima, se la riga è accreditata
+> * [vendite.fn_ordine_proietta_stato_evasione](/dbzero/vendite/funzioni/fn_ordine_proietta_stato_evasione) — lo stato dell'ordine
+>
+> Guide:
+>
+> * [Gestione DDT](/guide/gestione-ddt) — il reso e la riconsegna
 
 ---
 
 ### 🎯 Scopo Principale
 
-(rev 2026-07-26)
+Riapre una riconsegna chiusa: toglie la rinuncia, e la merce torna da rispedire al cliente.
 
-Annulla una **chiusura di ri-consegna**: la quota torna ri-spedibile, l'ordine torna
-`PARZIALMENTE_EVASO`, l'accredito torna *facoltativo*. Round-trip
-chiudi → riapri = **stato iniziale**.
+L'ordine torna ad aspettarla e l'accredito torna facoltativo. Chiudere e poi riaprire riporta al punto di partenza. Restituisce il numero di **righe di reso** riaperte, non di rinunce cancellate.
 
-Esiste per la stessa ragione per cui `fn_annulla_reso` esiste accanto alla conferma: un
-errore di digitazione su un reso confermato deve avere rimedio. Senza reversibilità una
-chiusura sbagliata sarebbe irreparabile, perché le rinunce non hanno una UI di modifica.
+Esiste perché una chiusura sbagliata su un reso confermato deve avere rimedio: le rinunce non si modificano in nessun altro modo.
+
+---
 
 ### Cancella, non disattiva
 
-La tabella non ha colonna `attivo`: la reversibilità **è** la cancellazione di una riga.
-Non è una scorciatoia — è esattamente il motivo per cui il progetto ha scelto una tabella
-invece di una colonna accumulatrice su `resi_righe`: con una colonna servirebbe
-un'aritmetica all'indietro, qui basta togliere l'evento. Lo storico della cancellazione
-resta comunque in `vendite.storico` via trigger.
+Una rinuncia è un evento, e riaprire vuol dire togliere l'evento. È il motivo per cui le rinunce stanno in una tabella e non in un totale sulla riga di reso: con un totale servirebbe un conto all'indietro. Ciò che si cancella resta nello storico (`storico.resi_righe_rinunce`).
 
-### Regole chiave
+---
 
-- **Gate**: reso nel lo stato di **emissione** del vocabolario (la colonna `emissione` di [config.stati_doc_reso](/dbzero/config/tabelle/stati_doc_reso): la conferma, CONFERMATO nel seed), come le sorelle
-  (`E_RESO_NON_CONFERMATO`; nella capability `can_riconsegna`).
-- **`p_righe = NULL`** → riapre **tutte** le rinunce delle righe ri-consegna del reso.
-- **`[{resi_riga_id, qta}]`** → riapre fino a `qta`, scalando dalle rinunce **più
-  recenti** (LIFO): si annulla *l'ultimo errore*, non il primo evento registrato.
-  Omettere `qta` riapre tutta la riga.
-- **Annullo parziale di una singola rinuncia**: la riga non viene cancellata ma **ridotta**
-  di quantità, così resta la traccia della parte ancora definitiva.
-- Se non c'è nulla da riaprire → `E_RESO_NESSUNA_RICONSEGNA_PENDENTE`.
-- Ritorna il numero di **righe reso** riaperte (non di rinunce cancellate).
+### Quanto si riapre
 
-### Il gate per la nota di credito — progettato, non ancora attivo
+* Senza richiesta: **tutte** le rinunce del reso.
+* Con una richiesta per riga: fino alla quantità chiesta, e mai oltre ciò a cui si era rinunciato. Una riga nominata senza quantità si riapre tutta.
 
-Il gate corretto sarebbe: *«reversibile finché la nota di credito non è stata emessa»*.
-Riaprire una rinuncia già coperta da una NC sfalserebbe un documento fiscale.
+Si parte dalla rinuncia **più recente**: si corregge l'ultimo errore, non il primo evento. Se l'ultima rinuncia è più grande della quantità chiesta **si riduce**, così resta traccia della parte ancora definitiva.
 
-Ma **il ramo NC non esiste ancora** nel progetto: oggi la coda accrediti
-(`vw_resi_da_accreditare`) la alimenta e nessuno emette note di credito. Vietare qualcosa
-che non può accadere sarebbe finto rigore.
+---
 
-La funzione consuma comunque `script.fn_check_rinuncia_reversibile`, che oggi non produce
-motivi ostativi. **Quando la slice NC arriverà, il divieto si aggiungerà là e si attiverà
-da sé**, senza toccare questa funzione. Il punto di innesto è cablato, non rinviato a una
-nota in un commento che nessuno cercherà.
+### ⛔ Una riga accreditata non si riapre
+
+Se la riga ha un accredito la riapertura è rifiutata (`E_RESO_RINUNCIA_ACCREDITO_ESEGUITO`): per quella quota è già stata chiesta una nota di credito, e rimetterla in gioco farebbe dire due cose diverse ai due conti.
+
+Il divieto scatta **all'accredito**, non all'emissione della nota: nel mezzo la quota è già impegnata.
+
+Per riaprire si annulla prima l'accredito. Il divieto cade da sé, perché quell'annullo cancella l'accredito: i due controlli si cambiano insieme.
+
+La regola sta in `script.fn_check_rinuncia_reversibile`; qui si solleva il suo primo motivo.
+
+---
+
+### Solo su un reso emesso
+
+Il reso dev'essere nello stato che il vocabolario marca come emissione, cioè confermato: la stessa porta di chi chiude e di chi genera la riconsegna.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+* **Il permesso non è nel database.** La generazione della riconsegna chiede il livello `TUTTO` sul reso; questa funzione non chiede niente, e chiunque possa collegarsi la può eseguire. Resta solo il perimetro delle tabelle. (RE-3)
+* **La frase d'errore parla d'altro.** Quando non c'è niente da riaprire l'operatore legge che manca una riconsegna da rispedire, mentre manca una rinuncia: il codice è quello della generazione. Su un reso non confermato legge «ri-spedizione non ammessa». (RE-6)
+
+---
+
+### Codici errore
+
+* `E_PARAMETRO_INVALIDO` — reso mancante o non valido.
+* `E_RESO_NOT_FOUND` — il reso non c'è, o non si vede.
+* `E_RESO_NON_CONFERMATO` — il reso non è confermato.
+* `E_RESO_RINUNCIA_ACCREDITO_ESEGUITO` — la riga è già accreditata.
+* `E_RESO_NESSUNA_RICONSEGNA_PENDENTE` — nessuna rinuncia da riaprire.
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-resi-rinunce-scenario-v1.sql` — chiudi e riapri tornano al punto di partenza, a importo invariato.
+* `db/pgtap/vendite/test-rinuncia-gate-accredito-v1.sql` — il divieto sulla riga accreditata, e che cade dopo l'annullo dell'accredito.
+* `db/pgtap/vendite/test-reso-stati-dal-vocabolario-v1.sql` — il rifiuto su un reso in bozza.
+
+---
+
+### Note di migrazione
+
+* 2026-07-26 — nasce con la chiusura della riconsegna (brief-db-chiusura-riconsegna-reso-definitivo).
+* 2026-08-19 — arriva il divieto sulla riga accreditata, con la nota di credito dei resi.
+
+---
+
+{% include-markdown "signature-core.md" %}

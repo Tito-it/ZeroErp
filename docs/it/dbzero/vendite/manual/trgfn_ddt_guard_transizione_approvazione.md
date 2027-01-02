@@ -1,58 +1,74 @@
-## 📘 Documentazione Concettuale – Funzione `vendite.trgfn_ddt_guard_transizione_approvazione`
+## 📘 Documentazione Concettuale – Trigger function `vendite.trgfn_ddt_guard_transizione_approvazione`
 
-> **Ultimo aggiornamento**: 21 dicembre 2026
-
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-> Tabelle:
-> [vendite.ddt_righe_componenti](/dbzero/vendite/tabelle/ddt_righe_componenti)
-> [config.stati_doc_ddt](/dbzero/config/tabelle/stati_doc_ddt)
+> Approfondimento tabelle:
 >
-> Funzioni:
-> [vendite.trgfn_ddt_guard_transizione](/dbzero/vendite/funzioni/trgfn_ddt_guard_transizione)
+> * [vendite.ddt_righe_componenti](/dbzero/vendite/tabelle/ddt_righe_componenti) — i componenti dei kit, col prezzo e la sua approvazione
+>
+> Approfondimento funzioni:
+>
+> * [script.fn_check_prezzi_autorizzati](/dbzero/script/funzioni/fn_check_prezzi_autorizzati) — i prezzi in attesa o rifiutati, per tutti i documenti
+> * [script.fn_check_ddt_emittibile](/dbzero/script/funzioni/fn_check_ddt_emittibile) — la sede delle regole dell'emissione
+> * [script.trgfn_righe_guard_pending](/dbzero/script/funzioni/trgfn_righe_guard_pending) — il componente in attesa non si modifica
+> * [vendite.trgfn_ddt_guard_transizione](/dbzero/vendite/funzioni/trgfn_ddt_guard_transizione) — i passaggi ammessi
 
 ---
 
 ### 🎯 Scopo Principale
 
-(rev 2026-07-09; rev 2026-09-24)
-
-**Gate emissione** del DDT (BoM CASO A). Trigger function agganciata a `vendite.ddt` come
-`trg_ddt_a10_guard_approvazione_upd` (`BEFORE UPDATE OF stato_doc_ddt_id`). Si auto-gatta a
-nello stato di emissione, la colonna `emissione` del vocabolario (`RETURN NEW` se lo stato non lo è; oggi EMESSO).
-
-Alla transizione a EMESSO blocca se, sulle righe del DDT, esistono componenti CASO A:
-
-* attivi, con il prezzo in attesa di approvazione (`PENDING`) → `E_DOC_PREZZO_PENDENTE`, o
-  rifiutato (`REJECTED`) → `E_DOC_PREZZO_RIFIUTATO` (rev 2026-09-24, vedi sotto);
-* attivi con `prezzo_unitario IS NULL` → `E_DOC_COMPONENTI_PENDING_VALORIZZAZIONE`.
-
-I motivi li legge da [`script.fn_check_ddt_emittibile`](/dbzero/script/funzioni/fn_check_ddt_emittibile)
-(punto 5, chiesto solo se la causale vende) e solleva quelli di sua competenza.
-
-Simmetrico ai guard di testata di preventivo, contratto, offerta e ordine: dal 2026-09-24 tutti
-chiedono il prezzo non autorizzato allo stesso building block. Convive con il
-guard grafo transizioni (`trg_ddt_a10_guard_transizione_upd`): concern diverso, nessuna
-sovrapposizione di regola.
-
-> **Nota storica**: la funzione era definita ma non agganciata (analisi §2.1); di fatto sul DB non
-> esisteva. Il changeSet `20260709-05` la crea (dalla doc auto-gen) e la aggancia.
+Ferma l'emissione di una bolla che vende con un prezzo non autorizzato, o con un componente di kit ancora senza prezzo.
 
 ---
 
-### Rev 2026-09-24 — i codici del prezzo non autorizzato
+### I tre motivi
 
-Il ramo che sollevava `E_COMPONENTE_PREZZO_PENDENTE` lascia il posto a due rami,
-`E_DOC_PREZZO_PENDENTE` ed `E_DOC_PREZZO_RIFIUTATO`: sono i codici del building block
-[`script.fn_check_prezzi_autorizzati`](/dbzero/script/funzioni/fn_check_prezzi_autorizzati),
-a cui [`fn_check_ddt_emittibile`](/dbzero/script/funzioni/fn_check_ddt_emittibile) ora chiede
-il punto 5. Ne segue che il DDT non si emette neppure con un prezzo **rifiutato**, e che un
-componente **spento** non conta più. Il ramo della valorizzazione non cambia.
+* un prezzo aspetta l'approvazione (`E_DOC_PREZZO_PENDENTE`);
+* un prezzo è stato rifiutato (`E_DOC_PREZZO_RIFIUTATO`);
+* un componente acceso non ha un prezzo (`E_DOC_COMPONENTI_PENDING_VALORIZZAZIONE`).
 
-`E_COMPONENTE_PREZZO_PENDENTE` resta vivo, ma solo come codice del guard **per riga**
-([`script.trgfn_righe_guard_pending`](/dbzero/script/funzioni/trgfn_righe_guard_pending)):
-un componente in attesa non si modifica.
+Un componente **spento** non conta.
 
-I codici si confrontano col motivo **letterali**, come gli altri rami del ciclo: il guard sceglie
-quali motivi sono suoi, gli altri li solleva un altro dei quattro guard di emissione.
-(changeSet `20260924-32`, brief `brief-db-preventivi-congelamento-pricing`.)
+---
+
+### ⭐ Solo se la bolla vende
+
+Se la causale non è fatturabile nessuno dei tre si guarda. Un kit in conto visione viaggia senza prezzi, e un prezzo da approvare non ha niente da dire su una
+bolla che non produce valore. È la stessa regola dei prezzi di riga, un livello più sotto.
+
+---
+
+### Chi decide, e chi solleva
+
+Le regole le valuta `script.fn_check_ddt_emittibile`, la stessa che spegne il pulsante «Emetti»; il guard ne solleva i soli motivi del prezzo, quando la bolla entra
+nello stato di emissione. Il prezzo non autorizzato è chiesto allo stesso modo da preventivo, contratto, offerta e ordine.
+
+Nella frase c'è **quanti** prezzi fermano la bolla; quali, riga e componente, sta nel contesto.
+
+⚠️ `E_COMPONENTE_PREZZO_PENDENTE` non è un codice di questa funzione: è del controllo di riga, che impedisce di modificare un componente in attesa.
+
+---
+
+### Codici errore
+
+I tre elencati sopra.
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-ddt-componenti-senza-prezzo-v1.sql` — il kit senza prezzo su una bolla che vende e su una che non vende.
+* `db/pgtap/vendite/test-ddt-stati-dal-vocabolario-v1.sql` — lo stato di emissione letto dal vocabolario.
+
+---
+
+### Note di migrazione
+
+* 2026-08-19 — i motivi si chiedono solo se la causale vende (brief-ddt-righe-senza-prezzo).
+* 2026-09-24 — anche il prezzo rifiutato ferma la bolla, e il componente spento non conta più (brief-db-preventivi-congelamento-pricing).
+
+---
+
+{% include-markdown "signature-core.md" %}

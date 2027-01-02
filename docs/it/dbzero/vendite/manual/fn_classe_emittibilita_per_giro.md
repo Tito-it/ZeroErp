@@ -1,97 +1,95 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_classe_emittibilita_per_giro`
 
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-Approfondimenti viste:
+> Approfondimento viste:
 >
-[vendite.vw_commesse_attivita_emittibilita](/dbzero/vendite/manual/vw_commesse_attivita_emittibilita) ·
-[vendite.vw_documenti_trattenuti_da_lotto](/dbzero/vendite/manual/vw_documenti_trattenuti_da_lotto)
+> * [vendite.vw_commesse_attivita_emittibilita](/dbzero/vendite/views/vw_commesse_attivita_emittibilita) — la classe di ogni riga
+> * [vendite.vw_documenti_trattenuti_da_lotto](/dbzero/vendite/views/vw_documenti_trattenuti_da_lotto) — quali lotti tengono un documento
 >
-Approfondimenti funzioni:
+> Approfondimento funzioni:
 >
-[vendite.fn_lotto_da_emit_batch](/dbzero/vendite/manual/fn_lotto_da_emit_batch) ·
-[vendite.fn_list_commesse_emittibili](/dbzero/vendite/manual/fn_list_commesse_emittibili) ·
-[vendite.fn_emit_attivita_fatturabili_da_commessa](/dbzero/vendite/manual/fn_emit_attivita_fatturabili_da_commessa)
+> * [vendite.fn_list_commesse_emittibili](/dbzero/vendite/funzioni/fn_list_commesse_emittibili) — quali commesse visitare
+> * [vendite.fn_emit_attivita_fatturabili_da_commessa](/dbzero/vendite/funzioni/fn_emit_attivita_fatturabili_da_commessa) — quali righe emettere
+> * [vendite.fn_lotto_da_emit_batch](/dbzero/vendite/funzioni/fn_lotto_da_emit_batch) — il lotto corrente, dal marchio del giro
 
 ---
+
 ### 🎯 Scopo Principale
-(latest review 12-09-2026)
 
-Risponde a una domanda che la vista delle classi **non può** fare: *«questa riga,
-per il giro che la sta chiedendo, si può prendere?»*.
+Dice se una riga di commessa, per il giro che la sta chiedendo, si può prendere: restituisce la sua classe di
+emittibilità vista da quel lotto.
 
-La **classe** di una riga (`PRONTA`, `TRATTENUTA`, `NON_APPROVATA`…) è una
-proprietà della riga e vive nella vista
-`vw_commesse_attivita_emittibilita`, che giustamente non sa chi chiede. Ma
-**«trattenuta»** dipende da chi guarda: una riga trattenuta da un **altro**
-lotto in gioco è fuori; una riga trattenuta **soltanto dal mio** lotto è il mio
-documento di un tentativo precedente, e al rilancio va ripresa. Questa funzione
-restituisce la classe **vista dal giro**: `TRATTENUTA` soltanto dal lotto
-corrente diventa `PRONTA`; ogni altra classe torna com'è.
-
-> ⭐ **È la sede unica dell'auto-esclusione del proprio lotto.** Fino al
-> 12-09-2026 quella regola stava scritta nell'emit e **mancava** nella discovery:
-> al rilancio di un pull fallito la discovery scartava le proprie commesse, il
-> pull visitava zero commesse e il lotto usciva `COMPLETATO` senza aver emesso
-> niente. Due copie di una regola si sfilano; una sede no.
+La **classe** di una riga (`PRONTA`, `TRATTENUTA`, `NON_APPROVATA`…) è una proprietà della riga, e la vista che la calcola
+giustamente non sa chi chiede. Ma **«trattenuta»** dipende da chi guarda: una riga tenuta da un **altro** lotto in gioco è
+fuori; una riga tenuta **soltanto dal mio** è il mio documento di un tentativo precedente, e al rilancio va ripresa.
 
 ---
 
-### La regola, e le sue tre righe
+### ⭐ È la sede unica dell'auto-esclusione del proprio lotto
+
+La leggono tutti e due i cancelli del pull: quali commesse visitare, e quali righe emettere. Se la regola stesse in uno
+solo, al rilancio di un pull fallito la ricerca scarterebbe le proprie commesse, il pull ne visiterebbe zero e il lotto
+uscirebbe completato senza aver emesso niente. Due copie di una regola si sfilano; una sede no.
+
+---
+
+### La regola
 
 | Ingresso | Uscita | Perché |
 | --- | --- | --- |
 | `TRATTENUTA`, tenuta **solo** dal lotto corrente | `PRONTA` | è il mio documento, da riprendere |
-| `TRATTENUTA`, tenuta dal mio lotto **e** da un altro in gioco | `TRATTENUTA` | `<@` e non `= ANY`: si libera solo se **tutti** quelli che la tengono sono il mio |
-| `TRATTENUTA`, lotto corrente `NULL` | `TRATTENUTA` | chiamante fuori pipeline (backfill, riconciliazione): nessuna auto-esclusione, la risposta prudente |
-| qualunque altra classe | **invariata** | `PRONTA`, `NON_APPROVATA`, `RIFIUTATA`, `EMESSA`, `ANNULLATA` non dipendono da chi chiede |
+| `TRATTENUTA`, tenuta dal mio lotto **e** da un altro in gioco | `TRATTENUTA` | si libera solo se **tutti** quelli che la tengono sono il mio |
+| `TRATTENUTA`, senza lotto corrente | `TRATTENUTA` | chi chiama è fuori dalla pipeline: nessuna auto-esclusione, la risposta prudente |
+| qualunque altra classe | **invariata** | non dipende da chi chiede |
 
-⚠️ **«Per il mio giro è PRONTA» poggia sull'ordine del `CASE` della vista**:
-`RIFIUTATA` e `NON_APPROVATA` vengono **prima** di `TRATTENUTA`, quindi una riga
-trattenuta è per costruzione approvata e non emessa. Se la vista cambiasse
-ordine, questa funzione promuoverebbe a `PRONTA` una riga non approvata: il test
-10 di `db/pgtap/vendite/test-pull-non-prende-trattenuti-v1.sql` lo asserisce su
-un caso costruito (una riga in `BOZZA` tenuta da un lotto → `NON_APPROVATA`).
+⚠️ **«Per il mio giro è PRONTA» poggia sull'ordine della vista**: `RIFIUTATA` e `NON_APPROVATA` vengono **prima** di
+`TRATTENUTA`, quindi una riga trattenuta è per costruzione approvata e non emessa. Se la vista cambiasse ordine, questa
+funzione promuoverebbe a `PRONTA` una riga non approvata. Lo presidia un test.
 
 ---
 
-### Chi la chiama, e con che cosa sopra
+### Ognuno tiene la propria selezione
 
-I due cancelli del pull la leggono entrambi, e **ognuno tiene la propria
-whitelist** — non sono uguali, e non devono diventarlo:
+I due cancelli partono dalla stessa classe e ci mettono sopra una selezione diversa. Non sono uguali, e non devono
+diventarlo:
 
-| Cancello | Whitelist sopra la classe vista dal giro |
+| Cancello | Classi che lascia passare |
 | --- | --- |
-| `fn_list_commesse_emittibili` (quali **commesse** visitare) | `PRONTA`, `RIFIUTATA`, `NON_APPROVATA` — sempre |
-| `fn_emit_attivita_fatturabili_da_commessa` (quali **righe** emettere) | `PRONTA`; `NON_APPROVATA`/`RIFIUTATA` solo con `p_only_approved = false` |
-
-Il lotto corrente lo risolvono da `p_emit_batch_id` con
-[fn_lotto_da_emit_batch](/dbzero/vendite/manual/fn_lotto_da_emit_batch).
+| quali **commesse** visitare | `PRONTA`, `RIFIUTATA`, `NON_APPROVATA`, sempre |
+| quali **righe** emettere | `PRONTA`; le altre due solo se il giro non chiede le sole approvate |
 
 ---
 
-### Perché è `LANGUAGE sql IMMUTABLE`
+### Costa zero
 
-Perché il planner la **inlina**: nel piano della discovery non compare nessuna
-chiamata di funzione, il `CASE` è espanso dentro la query. Una sede unica che
-costasse una chiamata per riga sarebbe stata un argomento contro la sede unica;
-così è gratis. ⛔ Niente `STRICT`: bloccherebbe l'inlining, e un `NULL` in
-ingresso ha già la sua risposta nel `CASE`.
+È scritta in modo che il planner la espanda dentro la query: nessuna chiamata per riga. Una sede unica che costasse una
+chiamata per riga sarebbe stata un argomento contro la sede unica. ⛔ Niente `STRICT`: impedirebbe l'espansione, e un vuoto
+in ingresso ha già la sua risposta nella regola.
 
 ---
 
-### Esempio d'uso
+### ⚠️ Che cosa oggi non copre
 
-```sql
--- Le righe della commessa 34137 come le vede il lotto 13338
-SELECT e.commessa_attivita_id, e.classe_emittibilita,
-       vendite.fn_classe_emittibilita_per_giro(e.classe_emittibilita, e.trattenuta_da_lotti, 13338) AS per_il_giro
-  FROM vendite.vw_commesse_attivita_emittibilita e
- WHERE e.commessa_id = 34137;
-```
+* **Una riga trattenuta da nessuno diventa `PRONTA`.** Se l'elenco dei lotti che la tengono arriva vuoto (non assente:
+  vuoto), la condizione «tutti quelli che la tengono sono il mio» è vera. Che la classe `TRATTENUTA` arrivi sempre con
+  almeno un lotto è una proprietà della vista, e questa funzione non la controlla (LF-7).
 
-Origine: `docs/it/dev/work-done/2026/brief-db-rilancio-step-non-rivede-le-proprie-commesse.md` (D1);
-changeSet `20260912-12`.
+---
+
+### Test
+
+* `db/pgtap/vendite/test-pull-non-prende-trattenuti-v1.sql` — il proprio lotto, il lotto altrui, e l'ordine delle classi
+  nella vista.
+
+---
+
+### Note di migrazione
+
+* 2026-09-12 — nasce: la regola stava solo nell'emissione e mancava nella ricerca delle commesse
+  (brief-db-rilancio-step-non-rivede-le-proprie-commesse, D1).
 
 ---
 

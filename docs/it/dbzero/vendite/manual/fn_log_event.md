@@ -1,43 +1,53 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_log_event`
 
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-**Approfondimento tabelle:**
+> Approfondimento tabelle:
 >
-• [vendite.event_log](/dbzero/vendite/tabelle/event_log)  
+> * [vendite.event_log](/dbzero/vendite/tabelle/event_log) — la linea del tempo in cui scrive
+> * [config.eventi_dominio](/dbzero/config/tabelle/eventi_dominio) — i codici evento e il loro dominio
 >
+> Approfondimento funzioni:
+>
+> * [vendite.trgfn_event_log_deriva_scope](/dbzero/vendite/funzioni/trgfn_event_log_deriva_scope) — completa la riga con l'azienda e l'utente
+
+---
+
 ### 🎯 Scopo Principale
-`vendite.fn_log_event` fornisce un entrypoint unico (DB) per registrare eventi
-append-only in `vendite.event_log`, sia da servizi Python sia da funzioni SQL.
+
+Scrive un evento nella linea del tempo `vendite.event_log` e restituisce il suo id. È la porta unica, sia per i servizi del
+programma sia per le funzioni del database.
 
 ---
 
-### Regole principali
+### Che cosa si passa
 
-* esegue solo `INSERT` su `vendite.event_log`;
-* restituisce l'`id` dell'evento inserito;
-* `severity` null viene normalizzata a `INFO`;
-* `payload` null viene normalizzato a `{}`.
-
-La validazione formale di `severity` resta sul vincolo `CHECK` della tabella.
+Il tipo e l'id dell'entità, il codice dell'evento, la severità, l'eventuale codice di correlazione e i dettagli. Una severità mancante
+vale `INFO`, dettagli mancanti valgono un oggetto vuoto. Una severità fuori dalle tre ammesse la rifiuta il vincolo della tabella.
 
 ---
 
-### Esempio d'uso
+### ⭐ Che cosa non si passa
 
-```sql
-SELECT vendite.fn_log_event(
-  p_domain => 'PIPELINE',
-  p_entity_type => 'LOTTO',
-  p_entity_id => 123,
-  p_event_code => 'STEP_COMPLETED',
-  p_severity => 'INFO',
-  p_correlation_id => '11111111-1111-1111-1111-111111111111'::uuid,
-  p_actor => 'service:django',
-  p_source => 'django',
-  p_payload => jsonb_build_object('step', 'DEFINITIVA', 'task', 'numera_fatture')
-);
-```
+* **L'azienda, l'utente e la scadenza**: li scrive il database, perché sono fatti che conosce lui e non chi chiama.
+* **Il dominio**: è una proprietà del codice evento. Chiederlo vorrebbe dire permettere due verità.
+
+La funzione non orchestra niente: fa solo l'inserimento. Se l'entità citata non esiste o il suo tipo non si può raccontare, la riga è
+rifiutata, e i codici sono nella scheda della tabella.
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-event-log-function-v1.sql` — la scrittura, i valori di partenza, la severità non ammessa.
+
+---
+
+### Note di migrazione
+
+* 2026-08-22 — attore, canale e dominio escono dai parametri.
 
 ---
 

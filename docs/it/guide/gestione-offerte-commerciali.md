@@ -1,6 +1,6 @@
 # Guida — Gestione Offerte commerciali
 
-> **Ultimo aggiornamento**: 21 dicembre 2026
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
 > **Destinatari**: analisti funzionali, sviluppatori backend/frontend, DBA.
 >
@@ -77,8 +77,8 @@ di unicità sui contratti vivi — così la generazione è idempotente (vedi §8
 > generare *o* un contratto (fornitura ricorrente) *o* un ordine di vendita
 > one-shot, ma **al massimo uno dei due**. La semantica è "both-or-neither": finché
 > l'offerta è vergine, entrambe le azioni (`push_contratto` e `genera_ordine`) sono
-> disponibili; appena se ne usa una, **entrambe spariscono in modo permanente**
-> (vale anche se il documento generato viene poi annullato). Generare tutti e due
+> disponibili; appena se ne usa una, **entrambe spariscono** finché quel documento
+> è vivo. Se viene annullato, l'offerta torna trasformabile. Generare tutti e due
 > significherebbe fatturare due volte lo stesso oggetto. Vedi §8.bis.
 
 ### 1.2 Offerta commerciale vs preventivo
@@ -325,7 +325,7 @@ qualunque sia la strada che crea o annulla una revisione.
 ### 4.2 Il predicato `is_attiva` derivato
 
 ZeroERP non mantiene un flag persistito "questa è la rev attiva": il predicato è
-**calcolato dalla vista** `vw_offerte_commerciali_list`:
+**calcolato dalla vista** `vw_offerte_commerciali_lista`:
 
 > `is_attiva` = lo stato **non** è SUPERATA né ANNULLATA
 
@@ -484,6 +484,13 @@ Quando l'offerta è trasformabile ma una riga non può andare nel documento da g
 `annulla` da ACCETTATA è spenta col motivo `DOCUMENTI_VIVI` finché dall'offerta vive un
 contratto o un ordine.
 
+⚠️ «Genera contratto» giudica le righe sulla versione di listino congelata nell'offerta. Un
+contratto senza prezzi bloccati segue invece il listino (§8.3), e le giudica sulla versione con cui
+comincerà. Se dopo l'emissione è uscita una versione nuova, il pulsante può quindi essere acceso e
+la generazione fermarsi su una riga: un'AGGIUNTA che ora è a listino
+(`E_CONTRATTO_AGGIUNTA_GIA_IN_LISTINO`), o un'eccezione su un articolo che ne è uscito
+(`E_RIGA_ECCEZIONE_FUORI_LISTINO`).
+
 ---
 
 ## 8. Push a contratto
@@ -596,8 +603,8 @@ Da lì l'ordine segue il proprio ciclo di vita (conferma, push a commessa); vedi
 La valuta dell'offerta (`valuta_id`) viene riempita di default dal trigger
 `trgfn_offerte_commerciali_default_valuta` (BEFORE INSERT), se non già indicata nel
 payload. La logica è la **stessa di preventivi e contratti**: il trigger risolve la
-valuta via `fn_get_valuta_id`, seguendo la catena *billing account → soggetto
-gestore → valuta predefinita del gestore*. Se nessuna valuta è risolvibile, solleva
+valuta via `fn_get_valuta_id`, seguendo la catena *billing account → azienda
+emittente → gestore*: vale la prima che ne ha una. Se nessuna valuta è risolvibile, solleva
 `E_CONFIG_MANCANTE` (nessun fallback hardcoded).
 
 ---
@@ -615,7 +622,7 @@ gestore → valuta predefinita del gestore*. Se nessuna valuta è risolvibile, s
    │ testata + utility │                            │ (terminale) │
    │ + eccezioni       │                            └─────────────┘
    └────────┬──────────┘
-            │ emetti — guard: versione listino fissata e ATTIVA
+            │ emetti — guard: §3.2; congela la versione del listino
             │
    ┌────────▼──────────┐   crea revisione    ┌──────────────────┐
    │      EMESSA       │ ──────────────────► │ rev. N+1 in BOZZA │
@@ -694,7 +701,7 @@ Codici sollevati dal dominio offerte (registrati in `config.messaggi_errore`):
 
 | Codice                                            | Quando                                                                                                                                              |
 | ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `E_OFFERTA_EMISSIONE_SENZA_VERSIONE_LISTINO`      | Emissione (BOZZA→EMESSA) con `listino_versione_id` non valorizzato                                                                                  |
+| `E_OFFERTA_EMISSIONE_SENZA_VERSIONE_LISTINO`      | Emissione (BOZZA→EMESSA) con un listino senza una versione in vigore                                                                                |
 | `E_OFFERTA_EMISSIONE_VERSIONE_LISTINO_NON_ATTIVA` | Emissione con una versione del listino in bozza o finita                                                                                            |
 | `E_OFFERTA_TRANSIZIONE_NON_AMMESSA`               | Transizione di stato non prevista in configurazione                                                                                                 |
 | `E_OFFERTA_REVISIONE_STATO_NON_AMMESSO`           | "Crea revisione" da uno stato diverso da EMESSA                                                                                                     |
@@ -761,10 +768,10 @@ controlli equivalenti solo per dare messaggi parlanti prima del roundtrip.
 | **Offerta commerciale**              | Proposta di condizioni quadro a un cliente. Stati BOZZA → EMESSA → ACCETTATA → (push) contratto; oppure RIFIUTATA / ANNULLATA / SUPERATA         |
 | **Push a contratto**                 | Generazione del contratto DRAFT dall'offerta ACCETTATA, idempotente, con copia 1:1 di eccezioni, componenti e utility                            |
 | **Genera ordine**                    | Generazione di un ordine di vendita one-shot DRAFT dall'offerta ACCETTATA (righe espanse, prezzi negoziati), **alternativa** al push a contratto |
-| **XOR contratto/ordine**             | Da un'offerta ACCETTATA si genera al massimo *uno* tra contratto e ordine; la prima generazione disabilita l'altra in modo permanente            |
-| **OVERRIDE / ESCLUSIONE / AGGIUNTA** | I tre tipi di eccezione al listino (prezzo personalizzato / articolo non disponibile / articolo fuori listino)                                   |
+| **XOR contratto/ordine**             | Da un'offerta ACCETTATA si genera al massimo *uno* tra contratto e ordine; la prima generazione disabilita l'altra finché quel documento è vivo   |
+| **OVERRIDE / ESCLUSIONE / AGGIUNTA / ADESIONE** | I quattro tipi di eccezione al listino (prezzo personalizzato / articolo non disponibile / articolo fuori listino / articolo del listino che il cliente prende, al prezzo del listino) |
 | **SUPERATA**                         | Stato terminale automatico: l'offerta è stata sostituita da una revisione successiva                                                             |
-| **ANNULLATA**                        | Ritiro interno prima dell'emissione (≠ RIFIUTATA, che è il "no" del cliente)                                                                     |
+| **ANNULLATA**                        | Ritiro nostro: prima dell'emissione, o di un'offerta accettata che non si trasforma (≠ RIFIUTATA, che è il "no" del cliente)                     |
 | **is_attiva**                        | Predicato derivato dalla vista: lo stato non è SUPERATA né ANNULLATA                                                                             |
 | **Versione listino fissata**         | `listino_versione_id` congelato all'emissione: l'offerta propone i prezzi di quella versione                                                     |
 | **L1/L2/L3**                         | Livelli di autorizzazione pricing: Permesso / Soglia / Workflow approvazione                                                                     |

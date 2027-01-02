@@ -1,139 +1,150 @@
 ## 📘 Documentazione Concettuale – Tabella `vendite.preventivi_righe_componenti`
 
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-> **Tabelle correlate:**
+> Approfondimento tabelle:
 >
-> • [vendite.preventivi_righe](/dbzero/vendite/tabelle/preventivi_righe) — riga padre composita (FK ON DELETE CASCADE)
-> • [catalogo.articoli_componenti](/dbzero/catalogo/tabelle/articoli_componenti) — riga BoM (`articolo_componente_id`)
-> • [catalogo.articoli](/dbzero/catalogo/tabelle/articoli) — articolo componente (`componente_id`)
-> • [config.iva](/dbzero/config/tabelle/iva) — aliquota IVA del componente
-> • [catalogo.unita_misura](/dbzero/catalogo/tabelle/unita_misura) — UoM operativa del componente
-> • [pratiche.pratiche](/dbzero/pratiche/tabelle/pratiche) — pratica approvazione prezzo L3
+> * [vendite.preventivi_righe](/dbzero/vendite/tabelle/preventivi_righe) — la riga del kit
+> * [catalogo.articoli_componenti](/dbzero/catalogo/tabelle/articoli_componenti) — il legame della distinta da cui nasce
+> * [pratiche.pratiche](/dbzero/pratiche/tabelle/pratiche) — la pratica che approva un prezzo
 >
-> **Funzioni/trigger correlati:**
+> Approfondimento funzioni:
 >
-> • [vendite.fn_preventivo_riga_componenti_init](/dbzero/vendite/funzioni/fn_preventivo_riga_componenti_init) — popola i componenti dopo INSERT riga padre
-> • [script.trgfn_componenti_guard_coerenza_bom](/dbzero/script/funzioni/trgfn_componenti_guard_coerenza_bom) — guard BoM (4 controlli; quello sulla data solo quando il legame nasce o cambia)
-> • [script.trgfn_componenti_ricalcola_padre](/dbzero/script/funzioni/trgfn_componenti_ricalcola_padre) — aggiorna prezzo padre dopo ogni modifica
-> • [script.trgfn_componenti_calcola_quantita](/dbzero/script/funzioni/trgfn_componenti_calcola_quantita) — calcola quantita componente da coeff × qta padre
-> • [script.trgfn_componenti_propaga_qta](/dbzero/script/funzioni/trgfn_componenti_propaga_qta) — propaga cambio quantita padre ai figli
-> • [script.trgfn_righe_guard_pending](/dbzero/script/funzioni/trgfn_righe_guard_pending) — guard del prezzo in attesa, su righe e componenti
-> • [script.fn_check_prezzi_autorizzati](/dbzero/script/funzioni/fn_check_prezzi_autorizzati) — blocca EMESSO e ACCETTATO se un componente attivo è PENDING o REJECTED (dal 2026-09-24)
+> * [vendite.fn_preventivo_riga_componenti_init](/dbzero/vendite/funzioni/fn_preventivo_riga_componenti_init) — crea i componenti
+> * [script.trgfn_componenti_guard_coerenza_bom](/dbzero/script/funzioni/trgfn_componenti_guard_coerenza_bom) — il componente deve stare nella distinta
+> * [script.trgfn_componenti_guard_obbligatorio](/dbzero/script/funzioni/trgfn_componenti_guard_obbligatorio) — un obbligatorio non si spegne
+> * [script.trgfn_componenti_check_prezzo_obbligatorio](/dbzero/script/funzioni/trgfn_componenti_check_prezzo_obbligatorio) — un obbligatorio non vale zero
+> * [script.trgfn_componenti_calcola_quantita](/dbzero/script/funzioni/trgfn_componenti_calcola_quantita) — la quantità del componente
+> * [script.trgfn_componenti_propaga_qta](/dbzero/script/funzioni/trgfn_componenti_propaga_qta) — il cambio di quantità del kit
+> * [script.trgfn_componenti_ricalcola_padre](/dbzero/script/funzioni/trgfn_componenti_ricalcola_padre) — il prezzo del kit
+> * [script.trgfn_righe_guard_pending](/dbzero/script/funzioni/trgfn_righe_guard_pending) — il componente fermo in attesa del prezzo
+> * [script.fn_check_prezzi_autorizzati](/dbzero/script/funzioni/fn_check_prezzi_autorizzati) — il controllo prima di emettere e accettare
 >
-> **Tipo ENUM:**
+> Guide:
 >
-> • `config.stato_approvazione_prezzo` — PENDING/APPROVED/REJECTED per workflow L3
->
-> **Guide:**
->
-> • [Gestione Listini v5 §5.2](/guide/gestione-listini) — BoM CASO A vs CASO B
+> * [Gestione preventivi](/guide/gestione-preventivi) — articoli compositi e distinta
+> * [Gestione listini](/guide/gestione-listini) — il prezzo e la sua approvazione
 
 ---
 
 ### 🎯 Scopo Principale
 
-`vendite.preventivi_righe_componenti` modella il **prezzo negoziabile per singolo componente** di un articolo composito CASO A: una riga per ogni componente attivo e valido della distinta (modello unificato del 2026-05-13). L'esposizione del componente in fattura (`catalogo.articoli_componenti.esposizione_in_fattura`) è una regola di presentazione della fattura, non un filtro su queste righe.
+Sono i componenti di un kit venduto su un preventivo, ciascuno col **suo prezzo**, che si può trattare uno per uno.
 
-Per ogni riga padre composita CASO A in `preventivi_righe`, questa tabella contiene **N righe figlie** (una per componente attivo della distinta), ciascuna con prezzo proprio soggetto ai meccanismi di approvazione L1/L2/L3. Il prezzo della riga padre viene aggiornato automaticamente come `SUM(prezzo_unitario_comp × coeff_qta_snapshot)` tramite trigger.
-
-Il modello risolve il problema dello *snapshot pricing*: al push su commessa i prezzi vengono propagati direttamente da questa tabella, **senza ri-invocare il resolver di listino**, garantendo che l'operatore e il cliente vedano prezzi coerenti tra preventivo e fattura.
+Il prezzo del kit sulla riga è la somma dei suoi componenti.
 
 ---
 
-### Modello BoM CASO A
+### Quando la riga ha componenti
 
-Dal modello unificato del 2026-05-13 la distinzione dipende solo dall'articolo (`catalogo.articoli.is_composito`), e la applica `vendite.fn_preventivo_riga_componenti_init`:
+Dipende solo dall'articolo:
 
-| Caso | Condizione | Modello |
-|---|---|---|
-| **CASO A** | articolo composito (`is_composito = TRUE`) | N righe in `preventivi_righe_componenti`, una per componente attivo e valido, prezzo padre calcolato |
-| **CASO B** | articolo non composito | Riga padre con prezzo unico, nessuna riga componente |
+* **articolo composito**: tanti componenti quanti sono i legami della distinta in vigore alla data del preventivo;
+* **articolo semplice**: nessuno. La riga ha il suo prezzo.
 
-Fino al 2026-05-13 il CASO A era «≥ 1 componente con `esposto_in_fattura = TRUE`»; quel flag è diventato una regola di presentazione, e dal 2026-10-01 è `esposizione_in_fattura` a tre modi (`NASCOSTO` | `DESCRITTIVO` | `VALORIZZATO`), letto dalla vista di rappresentazione della fattura.
-
-Questa tabella è **solo CASO A**. Per CASO B la riga padre ha il prezzo direttamente e non genera figli.
+Come il componente si vedrà in fattura non conta: nascosto, descrittivo o valorizzato è una regola di presentazione della fattura, e un
+componente nascosto sta qui come gli altri.
 
 ---
 
-### Colonne chiave
+### ⭐ La composizione è una fotografia
 
-| Colonna | Ruolo |
-|---|---|
-| `riga_preventivo_id` | FK alla riga padre (`preventivi_righe.id`) con ON DELETE CASCADE |
-| `articolo_componente_id` | FK alla riga BoM (`articoli_componenti.id`) — identifica il componente nella distinta base |
-| `componente_id` | FK all'articolo componente (`articoli.id`) — denormalizzato per query dirette, coerenza garantita da guard |
-| `coeff_qta_snapshot` | Snapshot di `articoli_componenti.coeff_qta` al momento della creazione — isolato da evoluzioni BoM future |
-| `quantita` | Calcolata dal trigger `_m50_calcola_quantita` come `coeff_qta_snapshot × quantita_padre` |
-| `uom_operativa_id` | UoM **del componente** (non del kit), `NOT NULL` dal 2026-10-02 (`20261002-66`): la valorizza la funzione `_init` dalla UoM dell'articolo componente. Un kit può essere fatto di unità diverse (pezzi, metri, ore); il ripiego sulla UoM del padre è ritirato |
-| `prezzo_unitario` | Prezzo del componente (suggerito dal resolver, modificabile dall'operatore L1/L2/L3) |
-| `origine_prezzo` | Traccia l'origine: una delle origini dell'elenco unico `vendite.fn_origine_prezzo_ammessa` (quelle del resolver, più `MANUALE` e `COMPONENTI`) |
-| `prezzo_resolver_context` | JSONB con contesto chiamata resolver (emittente, BA, data, utility); in fallback contiene `error`/`sqlstate` |
-| `stato_approvazione_prezzo` | ENUM `config.stato_approvazione_prezzo` per workflow L3: `PENDING`/`APPROVED`/`REJECTED` |
+La distinta dice di che cosa è fatto il kit quando il componente nasce. Il coefficiente si copia qui: se il catalogo cambia dopo, il
+preventivo non si muove. Un legame chiuso a catalogo non impedisce di correggere il prezzo di un componente che c'è già.
+
+Il componente deve appartenere alla distinta dell'articolo della riga, e compare una volta sola per riga. L'articolo del componente è
+ripetuto qui accanto al legame, per trovarlo senza passare dalla distinta: un guard garantisce che siano lo stesso.
 
 ---
 
-### Relazione con la riga padre
+### Il prezzo del kit lo scrive il database
 
-Il prezzo sulla riga padre (`preventivi_righe.prezzo_unitario`) è **calcolato automaticamente** come SUM pesata dei componenti, tramite il trigger `z90_ricalcola_padre`:
+È la somma dei componenti **attivi**, ciascuno moltiplicato per il suo coefficiente. Si ricalcola a ogni modifica. ⛔ Un prezzo scritto a mano
+sulla riga del kit non regge: al primo cambio di un componente viene riscritto.
 
-```
-preventivi_righe.prezzo_unitario = SUM(
-    preventivi_righe_componenti.prezzo_unitario
-    × preventivi_righe_componenti.coeff_qta_snapshot
-) WHERE attivo = TRUE
-```
-
-La riga padre composita CASO A **non deve ricevere un prezzo manuale** — il suo `prezzo_unitario` è sempre il risultato di questo calcolo. Il totale del preventivo agisce sul prezzo padre × quantita padre.
+La quantità del componente è il coefficiente per la quantità del kit, e segue la riga quando quella cambia. L'unità è quella **del
+componente**: un kit può contenere pezzi, metri e ore.
 
 ---
 
-### Workflow L1/L2/L3
+### Obbligatori e opzionali
 
-I meccanismi di approvazione prezzo si applicano al **singolo componente**, non alla riga padre composita:
+* Un componente **obbligatorio** fa sempre parte del kit: non si spegne, non si cancella da solo e non ammette prezzo zero. Per escluderlo si
+  cambia la distinta a catalogo.
+* Un componente **opzionale** nasce attivo e si può spegnere. Spento resta nella tabella, così si può riaccendere, e non conta nel prezzo del
+  kit. Può valere zero.
 
-- **L1 (override manuale)**: l'operatore modifica `prezzo_unitario` del componente con autorizzazione `prezzo_override_manuale`.
-- **L2 (limite sconto)**: parametri `VENDITE_MAX_SCONTO_PCT` / `VENDITE_MAX_MAGGIORAZIONE_PCT` applicati al componente.
-- **L3 (approvazione out-of-policy)**: se il prezzo viola L2, si crea una pratica `APPROVAZIONE_PREZZO` e il componente passa a `stato_approvazione_prezzo = 'PENDING'`. Il guard `script.trgfn_righe_guard_pending` congela i campi struttura del componente fino all'esito.
-
-Lato testata, il guard di transizione del preventivo ([`vendite.trgfn_preventivi_guard_transizione`](/dbzero/vendite/funzioni/trgfn_preventivi_guard_transizione), attraverso [`script.fn_check_prezzi_autorizzati`](/dbzero/script/funzioni/fn_check_prezzi_autorizzati)) blocca le transizioni verso EMESSO e ACCETTATO se un componente **attivo**, di una riga attiva, è PENDING o REJECTED (`E_DOC_PREZZO_PENDENTE` / `E_DOC_PREZZO_RIFIUTATO`). Un componente spento non conta: resterebbe `REJECTED` per sempre e bloccherebbe il documento senza rimedio.
-
-(Fino al 2026-09-24 lo faceva il trigger ritirato `trgfn_preventivi_guard_transizione_approvazione`, solo verso ACCETTATO e solo sul PENDING.)
+Un prezzo negativo è ammesso per tutti: è uno sconto o un abbuono.
 
 ---
 
-### Snapshot pricing al push
+### Il prezzo di un componente
 
-Al push del preventivo su commessa (`BoMComponentExpander`), i prezzi dei componenti vengono propagati direttamente su `commesse_attivita` **senza ri-invocare `fn_resolve_prezzo_composito`**. Questo garantisce che:
+* L'operatore lo può cambiare, se è autorizzato, dentro i limiti di sconto e maggiorazione.
+* Fuori dai limiti il prezzo chiede un'approvazione. In attesa, il componente è fermo.
+* Un componente **attivo** in attesa o rifiutato, su una riga attiva, ferma il preventivo: non si emette e non si accetta. Uno spento non
+  conta: resterebbe rifiutato per sempre, e bloccherebbe il documento senza rimedio.
 
-1. Il prezzo che il cliente ha approvato (nel preventivo) sia identico a quello fatturato.
-2. Le variazioni di listino successive all'accettazione non interferiscano.
-3. I prezzi approvati L3 siano rispettati integralmente.
-
----
-
-### Trigger registrati
-
-| Trigger | Timing | Fase | Funzione |
-|---|---|---|---|
-| `_a10_guard_bom_coerenza_ins_upd` | BEFORE INS/UPD | `_a10_` | `script.trgfn_componenti_guard_coerenza_bom` |
-| `_a10_guard_pending_upd` | BEFORE UPD | `_a10_` | `script.trgfn_righe_guard_pending('riga_preventivo_id', 'COMPONENTE')` |
-| `_a10_guard_obbligatorio_upd_dlt` | BEFORE UPD/DLT | `_a10_` | `script.trgfn_componenti_guard_obbligatorio` |
-| `_m50_calcola_quantita_ins_upd` | BEFORE INS/UPD | `_m50_` | `script.trgfn_componenti_calcola_quantita` |
-| `_audit_data_user_ins_upd` | BEFORE INS/UPD | — | `script.trgfn_audit_data_user_generic` |
-| `_gen_tx_id_ins_upd` | BEFORE INS/UPD | — | `dbops.trgfn_tx_id_managed` |
-| `_a10_articoli_require_attivo_ins_upd` | AFTER INS/UPD | `_a10_` | `dbops.trgfn_child_requires_active_parent` |
-| `_a10_iva_require_attivo_ins_upd` | AFTER INS/UPD | `_a10_` | `dbops.trgfn_child_requires_active_parent` |
-| `_z90_ricalcola_padre_ins_upd_dlt` | AFTER INS/UPD/DLT | `_z90_` | `script.trgfn_componenti_ricalcola_padre` |
-
-Sulla riga padre `preventivi_righe` è registrato anche `_z90_propaga_qta_componenti_upd` (AFTER UPDATE OF quantita) per mantenere allineate le quantita dei componenti.
+Accanto al prezzo ci sono l'origine, il listino e il contesto con cui è stato trovato. Se il prezzo cambia e nessuno dichiara una
+provenienza nuova, diventa `MANUALE`.
 
 ---
 
-### Note operative
+### ⭐ In commessa passa il prezzo trattato
 
-- **FK ON DELETE CASCADE**: l'eliminazione di una `preventivi_righe` elimina automaticamente tutti i suoi componenti.
-- **UNIQUE (riga_preventivo_id, articolo_componente_id)**: un componente BoM può comparire al massimo una volta per riga padre.
-- **`componente_id` denormalizzato**: è uguale ad `articoli_componenti.componente_id` per la BoM entry referenziata. La coerenza è garantita dal guard `E_DOC_COMPONENTE_ID_INCOERENTE`; la ridondanza permette JOIN diretti a `catalogo.articoli` senza passare per `articoli_componenti`.
-- **`meta`**: campo JSONB NOT NULL (default `{}`), riservato per estensioni future senza migrazioni.
-- **Indice parziale su `stato_approvazione_prezzo`**: filtra i NULL per contenere l'indice alle sole righe in workflow.
+Un kit di servizi entra in commessa **componente per componente**: una riga di commessa per ogni componente attivo, col prezzo scritto qui. Il
+listino non si rilegge. Il cliente paga ciò che ha accettato, anche se il listino è cambiato.
+
+Verso l'ordine non è così: vedi in fondo.
+
+---
+
+### Quando si toccano
+
+Solo finché il preventivo è in bozza. Cancellare la riga del kit cancella i suoi componenti, obbligatori compresi.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+* **Sull'ordine i componenti spenti tornano accesi.** Lo smistamento verso l'ordine ricrea i componenti dalla distinta: uno spento rinasce
+  attivo col prezzo di listino, e uno a prezzo zero prende il prezzo di listino (PR-3).
+
+---
+
+### Codici errore
+
+I più frequenti fra quelli che la tabella solleva.
+
+| Codice | Quando |
+| --- | --- |
+| `E_DOC_RIGA_NON_COMPOSITO` | la riga non vende un kit |
+| `E_DOC_COMPONENTE_NON_BOM`, `E_DOC_COMPONENTE_ID_INCOERENTE` | il componente non è della distinta dell'articolo, o l'articolo indicato non è il suo |
+| `E_DOC_COMPONENTE_BOM_NON_VALIDA` | il legame non è in vigore alla data del preventivo; si chiede solo quando il componente nasce o cambia legame |
+| `E_DOC_COMPONENTE_OBBLIGATORIO` | si spegne o si cancella un obbligatorio |
+| `E_DOC_COMPONENTE_OBBLIGATORIO_PREZZO_ZERO` | prezzo zero su un obbligatorio |
+| `E_COMPONENTE_PREZZO_PENDENTE` | si modifica un componente col prezzo in attesa |
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-preventivi-righe-componenti-v1.sql` — struttura, trigger e calcoli.
+* `db/pgtap/vendite/test-componenti-prezzo-in-attesa-e-obbligatorio-v1.sql` — il componente fermo e l'obbligatorio, su tutte le famiglie.
+* `db/pgtap/vendite/test-componenti-propaga-qta-da-operativa-v1.sql` — la quantità che segue la riga.
+* `db/pgtap/vendite/test-preventivi-approvazione-prezzo.sql` — l'approvazione del prezzo.
+
+---
+
+### Note di migrazione
+
+* 2026-05-13 — la tabella tiene tutti i componenti; prima solo quelli esposti in fattura.
+* 2026-09-24 — il rifiutato blocca come l'attesa, e anche l'emissione; prima un trigger a parte guardava solo l'attesa e solo
+  l'accettazione.
+* 2026-10-02 — l'unità di misura del componente è obbligatoria: cade il ripiego su quella del kit.
+
+---
+
+{% include-markdown "signature-core.md" %}

@@ -1,6 +1,6 @@
 # Guida — Gestione Ordini di vendita
 
-> **Ultimo aggiornamento**: 30 dicembre 2026
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
 > **Destinatari**: analisti funzionali, operatori commerciali, sviluppatori
 > backend/frontend, DBA.
@@ -69,8 +69,8 @@ sua volta apre la pipeline di fatturazione.
 
 Caratteristiche di base:
 
-- è intestato a un **cliente** (billing account, con il relativo soggetto) e,
-  facoltativamente, a una **utility** (Gas, Energia, Idrico, oppure "Base" per il
+- è intestato a un **cliente** (billing account, con il relativo soggetto) e alla
+  **utility** di quel billing account (Gas, Energia, Idrico, oppure "Base" per il
   commercio)
 - raccoglie **righe** (articolo, quantità, prezzo, IVA) ed eventuali **componenti
   BoM** per gli articoli compositi
@@ -203,7 +203,8 @@ Contiene il contesto del documento:
   billing account, il soggetto viene derivato da sé.
 - **chi emette** (`emittente_fiscale_id`) — l'emittente fiscale; se omesso lo
   imposta un trigger (vedi §7).
-- **per cosa** (`utility_id`) — opzionale.
+- **per cosa** (`utility_id`) — la utility del cliente. C'è sempre: la ricava il
+  database dal billing account, e una utility diversa è rifiutata.
 - **quando** (`data`) — default alla data odierna.
 - **come si paga** (`modalita_pagamento_id`, `termine_pagamento_id`, `valuta_id`,
   `tasso_cambio`).
@@ -284,7 +285,9 @@ note che si stampano e quelle che passano dal preventivo all'ordine e dall'ordin
 
 > `ordini_indirizzi` alimenta la sezione indirizzi del documento, e
 > `ordini_righe_fulfillment` registra l'**evasione** dell'ordine in uno o più
-> **DDT** (residuo per riga, append-only). Vedi [Gestione DDT](/guide/gestione-ddt).
+> **DDT** (residuo per riga). Ogni legame porta la quantità evasa: in bozza si corregge
+> con «Correggi quantità evasa», e si ritira quando la riga di bolla si toglie o la bolla
+> si annulla. Vedi [Gestione DDT](/guide/gestione-ddt).
 
 ### 3.5 Le date di consegna, e il ritardo
 
@@ -433,17 +436,16 @@ riga dentro il suo gruppo: un articolo non scavalca un onere, né il contrario
 
 ### 4.1 Stati
 
-Il catalogo `config.stati_doc_ordini` prevede più stati; quelli raggiunti dai
-processi di oggi sono cinque. Gli altri sono predisposti per il futuro
-(magazzino/finanza).
+Il catalogo `config.stati_doc_ordini` ha cinque stati, tutti raggiunti dai processi
+di oggi.
 
-| Stato | Significato | Modificabile? | In uso oggi |
-|---|---|---|---|
-| `DRAFT` | Bozza in preparazione | Sì: testata e righe | ✅ |
-| `CONFERMATO` | Ordine confermato: nessuna merce ancora partita | No (solo la data di consegna promessa) | ✅ |
-| `PARZIALMENTE_EVASO` | Una parte della merce è partita con le bolle | No (solo la data di consegna promessa) | ✅ |
-| `EVASO` | Tutta la merce è partita con le bolle | No | ✅ |
-| `ANNULLATO` | Ordine annullato, in bozza o confermato | No | ✅ |
+| Stato | Significato | Modificabile? |
+|---|---|---|
+| `DRAFT` | Bozza in preparazione | Sì: testata e righe |
+| `CONFERMATO` | Ordine confermato: nessuna merce ancora partita | No (solo la data di consegna promessa) |
+| `PARZIALMENTE_EVASO` | Una parte della merce è partita con le bolle | No (solo la data di consegna promessa) |
+| `EVASO` | Tutta la merce è partita con le bolle | No |
+| `ANNULLATO` | Ordine annullato, in bozza o confermato | No |
 
 ⭐ **«Evaso» vuol dire «la merce è partita», e lo dicono solo le bolle.** Lo stato
 lo proietta il database dalle bolle generate dall'ordine
@@ -658,10 +660,12 @@ Il prezzo delle righe arriva da una di queste vie:
 - **proposta automatica**: se il prezzo è assente (e l'articolo non è composito), il
   sistema lo risolve dal listino tramite il *PricingService*.
 
-> **Niente gate prezzi L2/L3 sull'ordine.** A differenza di offerte e contratti,
-> l'ordine **non** applica le soglie e l'escalation di approvazione prezzo: è una
-> scelta di modello (pricing "stile preventivo" — si risolve il prezzo e si usa
-> quello del chiamante). Le eventuali approvazioni sono già avvenute a monte.
+> **Nessuna soglia di prezzo L2/L3 sulle righe dell'ordine.** A differenza di offerte e
+> contratti, l'ordine **non** applica le soglie e l'escalation di approvazione al prezzo
+> di riga: è una scelta di modello (pricing "stile preventivo" — si risolve il prezzo e
+> si usa quello del chiamante). Le eventuali approvazioni sono già avvenute a monte.
+> Resta un controllo alla conferma: se un **componente di un kit** porta un prezzo ancora
+> in attesa di autorizzazione, o rifiutato, l'ordine non si conferma (§4.4).
 
 ### 8.2 Totali e IVA
 
@@ -831,8 +835,9 @@ generati.
 
 1. L'offerta viene **accettata**.
 2. "Genera ordine" → nasce **un** ordine con tutte le righe dell'offerta.
-3. Da quel momento l'offerta non potrà più generare un contratto (mutua
-   esclusività), e un secondo "Genera ordine" verrà rifiutato.
+3. Finché quell'ordine è vivo, l'offerta non può generare un contratto (mutua
+   esclusività), e un secondo "Genera ordine" viene rifiutato. Se l'ordine si annulla,
+   l'offerta torna trasformabile (§4.3).
 
 ### 12.4 Ordine manuale con articolo composito
 
@@ -902,9 +907,8 @@ ordine — mai entrambe.
 
 Per gli ordini la tabella `config.transizioni_stati_ordini` serve **sia** a
 costruire i pulsanti in interfaccia **sia** a far rispettare il grafo nel database.
-Una sola fonte: ciò che la UI mostra è esattamente ciò che il DB accetta. Per
-attivare in futuro gli stati a valle (magazzino/DDT) basterà aggiungere righe a
-quella matrice.
+Una sola fonte: ciò che la UI mostra è esattamente ciò che il DB accetta. Gli
+stati di evasione non hanno un pulsante: li scrive il sistema, dalle bolle.
 
 ### 14.4 Trigger DB come ultima difesa
 
@@ -934,10 +938,7 @@ database; anche bypassandolo, il database rifiuta comunque le operazioni scorret
 ---
 
 *Per il dettaglio tecnico delle API REST, formati payload e codici errore vedi la
-[documentazione API Ordini](/backend/vendite/manual/api_ordini). Le decisioni di
-modello sono raccolte negli addendum di sviluppo (`dev/work-done/2026/db-brief-ordini-vendita.md`,
-`brief-ordini-stampa.md`, `db-brief-ordini-lock-cliente.md`, `brief-preventivi-ordini.md`;
-le date di consegna in `brief-db-modifiche-certe-ciclo-vendita-e-articolo.md`).*
+[documentazione API Ordini](/backend/vendite/manual/api_ordini).*
 
 ---
 {% include-markdown "signature-core.md" %}

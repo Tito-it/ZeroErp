@@ -1,100 +1,73 @@
 ## 📘 Documentazione Concettuale – Vista `vendite.vw_dash_commesse_respinte`
 
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-[vendite.fatturazione_lotti_log](/dbzero/vendite/tabelle/fatturazione_lotti_log)
-> [vendite.fatturazione_lotti](/dbzero/vendite/tabelle/fatturazione_lotti)
-> [vw_dash_competenza_errori](vw_dash_competenza_errori.md)
+> Approfondimento tabelle:
+>
+> * [vendite.fatturazione_lotti_log](/dbzero/vendite/tabelle/fatturazione_lotti_log) — il diario del lotto, da cui legge
+> * [vendite.fatturazione_lotti](/dbzero/vendite/tabelle/fatturazione_lotti) — il giro in cui è successo
+>
+> Approfondimento viste:
+>
+> * [vendite.vw_dash_competenza_errori](/dbzero/vendite/views/vw_dash_competenza_errori) — gli errori vivi, con l'elenco delle stesse commesse
+>
+> Guide:
+>
+> * [Cruscotti fatturazione](/guide/cruscotti-fatturazione) — gli errori della lente della competenza
 
 ---
+
 ### 🎯 Scopo Principale
-(latest review 10-12-2026)
 
-Una riga per **commessa respinta** da un giro di fatturazione, con il **suo**
-motivo. Risponde alla domanda che il cruscotto non sapeva ancora fare: non
-«quante ne sono fallite», ma **quali, e perché** — che è l'unica forma su cui
-qualcuno può agire.
+Quali commesse un giro di fatturazione ha respinto, e perché. Non «quante ne sono fallite», ma quali: è la sola forma su cui qualcuno può agire.
 
-Il pull delle attività lavora una commessa alla volta, ognuna dentro il proprio
-savepoint: se una fallisce, il giro prosegue. Il task si chiude in errore
-*parziale* e l'elenco delle respinte esisteva solo nel diario. Da qui si legge.
+Il giro lavora una commessa alla volta, e se una fallisce prosegue con le altre. Il passo si chiude con un errore parziale, e il motivo di ogni
+commessa resta nel diario del lotto: da qui si legge.
 
 ---
 
-### Semantica
+### Che cosa dice una riga
 
-| Colonna | Che cos'è |
-| --- | --- |
-| `commessa_id`, `commessa_codice` | la commessa respinta. L'id arriva da `meta -> 'context' ->> 'commessa_id'`, cioè da un **campo strutturato** del log |
-| `error_code` | il codice con cui il giro l'ha rifiutata (oggi `E_PULL_COMMESSA`) |
-| `messaggio` | la frase del diario: dice *quale* commessa |
-| `dettaglio` | il perché. ⚠️ Oggi è un **dump tecnico** — vedi le note |
-| `respinta_il` | quando. È un **fatto con la sua data**, non uno stato |
-| `lotto_id`, `lotto_codice`, `stato_lotto`, `competenza_mese` | il giro in cui è successo |
-| `emittente_soggetto_ruolo_id`, `emittente_ragione_sociale` | per chi |
+La commessa, il codice e la frase del rifiuto, il motivo, quando è successo, il lotto con il suo stato e il suo mese, e l'azienda.
 
-Scope emittente in-vista da GUC (**fail-closed**), `security_invoker = on`.
+Il **motivo** (`dettaglio`) è la frase di dominio, per esempio quale dato manca alla commessa.
+
+⭐ **`respinta_il` è una data, non uno stato.** Una colonna «respinta» resterebbe accesa anche dopo che un giro successivo ha ripreso la
+commessa, e chi legge non saprebbe di guardare una fotografia vecchia.
 
 ---
 
-### ⛔ Perché legge il diario e non il `meta` del task
+### ⛔ Perché legge il diario e non il riepilogo del passo
 
-La sorgente che sembra ovvia è `fatturazione_lotti_task_runs.meta ->
-'commesse_fallite'`: è lì che il pull scrive l'elenco. **Ed è la sorgente
-sbagliata.** Il backend lo scrive troncato:
+Anche il riepilogo del passo porta un elenco di commesse fallite, e sembra la sorgente ovvia. Ma è **troncato** alle prime, perché è solo una
+traccia: con una commessa in più, quella sparirebbe senza che niente lo dica.
 
-```python
-"commesse_fallite": [e.item for e in esito.errori][:5]
-```
-
-e lo dichiara nel proprio commento — *«il meta è una traccia per il cockpit, il
-dettaglio completo sta sui log di lotto»*. Con **sei** commesse respinte
-l'operatore ne vedrebbe cinque, e la sesta sparirebbe senza che niente lo dica.
-
-⭐ Il log di lotto è invece completo, e porta il `commessa_id` in un campo
-strutturato: ci si aggancia **per chiave**, non leggendo il numero dentro la
-frase «Errore emissione commessa 34137» — che è prosa, e cambia il giorno che
+Il diario è completo, e porta la commessa in un campo suo. Ci si aggancia per chiave, non leggendo il numero dentro la frase, che cambia il giorno che
 qualcuno la riscrive meglio.
 
-⚠️ Presidiato da `db/pgtap/vendite/test-vw-dash-commesse-respinte-v1.sql`, che
-costruisce **sei** respinte e pretende di vederle tutte e sei.
+---
+
+### ⚠️ Zero righe non vuol dire «nessuna respinta»
+
+Il perimetro delle aziende sta dentro la vista. Senza un utente nella sessione il perimetro è vuoto, e la vista con lui: in dubbio non si mostra. Chi
+la interroga a mano imposta prima l'utente.
 
 ---
 
-### Esempio d'uso
+### ⚠️ Che cosa oggi non copre
 
-```sql
--- Che cosa non è passato nella competenza di settembre, e perché?
-SELECT commessa_codice, error_code, respinta_il, messaggio
-FROM vendite.vw_dash_commesse_respinte
-WHERE competenza_mese = DATE '2026-09-01'
-ORDER BY respinta_il DESC;
-```
+* **Una commessa può comparire più volte nello stesso giro.** Il diario scrive una riga per ogni **documento** che la commessa alimenta nel lotto,
+  perché ognuno si possa togliere dal giro. La vista non le riunisce: una commessa che alimenta due fatture esce due volte, con lo stesso motivo.
 
 ---
 
-### Note operative
+### Test
 
-* ⚠️ **`dettaglio` è ancora un dump tecnico** — eccezione Python, `DETAIL`,
-  `HINT`, `CONTEXT` e stack PL/pgSQL in una stringa sola. Il motivo di dominio
-  («ROOT source mancante per commessa 34137») c'è dentro, ma a metà: perché sia
-  leggibile **a video** deve arrivare in un campo suo da `item_failed`, lato
-  backend. La colonna è già pronta ad accoglierlo.
-* ⭐ **`respinta_il` è una data, non uno stato.** Non esiste una colonna
-  `esito = 'RESPINTA'`, ed è una scelta: uno stato derivato resterebbe acceso
-  anche dopo che un giro successivo ha ripreso la commessa, e chi legge non
-  avrebbe modo di sapere che sta guardando una fotografia vecchia.
-* ⚠️ **Zero righe non significa «nessuna respinta».** Senza
-  `app.current_user_id` lo scope è vuoto e la vista è vuota: è fail-closed, non
-  un dato. Interrogandola da `psql` va impostato il contesto.
-* ⛔ **Il join alla commessa converte il testo del log, non la colonna.** Con
-  `commesse.id` portato a testo la chiave primaria non serve, e la vista rilegge
-  tutte le commesse a ogni respinta. Lo presidia il test 7.
-* La vista **non ha dipendenti** ed è ritirabile con un `DROP`. È il motivo per
-  cui esiste invece di due colonne su `vw_dash_competenza_gruppi`: là il
-  rollback avrebbe dovuto ricreare da una copia congelata
-  `vw_dash_competenza_gruppi_riepilogo`, che da quella vista dipende.
-* Il drill-down mostra la bandiera con un **join** a questa vista: nessuna
-  colonna aggiunta a una vista da 30 colonne.
+* `db/pgtap/vendite/test-vw-dash-commesse-respinte-v1.sql` — tutte le respinte, anche quando sono più di quelle del riepilogo, e la ricerca
+  della commessa per chiave.
 
-Origine: `docs/it/dev/work-done/2026/brief-residuo-fatturabili-e-bandiere-esito-parziale.md`, D3.
+---
+
+{% include-markdown "signature-core.md" %}

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_genera_ddt_da_ordine`
 
-> **Ultimo aggiornamento**: 14 novembre 2026
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
 > 👀 **Vedi anche**
 >
@@ -12,86 +12,103 @@
 >
 > Approfondimento funzioni:
 >
-> * [vendite.fn_ordine_ha_residuo_evasione](/dbzero/vendite/funzioni/fn_ordine_ha_residuo_evasione) — il predicato del residuo
-> * [vendite.fn_push_preventivo_a_ordine](/dbzero/vendite/funzioni/fn_push_preventivo_a_ordine) — la madre sullo stesso stile
-> * [vendite.trgfn_ordini_ful_guard_consistenza](/dbzero/vendite/funzioni/trgfn_ordini_ful_guard_consistenza) — il guard dell'over-shipping
-> * [script.fn_sorgente_provenienza](/dbzero/script/funzioni/fn_sorgente_provenienza) — la provenienza da scrivere, dal tipo e dalla chiave dell'ordine
+> * [script.fn_check_ordine_evadibile](/dbzero/script/funzioni/fn_check_ordine_evadibile) — se dall'ordine si evade
+> * [vendite.trgfn_ordini_ful_guard_consistenza](/dbzero/vendite/funzioni/trgfn_ordini_ful_guard_consistenza) — quanto si può evadere, e l'onere intero
+> * [vendite.fn_ordine_proietta_stato_evasione](/dbzero/vendite/funzioni/fn_ordine_proietta_stato_evasione) — lo stato dell'ordine dopo l'evasione
+> * [vendite.trgfn_ddt_normalize](/dbzero/vendite/funzioni/trgfn_ddt_normalize) — ciò che la bolla eredita dall'ordine
+> * [script.fn_sorgente_provenienza](/dbzero/script/funzioni/fn_sorgente_provenienza) — la provenienza da scrivere
+> * [script.fn_note_righe_copia](/dbzero/script/funzioni/fn_note_righe_copia) — le note di riga
+> * [vendite.fn_genera_ddt_riconsegna](/dbzero/vendite/funzioni/fn_genera_ddt_riconsegna) — la gemella, da un reso
 >
 > Guide:
 >
+> * [Gestione DDT](/guide/gestione-ddt) — l'evasione vista dall'operatore
 > * [Sorgente polimorfa](/guide/sorgente-polimorfa) — il modello della provenienza
 
 ---
 
 ### 🎯 Scopo Principale
 
-**`vendite.fn_genera_ddt_da_ordine`** è la **funzione madre** dell'evasione: da un ordine di
-vendita crea un **DDT** (testata `DRAFT` + righe + componenti) e il **fulfillment** riga↔riga.
-È DB-first e **atomica** (una `SELECT`, `SECURITY INVOKER`), sullo stile di
-`fn_push_preventivo_a_ordine`.
+Evade un ordine: crea una bolla in bozza con le sue righe, i componenti dei kit e i legami che dicono quanto dell'ordine parte con lei. Poi aggiorna lo stato dell'ordine.
 
-Restituisce l'id della bolla. `p_righe` dice, per riga d'ordine, la quantità da evadere in
-**unità operativa**; vuoto = tutto il residuo. `p_data` vuota = la data operativa.
+Restituisce l'id della bolla. Si può chiedere, riga per riga, quanto evadere in unità **operativa**; senza richiesta si evade tutto il residuo. Senza una data vale quella operativa.
+
+È una transazione sola: o nasce tutto, o niente.
 
 ---
 
-### Logica
+### Da quale ordine si evade
 
-1. **Guard**: `p_ordine_id > 0`; ordine esistente (`E_DDT_ORDINE_NOT_FOUND`) ed evadibile: il primo motivo di
-   [`script.fn_check_ordine_evadibile`](/dbzero/script/funzioni/fn_check_ordine_evadibile)
-   (`E_DDT_ORDINE_STATO_NON_EVADIBILE`), la stessa check da cui la capability dice
-   `can_genera_ddt`. Si evade dallo stato di emissione, che il vocabolario marca (colonna
-   `emissione` di `config.stati_doc_ordini`, oggi `CONFERMATO`), e da `PARZIALMENTE_EVASO`.
-2. **Testata DDT** `DRAFT`, con la provenienza dell'ordine: tipo `ORDINE_VENDITA` (**non**
-   DDT_VENDITA: è la condizione perché `trgfn_ddt_normalize` erediti billing/utility/valuta) e la
-   chiave dell'ordine nella colonna del suo `key_selector` (`sorgente_id`). La coppia la calcola
-   una volta sola `script.fn_sorgente_provenienza`; destinatario = `ordini.soggetto_ruolo_id`.
-   Il `numero` **non** si assegna in DRAFT.
-3. **Righe (snapshot)**: per ogni riga con residuo > 0 copia `prezzo_unitario`/`sconto_percentuale`/`iva_id`
-   e la natura di vendita, con la provenienza della riga d'ordine (la stessa dell'ordine, più
-   `sorgente_riga`);
-   `qta_operativa` = qta da evadere (il trigger `qta_from_operativa` deriva `quantita` base). Padre
-   composito: prezzo placeholder 0, ricalcolato dai componenti.
-4. **Componenti CASO A**: copia 1:1 `ordini_righe_componenti → ddt_righe_componenti` senza
-   resolver; i trigger `m50_calcola_quantita` (qta figlio) e `z90_ricalcola_padre` (prezzo padre)
-   scalano sul parziale.
-5. **Fulfillment**: `ordini_righe_fulfillment(ordine_riga_id, ddt_riga_id, qta_evasa)`. L'over-shipping
-   è bloccato dal guard `trgfn_ordini_ful_guard_consistenza` (`E_QTA_SUPERA_RESIDUO`) — **nessuna
-   logica di residuo duplicata** nella madre.
-6. **Idempotenza**: via residuo (niente token). Se non resta nulla → `E_DDT_NIENTE_DA_EVADERE`
-   (rollback della testata orfana).
-7. **Proiezione stato ordine**, da `vendite.fn_ordine_proietta_stato_evasione`: nessun
-   legame di evasione su una riga merce → lo stato di emissione, residuo su almeno una riga
-   merce → `PARZIALMENTE_EVASO`, altrimenti `EVASO` (predicato `fn_ordine_ha_residuo_evasione`).
+Dallo stato di emissione, che il vocabolario marca (l'ordine confermato), e da `PARZIALMENTE_EVASO`. La regola è della stessa funzione da cui viene il pulsante, quindi i due non possono dire cose diverse.
+
+Un ordine può dare **più bolle**, una per consegna. L'unicità è sulla coppia di righe, non sulle testate.
+
+---
+
+### Che cosa nasce
+
+1. **La testata**, in bozza e senza numero. Dichiara l'**ordine** come documento d'origine, non la bolla: è la condizione per cui cliente, utility, valuta e azienda si ereditano. Il destinatario è il cliente dell'ordine.
+2. **Gli indirizzi** dell'ordine, solo dei tipi che la bolla ammette.
+3. **Le righe**: prezzo, sconto, aliquota, natura di vendita e provenienza del prezzo sono quelli dell'ordine, copiati. La riga dice da quale riga d'ordine viene. La quantità base la calcola il database dalla quantità operativa.
+4. **I componenti** dei kit, copiati dall'ordine coi loro prezzi, senza richiederli al listino. Quantità e prezzo del kit si ricalcolano da loro, quindi valgono anche per una parte.
+5. **I legami** con le righe d'ordine, con la quantità evasa.
+6. **Le note di riga**, con la loro scelta di stampa.
+
+Infine lo stato dell'ordine: evaso se non resta niente, evaso in parte altrimenti.
+
+---
+
+### Quanto si può evadere
+
+Lo giudica il controllo del legame, non questa funzione: una richiesta oltre il residuo è un errore (`E_QTA_SUPERA_RESIDUO`), non una quantità ridotta.
+
+Chiamarla due volte non evade due volte: la seconda trova il residuo della prima. Se non resta niente è un errore (`E_DDT_NIENTE_DA_EVADERE`), e la testata già creata sparisce.
 
 ---
 
 ### La riga-onere passa intera, una volta sola
 
-L'ordine può portare articoli-onere come righe del documento. La copia li tratta così:
+L'ordine può portare oneri (trasporto, spese) come righe.
 
-* la riga-onere (`script.fn_natura_e_merce(natura_vendita_id)` falso, sulla natura **congelata**) entra
-  nella **prima** bolla anche se `p_righe` non la nomina, e sempre **intera**: `qta_da_evadere` per lei
-  non conta. La natura congelata viaggia come per le altre righe;
-* il legame è il fulfillment, con la quantità intera: è il suo «già passato». La bolla dopo trova
-  residuo 0 e la salta; annullando la bolla il legame si ritira e l'onere torna copiabile;
-* «nulla da evadere» (passo 6) conta la sola **merce**: una bolla che porterebbe solo oneri è
-  `E_DDT_NIENTE_DA_EVADERE` (un addebito senza merce si fa in commessa).
+* L'onere entra nella **prima** bolla anche se la richiesta non lo nomina, e sempre **intero**.
+* Il suo legame dice che è già passato: la bolla successiva lo salta. Se quella bolla si annulla il legame si ritira, e l'onere torna copiabile.
+* Una bolla di soli oneri non si genera: per «niente da evadere» conta solo la merce. Un addebito senza merce si fa in commessa.
 
-La regola «intero» non sta qui: la tiene il guard del legame
-([`vendite.trgfn_ordini_ful_guard_consistenza`](/dbzero/vendite/funzioni/trgfn_ordini_ful_guard_consistenza)).
-Presidio: `db/pgtap/vendite/test-ordine-onere-copia-push-v1.sql`.
+La regola «intero» la tiene il controllo del legame.
 
 ---
 
-### Note
+### La bolla senza ordine
 
-* **Multi-DDT**: un ordine può generare più DDT (consegne parziali). L'unicità del legame è
-  sul fulfillment `(ordine_riga_id, ddt_riga_id)`, non sulla testata.
-* **Legame testata↔testata**: si ricava da `vendite.ordini_righe_fulfillment` (riga↔riga) oppure
-  dalla provenienza della bolla.
-* **DDT standalone** (senza ordine): non usa questa funzione, solo la CRUD BE (testata con
-  `billing_account` proprio, senza provenienza).
+Non passa da qui: la crea il backend, con il suo cliente e senza documento d'origine.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+* **Il permesso.** La funzione gira con i permessi di chi chiama e non ne controlla altri: resta il perimetro. Che l'operatore possa evadere lo controlla il backend. La gemella della riconsegna lo controlla anche nel database. (DD-4)
+* **Una riga chiesta e già evasa salta in silenzio.** Chiedere più del residuo è un errore, ma se il residuo è zero la riga non entra nella bolla e nessuno lo dice, purché ce ne sia un'altra buona. Succede se un'altra bolla la esaurisce fra l'apertura
+  della finestra e il clic. Lo stesso vale per una riga di un altro ordine e per una quantità mancante o zero; di una riga chiesta due volte vale una richiesta sola. (DD-5)
+
+---
+
+### Codici errore
+
+* `E_VALIDAZIONE` — ordine mancante.
+* `E_DDT_ORDINE_NOT_FOUND` — l'ordine non c'è, o non è visibile. Senza un rimando: non c'è un posto dove mandare chi legge.
+* `E_DDT_ORDINE_STATO_NON_EVADIBILE` — da quello stato non si evade.
+* `E_DDT_NIENTE_DA_EVADERE` — non resta merce da evadere.
+* `E_QTA_SUPERA_RESIDUO` — dal controllo del legame.
+
+I rifiuti sullo stato e sul residuo portano il rimando all'ordine: l'evasione si lancia anche su più ordini insieme, e chi legge deve poterci arrivare.
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-fn-genera-ddt-da-ordine-v1.sql` — la bolla, le righe, i legami, lo stato dell'ordine, il numero all'emissione.
+* `db/pgtap/vendite/test-ordine-onere-copia-push-v1.sql` — la riga-onere.
+* `db/pgtap/vendite/test-provenienza-prezzo-copie-v1.sql` — la provenienza del prezzo.
 
 ---
 
@@ -99,11 +116,8 @@ Presidio: `db/pgtap/vendite/test-ordine-onere-copia-push-v1.sql`.
 
 * 2026-07-09 — nasce la funzione madre dell'evasione.
 * 2026-08-05 — si ritira la vista materializzata `mv_ddt_ordini`, che nessuno leggeva né aggiornava.
-* 2026-11-03 — le righe-onere dell'ordine passano intere, una volta sola
-  (brief-db-addebito-trasporto-ordine §8.2, K-4/K-5).
-* 2026-11-06 — la bolla e le sue righe nascono con la provenienza del modello: la testata con la
-  chiave tipizzata dell'ordine (`sorgente_id`) al posto dell'uid in testo, le righe con la riga
-  d'ordine in `sorgente_riga` (brief-db-sorgente-documento-e-riga).
+* 2026-11-03 — le righe-onere dell'ordine passano intere, una volta sola (brief-db-addebito-trasporto-ordine).
+* 2026-11-06 — la bolla e le sue righe nascono con la provenienza del modello: la testata con la chiave dell'ordine, le righe con la riga d'ordine (brief-db-sorgente-documento-e-riga).
 
 ---
 

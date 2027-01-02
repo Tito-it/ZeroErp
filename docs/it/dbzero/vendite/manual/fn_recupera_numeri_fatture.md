@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_recupera_numeri_fatture`
 
-> **Ultimo aggiornamento**: 27 dicembre 2026
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
 > 👀 **Vedi anche**
 >
@@ -145,3 +145,7 @@ stava a metà di un lotto), i lotti, le fatture, i contatori prima e dopo, gli a
 `db/pgtap/vendite/test-recupera-numeri-fatture-v1.sql`: i rifiuti, le porte chiuse all'applicazione, il recupero
 su un lotto definitivo e su uno fermo a metà, la traccia, il PDF superato, la dichiarazione con un PDF uscito, il plafond, la testata che esce dal
 lotto, il numero che si ridà.
+
+---
+
+{% include-markdown "signature-core.md" %}

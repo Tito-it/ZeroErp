@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `vendite.trgfn_attivita_fatturabili_normalize`
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
 > 👀 **Vedi anche**
 >
@@ -30,7 +30,7 @@ Un'attività fatturabile punta sempre la sua riga di commessa con una FK vera,
 `commessa_attivita_id`, obbligatoria e unica. La provenienza dell'attività è quella della riga di
 commessa: l'attività non ha colonne di provenienza sue.
 
-Per questo la funzione lavora sempre nel ramo della riga di commessa:
+Per questo i due valori si ricavano dalla riga di commessa:
 
 * **tipo di documento fiscale**, se manca: dal tipo del documento da cui nasce la riga di commessa
   (`commesse_attivita.sorgente_tipo_id`), con `vendite.fn_get_tipo_doc_fiscale_id`. Una riga di
@@ -39,22 +39,9 @@ Per questo la funzione lavora sempre nel ramo della riga di commessa:
 * **valuta**, se manca e c'è il cliente: dal cliente e dall'emittente della commessa, con
   `vendite.fn_get_valuta_id`.
 
-Le competenze (`competenza_mese`, `competenza_dal`, `competenza_al`) non le tocca: arrivano già
-complete dalla riga di commessa.
-
----
-
-### ⚠️ Il ramo delle competenze non gira mai, e non è un difetto
-
-Il corpo ha un secondo ramo, per le righe **senza** riga di commessa: porta `competenza_mese` al
-primo del mese (o al mese di `posticipa_al`), riempie `competenza_dal` e `competenza_al` dalla data
-dell'attività, risolve la valuta dal cliente. Con `commessa_attivita_id` obbligatorio quel ramo non
-è raggiungibile: la funzione esce sempre prima.
-
-Non serve: l'unico scrittore,
-[`vendite.fn_emit_attivita_fatturabili_da_commessa`](/dbzero/vendite/funzioni/fn_emit_attivita_fatturabili_da_commessa),
-copia competenza e date dalla riga di commessa, che le ha già nella forma giusta
-(`competenza_mese` al primo del mese).
+Le competenze (`competenza_mese`, `competenza_dal`, `competenza_al`) non le tocca: l'unico scrittore,
+`vendite.fn_emit_attivita_fatturabili_da_commessa`, le copia dalla riga di commessa, che le ha già nella
+forma giusta. Il primo del mese e l'ordine fra inizio e fine li tengono i vincoli della tabella.
 
 ---
 
@@ -62,6 +49,13 @@ copia competenza e date dalla riga di commessa, che le ha già nella forma giust
 
 * Nessuna validazione di dominio: le fanno i guard dedicati.
 * Le cancellazioni non la attivano.
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-trigger-af-commessa-aware-v1.sql` — la competenza che non si tocca, il tipo di
+  documento fiscale e la valuta completati sull'attività che nasce da una commessa.
 
 ---
 

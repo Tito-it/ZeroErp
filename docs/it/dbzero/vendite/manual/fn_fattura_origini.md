@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_fattura_origini`
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
 > 👀 **Vedi anche**
 >
@@ -23,7 +23,7 @@
 
 ### 🎯 Scopo Principale
 
-**I documenti a monte che una fattura cita**: la bolla, l'ordine, il contratto, l'offerta, il
+Elenca i **documenti a monte che una fattura cita**: la bolla, l'ordine, il contratto, l'offerta, il
 preventivo; per una nota di credito anche la fattura che corregge e il reso. Sono tutte sorgenti, di
 tipo diverso: una regola sola per ogni documento. Non la commessa, che per il cliente è un contenitore interno. La stampa e il dettaglio
 della fattura leggono la stessa risposta.
@@ -45,7 +45,7 @@ della fattura leggono la stessa risposta.
 ⭐ **La risalita non passa dalla commessa.** Risalendo da lì, una fattura citerebbe anche i documenti
 le cui righe sono finite in un'altra fattura (una commessa che raccoglie le bolle di più mesi), e una
 nota citerebbe tutto ciò che sta nella commessa della fattura che corregge. Una fattura citata porta già
-i suoi riferimenti. Lo hanno mostrato i pgTAP.
+i suoi riferimenti.
 
 ⭐ **E non passa dalla revisione dell'offerta** (arco `V`): un contratto nato dalla
 revisione 2 citerebbe anche la revisione 1, che il cliente non ha accettato.
@@ -59,8 +59,7 @@ documento c'è e se chi legge lo vede; nessun tipo è scritto nella funzione.
 
 ### Regole
 
-* Ogni documento una volta, col livello più vicino, anche se arriva da più righe o da più commesse
-  (P-3: l'unione).
+* Ogni documento una volta, col livello più vicino, anche se arriva da più righe o da più commesse.
 * Fuori i documenti **annullati** (stato abortito).
 * La risalita segue solo **legami vivi**: un documento raggiunto solo da legami ritirati (righe
   annullate) non ha portato nulla in fattura.

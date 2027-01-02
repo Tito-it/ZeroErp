@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/vendite/manual/fn_doc_fornitura_da_anagrafica.md" %}
 # ⚙️ Funzione `fn_doc_fornitura_da_anagrafica`
 
 ```sql

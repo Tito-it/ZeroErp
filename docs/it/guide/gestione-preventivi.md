@@ -1,6 +1,6 @@
 # Guida — Gestione Preventivi vendita
 
-> **Ultimo aggiornamento**: 30 dicembre 2026
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
 > **Destinatari**: analisti funzionali, sviluppatori backend/frontend, DBA.
 >
@@ -434,14 +434,19 @@ copia in transazione atomica:
   approvato o in attesa resta marcato anche sulla rev N+1, e una riga in attesa
   resta congelata — come già per le offerte. Fino a quel giorno la revisione le
   perdeva, per la stessa ragione della data
-- componenti BoM (`preventivi_righe_componenti`, con FK rimappata sulle nuove
-  righe via `ROW_NUMBER`)
-- indirizzi (`preventivi_indirizzi`)
+- componenti BoM (`preventivi_righe_componenti`): **tutti** quelli delle righe
+  copiate, anche gli opzionali spenti, che restano spenti e si possono riaccendere.
+  Uno spento col prezzo in attesa di approvazione arriva senza la marca
+- le **note di riga**, col loro segno di stampa; le note del documento no
+- indirizzi (`preventivi_indirizzi`), così come sono
+
+Ogni riga copiata dichiara da dove viene: la revisione di partenza e la riga da cui
+è stata copiata.
 
 Non viene copiato lo stato (la nuova rev è sempre DRAFT) né il numero documento
 generato per la rev precedente (il nuovo rev mantiene lo stesso `numero`).
-⚠️ Non viene copiata nemmeno la **data di consegna richiesta** delle righe
-(§2.2): nella nuova revisione va reinserita.
+⚠️ Una **data di consegna richiesta** già passata arriva vuota (§2.2): la nuova
+revisione nasce con la data di oggi, e lì si riscrive.
 
 ### 4.3 Predicato `is_attiva` derivato
 
@@ -665,7 +670,7 @@ La singola riga **PENDING** resta non modificabile finché la pratica è aperta
         │    │                                       │ SCADUTO │
         │    │ rifiuta                               └─────────┘
         │    └──▶ ┌─────┐
-        │         │ RIF │      (DRAFT → ANNULLATO: annulla solo da bozza)
+        │         │ RIF │      (annulla: da DRAFT, EMESSO, ACCETTATO → ANNULLATO)
         │ accetta └─────┘
    ┌────▼──────────────┐
    │     ACCETTATO     │  smistamento per natura (due rami, selettivi)
@@ -686,7 +691,7 @@ La singola riga **PENDING** resta non modificabile finché la pratica è aperta
 
 ### 7.2 Revisione (deviazione dal flusso)
 
-Da EMESSO l'operatore può creare una nuova rev DRAFT, modificare e ri-emettere.
+Da EMESSO o SCADUTO l'operatore può creare una nuova rev DRAFT, modificare e ri-emettere.
 Il numero documento resta lo stesso, il contatore `rev` incrementa.
 
 Una rev annullata torna a far valere il predecessore (vedi §4.3).
@@ -703,7 +708,7 @@ Smistamento* e governate dalle capability sullo stato e sul residuo righe. Il pa
 elenca le righe nello stesso ordine del preventivo, gli oneri dopo gli articoli (§2.2):
 
 - **Genera ordine** (`can_genera_ordine`): smista le righe **merce** (natura con
-  destinazione `ORDINE`) verso un nuovo **ordine** in DRAFT, tramite
+  destinazione `ORDINE_VENDITA`) verso un nuovo **ordine** in DRAFT, tramite
   `fn_push_preventivo_a_ordine`. Lo smistamento è **selettivo** (si scelgono le
   righe) e **idempotente a livello di riga**: ogni riga merce è smistabile una sola
   volta. Dallo stesso preventivo possono nascere più ordini (consegne parziali).
@@ -713,10 +718,10 @@ elenca le righe nello stesso ordine del preventivo, gli oneri dopo gli articoli 
   tantum** (destinazione `COMMESSA`) verso una commessa, applicando la politica di
   fatturazione (immediata/differita). Anche questo smistamento può essere selettivo.
 
-Ogni riga-servizio eleggibile produce **una** attività commessa (idempotente sul
-re-push). **Non** c'è espansione dei compositi in più attività: una riga padre
-composita genera una sola attività; la distinta BoM resta sul preventivo ai fini di
-prezzo/anteprima, non viene esplosa in commessa.
+Una riga-servizio semplice produce **una** attività commessa; un kit ne produce
+**una per ogni componente attivo**, col prezzo trattato sul preventivo e senza
+rileggere il listino. In tutti e due i casi ripetere il push non crea doppioni: la
+riga del preventivo risulta già mandata.
 
 > **Le righe ricorrenti non passano di qui**: sono bloccate già all'inserimento
 > (§2.2) e si gestiscono dall'offerta commerciale → contratto.
@@ -765,9 +770,8 @@ Le modifiche vanno fatte sull'ordine o sulla commessa, non più sul preventivo.
 
 ### 9.2 L'operatore ha sbagliato la revisione
 
-1. Sulla rev N+1 **in DRAFT** clicca **Annulla** (l'annullamento manuale è ammesso
-   solo da DRAFT; se la rev N+1 è già EMESSO va prima rifiutata/fatta scadere, oppure
-   si crea un'ulteriore revisione)
+1. Sulla rev N+1 clicca **Annulla**. Si può fare in bozza e anche se è già emessa:
+   da EMESSO serve l'azione `emetti_preventivo` (§3.1)
 2. Stato → ANNULLATO
 3. La rev N (precedente) torna automaticamente "attiva" — l'operatore può
    accettarla, rifiutarla, oppure creare un'altra revisione
@@ -804,9 +808,9 @@ L'annullamento è terminale. Per ripartire serve un nuovo preventivo (nuovo
 numero PRV). Non c'è "ripristino" da ANNULLATO. La logica è: la sequenza
 PRV-0042 è morta, ne emetti un'altra (PRV-0043).
 
-Va ricordato che l'annullamento manuale è disponibile **solo da DRAFT**: da EMESSO
-in poi non esiste un "Annulla", la chiusura semantica passa dal **rifiuto** o dalla
-**scadenza**. L'eliminazione fisica (hard-delete) è possibile solo su una **bozza vuota**:
+L'annullamento è disponibile **da DRAFT, EMESSO e ACCETTATO** (§3.1), con i limiti
+di §3.2. Se è il cliente a dire di no a un preventivo emesso, il passaggio giusto è il
+**rifiuto**, non l'annullo. L'eliminazione fisica (hard-delete) è possibile solo su una **bozza vuota**:
 in DRAFT e senza righe attive. È la regola di tutti i documenti di vendita, e la fa valere il
 database ([vendite.trgfn_doc_guard_delete_solo_bozza](/dbzero/vendite/funzioni/trgfn_doc_guard_delete_solo_bozza)),
 per ogni strada che cancella: un preventivo emesso non si cancella (`E_DELETE_DOC_NON_BOZZA`),
@@ -814,10 +818,6 @@ una bozza con righe nemmeno (`E_DELETE_DOC_CON_RIGHE`) — si tolgono le righe, 
 Neanche una bozza vuota si cancella se qualcosa ne dichiara la provenienza — una pratica che la
 collega, un ordine che ne nasce, una stampa: lo dice `E_SORG_ORIGINE_REFERENZIATA`
 ([sorgente polimorfa](/guide/sorgente-polimorfa), il lato «in uscita»).
-**scadenza**. L'eliminazione fisica (hard-delete) è possibile solo su una **bozza
-priva di righe**; una bozza con righe non si cancella, si annulla. La regola la
-giudica il database (`E_DELETE_DOC_NON_BOZZA`, `E_DELETE_DOC_CON_RIGHE`), e dal
-2026-11-08 una pratica collegata non impedisce più l'eliminazione.
 
 ---
 
@@ -828,11 +828,12 @@ Codici lanciati dal dominio preventivi (registrati in `error_policies`):
 | Codice                                      | HTTP | Quando                                                                                |
 | ------------------------------------------- | ---- | ------------------------------------------------------------------------------------- |
 | `E_PREV_VALIDAZIONE`                        | 400  | Payload incoerente (modalità, riferimenti)                                            |
-| `E_PREV_NOT_FOUND`                          | 404  | Preventivo / riga / componente inesistente                                            |
+| `E_PREV_NOT_FOUND`                          | 404  | Preventivo inesistente o fuori dal perimetro                                          |
+| `E_PREVENTIVO_RIGA_NON_TROVATA`             | 404  | Riga di preventivo inesistente                                                        |
 | `E_PRICING_SCONTO_ECCESSIVO`                | 400  | L2: sconto oltre limite, no richiesta approvazione                                    |
 | `E_PRICING_MAGGIORAZIONE_ECCESSIVA`         | 400  | L2: maggiorazione oltre limite                                                        |
-| `E_PRV_REVISIONE_STATO_NON_AMMESSO`         | 400  | Crea revisione da stato diverso da EMESSO                                             |
-| `E_PRV_REVISIONE_BOZZA_ESISTENTE`           | 400  | Esiste già una DRAFT per quel numero                                                  |
+| `E_PREV_REVISIONE_STATO_NON_AMMESSO`        | 409  | Crea revisione da uno stato diverso da EMESSO e SCADUTO                               |
+| `E_PREV_REVISIONE_BOZZA_ESISTENTE`          | 409  | Esiste già una DRAFT per quel numero                                                  |
 | `E_DOC_COMPOSITO_BOM_VUOTA`                 | 400  | Composito senza figli BoM validi alla data                                            |
 | `E_DOC_COMPONENTE_OBBLIGATORIO`             | 400  | Componente obbligatorio spento o cancellato da solo dalla riga                        |
 | `E_DOC_COMPONENTE_OBBLIGATORIO_PREZZO_ZERO` | 400  | Prezzo 0 su obbligatorio                                                              |
@@ -843,7 +844,7 @@ Codici lanciati dal dominio preventivi (registrati in `error_policies`):
 | `E_DOC_PREZZO_PENDENTE`                     | 409  | Emissione o accettazione con un prezzo in attesa di approvazione (§6.4)               |
 | `E_DOC_PREZZO_RIFIUTATO`                    | 409  | Emissione o accettazione con un prezzo rifiutato (§6.4)                               |
 | `E_VENDITA_RIGA_RICORRENTE_USA_OFFERTA`     | 400  | Riga con natura ricorrente (destinazione CONTRATTO): usa l'offerta commerciale (§2.2) |
-| `E_DELETE_DOC_NON_BOZZA`                    | 409  | Eliminazione di un preventivo uscito dalla bozza: si rifiuta, scade o si annulla da DRAFT |
+| `E_DELETE_DOC_NON_BOZZA`                    | 409  | Eliminazione di un preventivo uscito dalla bozza: si annulla, si rifiuta o scade |
 | `E_DELETE_DOC_CON_RIGHE`                    | 409  | Eliminazione di una bozza con righe attive                                              |
 | `E_SORG_ORIGINE_REFERENZIATA`               | 409  | Eliminazione di un preventivo da cui nasce qualcosa (una pratica, un ordine, una stampa) |
 
@@ -888,8 +889,9 @@ componenti BoM `coeff_qta_snapshot`, prezzo_resolver_context audit) **non
 retroagiscono** ai cambiamenti dell'anagrafica/catalogo. Il preventivo è una
 fotografia commerciale ad un istante.
 
-Una revisione produce un **nuovo snapshot** ricalcolato sui dati correnti, non
-modifica lo snapshot della rev precedente.
+Una revisione **copia** la fotografia della rev precedente: prezzi, componenti e
+indirizzi passano come sono, senza rileggere listino e anagrafica (§4.2). Ciò che si
+cambia poi in bozza resta sulla revisione nuova, e non tocca quella di prima.
 
 ### 11.3 Trigger DB come ultima difesa
 
@@ -914,7 +916,7 @@ simmetria del pattern a 3 livelli (struttura, listino, documento).
 | Termine           | Significato                                                                                                                 |
 | ----------------- | --------------------------------------------------------------------------------------------------------------------------- |
 | **Preventivo**    | Offerta commerciale verso un cliente, ciclo di vita DRAFT → EMESSO → ACCETTATO → EVASO (oppure RIFIUTATO/ANNULLATO/SCADUTO) |
-| **Revisione**     | Nuova istanza dello stesso numero preventivo con `rev` incrementato. Si crea da EMESSO                                      |
+| **Revisione**     | Nuova istanza dello stesso numero preventivo con `rev` incrementato. Si crea da EMESSO o da SCADUTO                         |
 | **is_attiva**     | Predicato derivato: "non esiste rev superiore non-abortita per lo stesso numero"                                            |
 | **is_abortito**   | Metadato di stato: TRUE solo per ANNULLATO. Marca la rev come rinuncia, abilita fallback al predecessore                    |
 | **Composito**     | Articolo con `is_composito=TRUE` che ha una distinta base (BoM). Prezzo padre = SUM figli × coeff                           |

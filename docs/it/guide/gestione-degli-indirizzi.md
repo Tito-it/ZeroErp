@@ -1,6 +1,6 @@
 # Guida — Gestione degli Indirizzi
 
-> **Ultimo aggiornamento**: 30 dicembre 2026
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
 > **Destinatari**: sviluppatori database, backend, integratori e analisti funzionali
 >
@@ -291,6 +291,18 @@ Due dettagli che sembrano anomalie e non lo sono:
   gli indirizzi del padre. Su un BA padre l'indirizzo di fornitura quasi non
   esiste mai, perché la sua istanza è di servizio e non descrive un punto di
   fornitura reale: è il caso normale.
+
+### L'indirizzo è del cliente del documento, e lo segue
+
+Un indirizzo preso dall'anagrafica deve essere del cliente del documento: il database rifiuta quello di un altro
+(`E_INDIRIZZO_DOC_NON_DEL_CLIENTE`). Un indirizzo scritto a mano non ha un'origine, e non si controlla. Vale per
+preventivo, offerta, contratto, ordine, DDT e fattura
+([`trgfn_doc_indirizzi_guard_cliente`](/dbzero/vendite/funzioni/trgfn_doc_indirizzi_guard_cliente)).
+
+Su preventivo, offerta, contratto e DDT, quando in bozza cambia il cliente, gli indirizzi presi dall'anagrafica del
+cliente di prima si tolgono, e si rimette quello di default del nuovo. Quelli scritti a mano restano
+([`trgfn_doc_indirizzi_seguono_cliente`](/dbzero/vendite/funzioni/trgfn_doc_indirizzi_seguono_cliente)). Sull'ordine il
+caso non c'è: il suo cliente non si cambia.
 
 ### Dopo il pre-fiscale non si tocca più
 

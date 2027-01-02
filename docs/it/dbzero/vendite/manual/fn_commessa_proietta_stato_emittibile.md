@@ -1,36 +1,77 @@
-## 📘 Documentazione Concettuale – Funzione `vendite.fn_commessa_proietta_stato_emittibile(bigint)`
+## 📘 Documentazione Concettuale – Funzione `vendite.fn_commessa_proietta_stato_emittibile`
 
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-> [vendite.commesse](/dbzero/vendite/tabelle/commesse) ·
-> [vendite.stati_commessa](/dbzero/vendite/tabelle/stati_commessa) ·
-> [vendite.fn_rendi_commessa_emittibile](/dbzero/vendite/funzioni/fn_rendi_commessa_emittibile) ·
-> [vendite.fn_cambia_stato_commessa](/dbzero/vendite/funzioni/fn_cambia_stato_commessa) ·
-> guida [Il modello del documento di vendita](/guide/modello-documento-di-vendita) §5 (i passaggi di processo)
+> Approfondimento tabelle:
+>
+> * [vendite.commesse](/dbzero/vendite/tabelle/commesse) — la commessa che diventa pronta
+> * [vendite.stati_commessa](/dbzero/vendite/tabelle/stati_commessa) — dice qual è lo stato emittibile
+>
+> Approfondimento funzioni:
+>
+> * [vendite.fn_rendi_commessa_emittibile](/dbzero/vendite/funzioni/fn_rendi_commessa_emittibile) — la chiama dopo aver approvato le righe dell'invio
+> * [vendite.fn_cambia_stato_commessa](/dbzero/vendite/funzioni/fn_cambia_stato_commessa) — lo stesso passaggio, chiesto dall'operatore
+> * [vendite.trgfn_commesse_guard_transizione](/dbzero/vendite/funzioni/trgfn_commesse_guard_transizione) — giudica matrice e condizioni
+>
+> Guide:
+>
+> * [Il modello del documento di vendita](/guide/modello-documento-di-vendita) — i passaggi di processo
 
-### 🎯 Scopo
-(26-10-2026 — brief `brief-modello-documento-vendita` §14, giro della commessa, C-2)
+---
 
-**Il passaggio della push allo stato emittibile.** Dopo un invio riuscito la push approva le
-righe di quel giro, e la commessa diventa pronta per la fatturazione. È la conseguenza
-dell'invio, non una scelta di chi lo lancia: per questo non chiede l'azione
-`cambia_stato_commessa` che l'operatore usa per lo stesso passaggio («rendi pronta»). Il permesso
-è quello della push, che il backend controlla.
+### 🎯 Scopo Principale
 
-### Regole
+Porta la commessa nello stato emittibile dopo un invio riuscito della push. È l'ultimo passo del ponte fra i documenti e la
+fatturazione.
 
-* Lo stato di destinazione lo dice il vocabolario: lo stato con `emittibile` vero, uno solo
-  (altrimenti `E_CONFIG_MANCANTE`).
-* Una commessa già emittibile: niente.
-* Lo scrive con la sola scrittura comune, attraverso la porta. La matrice e le condizioni le
-  giudica il guard di transizione: da una commessa chiusa o annullata il passaggio non c'è
-  (`E_COMMESSA_STATO_TRANSIZIONE_INVALIDA`), e serve almeno una riga approvata da emettere.
-* Gira coi diritti del proprietario, come le proiezioni gemelle di preventivo, ordine e offerta.
+---
 
-### Chi la chiama
+### ⭐ È la conseguenza dell'invio, non una scelta
 
-[`vendite.fn_rendi_commessa_emittibile`](/dbzero/vendite/funzioni/fn_rendi_commessa_emittibile),
-il ponte della push, dopo aver approvato le righe dell'invio.
+L'operatore che rende pronta una commessa chiede un passaggio, e gli serve l'azione `cambia_stato_commessa`. Qui nessuno sceglie: la
+push ha mandato e approvato le sue righe, e la commessa è pronta di conseguenza. Il permesso è quello della push, e lo controlla il
+backend.
+
+---
+
+### Lo stato lo sceglie il vocabolario
+
+Lo stato di arrivo è quello attivo con `emittibile` vero in `vendite.stati_commessa`, e deve essere uno solo. Zero o due sono un
+errore di configurazione: la funzione non indovina.
+
+Una commessa già emittibile resta com'è. Per le altre, matrice e condizioni le giudica il guard di transizione: da una commessa
+chiusa o annullata il passaggio non c'è, e serve almeno una riga approvata da emettere.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+* **Il perimetro.** Gira coi diritti del proprietario, come le proiezioni gemelle degli altri documenti, e non controlla che la
+  commessa sia dell'azienda di chi chiama. L'applicazione la può eseguire direttamente (CO-11).
+* **La commessa che non c'è.** Non solleva niente: esce in silenzio (CO-11).
+
+---
+
+### Codici errore
+
+* `E_VENDITE_CHIAMATA_NON_VALIDA` — manca la commessa.
+* `E_CONFIG_MANCANTE` — gli stati emittibili attivi non sono esattamente uno.
+* Dal guard di transizione: `E_COMMESSA_STATO_TRANSIZIONE_INVALIDA` e i codici delle condizioni per diventare pronta.
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-commessa-al-modello-v1.sql` — la commessa sul modello comune dei documenti.
+
+---
+
+### Note di migrazione
+
+* 2026-10-26 — nasce quando il cambio di stato dell'operatore comincia a chiedere un permesso: il passaggio della push si separa
+  (brief-modello-documento-vendita).
 
 ---
 

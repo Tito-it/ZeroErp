@@ -1,103 +1,109 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_create_contratto`
 
-> **Ultimo aggiornamento**: 17 dicembre 2026
-
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-> Tabelle:
-> [vendite.contratti](/dbzero/vendite/tabelle/contratti)
-> [vendite.contratti_utilities](/dbzero/vendite/tabelle/contratti_utilities)
+> Approfondimento tabelle:
 >
-> Funzioni:
-> [script.fn_generate_codice](/dbzero/script/funzioni/fn_generate_codice)
-> [script.fn_log_and_raise_error](/dbzero/script/funzioni/fn_log_and_raise_error)
+> * [vendite.contratti](/dbzero/vendite/tabelle/contratti) — la testata
+> * [vendite.contratti_utilities](/dbzero/vendite/tabelle/contratti_utilities) — la scheda di fornitura
+> * [vendite.contratti_indirizzi](/dbzero/vendite/tabelle/contratti_indirizzi) — gli indirizzi
 >
-> WIP:
-> [Analisi e piano di fix — gestione transazioni backend](/dev/work-done/2026/analisi-fix-transazioni) (Classe A, finding #2)
-
-### 🎯 Scopo Principale
-
-(latest review 12-10-2026)
-
-La funzione **`vendite.fn_create_contratto`** è la **funzione madre atomica**
-per la creazione di un contratto: genera il numero, crea la testata (stato
-`DRAFT`) e l'eventuale riga utility in un'**unica statement**.
-
-Il service Python eseguiva le tre operazioni in transazioni separate:
-`generate_numero()` (consuma il contatore) → `INSERT contratti` → `INSERT
-contratti_utilities`. In autocommit, se l'INSERT utility veniva rifiutato da un
-guard, il contratto restava committato: **contratto orfano senza utility**.
-Qui o tutto o rollback totale.
+> Approfondimento funzioni:
+>
+> * [script.fn_generate_codice](/dbzero/script/funzioni/fn_generate_codice) — il numero del contratto
+> * [script.fn_scrivi_riga_da_jsonb](/dbzero/script/funzioni/fn_scrivi_riga_da_jsonb) — la scrittura delle sole voci mandate
+> * [vendite.trgfn_contratti_snapshot_precontrattuali](/dbzero/vendite/funzioni/trgfn_contratti_snapshot_precontrattuali) — la scheda dall'anagrafica
+> * [vendite.fn_get_fornitura_da_anagrafica](/dbzero/vendite/funzioni/fn_get_fornitura_da_anagrafica) — la stessa scheda, da mostrare prima di creare
+> * [vendite.fn_doc_indirizzo_default](/dbzero/vendite/funzioni/fn_doc_indirizzo_default) — l'indirizzo predefinito
+> * [vendite.fn_push_offerta_a_contratto](/dbzero/vendite/funzioni/fn_push_offerta_a_contratto) — l'altra strada da cui nasce un contratto
+>
+> Guide:
+>
+> * [Gestione contratti](/guide/gestione-contratti) — il ciclo del contratto
 
 ---
 
-### Firma
+### 🎯 Scopo Principale
 
-```sql
-vendite.fn_create_contratto(
-    p_testata jsonb,
-    p_utility jsonb DEFAULT NULL
-) RETURNS TABLE (
-    contratto_id vendite.contratti.id%TYPE,
-    numero       vendite.contratti.numero%TYPE
-)
-```
+Crea un contratto in bozza con tutto ciò che deve avere dal primo momento: numero, testata, scheda di fornitura e indirizzo predefinito. Restituisce l'id e il numero.
 
-### Parametri di Input
+---
 
-| Parametro | Tipo | Descrizione |
-| --- | --- | --- |
-| `p_testata` | `jsonb` | Campi della testata contratto. Vengono inseriti **solo i campi whitelisted presenti**; le colonne assenti ereditano default/trigger DB (`ambito`, `valido_dal`, `data`, `emittente_fiscale_id`, `valuta_id`, `meta`…). `numero` e `stato_doc_contratto_id` sono risolti dalla funzione (ignorati se passati). |
-| `p_utility` | `jsonb` | Opzionale: la scheda di fornitura scritta dall'operatore. Se `NULL` o `'{}'` resta quella che il contratto riceve dall'anagrafica alla nascita (se il contatore ha dati precontrattuali). Altrimenti le sole chiavi whitelisted presenti **correggono** quella scheda; se il contatore non ha dati, la scheda nasce da queste chiavi. `contratto_id` impostato dalla funzione. |
+### ⭐ O tutto o niente
 
-**Whitelist testata:** `billing_account_id`, `emittente_fiscale_id`,
-`istanza_utility_id`, `utility_id`, `ambito`, `valido_dal`, `valido_al`,
-`parent_contratto_id`, `data`, `listino_id`, `tipo_variazione_globale`,
-`valore_variazione_globale`, `categoria_cliente_id_snapshot`, `valuta_id`,
-`fatturazione_immediata`, `codice_cig`, `codice_cup`, `codice_commessa`,
-`generazione_canone`, `mese_partenza_canone`, `listino_versione_bloccata`, `meta`.
-**Whitelist utility:** `istanza_utility_id`, `utility_id`,
-`istanza_dati_precontrattuali_id`, `tipo_utenza_id`, `classe_utenza_id`,
-`param_1_num`, `param_2_txt`, `meta`.
+I quattro passi stanno in una transazione sola. Se la scheda di fornitura è rifiutata, il contratto non resta a metà: non nasce.
 
-Stato iniziale = `DRAFT` (`config.stati_doc_contratti`); se assente ⇒
-**`E_CONFIG_MANCANTE`**.
+Il numero però si consuma lo stesso, perché viene da una sequenza: un tentativo fallito lascia un buco nella numerazione. È innocuo.
 
-### La scheda di fornitura: anagrafica e operatore
+---
 
-Appena la testata nasce, il trigger
-[`trgfn_contratti_snapshot_precontrattuali`](/dbzero/vendite/funzioni/trgfn_contratti_snapshot_precontrattuali)
-le dà la scheda di fornitura dai dati precontrattuali del contatore. Poi la
-funzione applica `p_utility`:
+### Ciò che non si manda prende il suo default
 
-* **la scheda dall'anagrafica c'è** → un `UPDATE` delle sole chiavi mandate:
-  **vince l'operatore**, e le voci che non ha compilato restano quelle
-  dell'anagrafica. È la stessa regola del passaggio da offerta a contratto;
-* **non c'è** → l'`INSERT` delle chiavi mandate.
+Si scrivono solo le voci presenti: per le altre decidono la tabella e i suoi trigger (ambito, inizio, data, azienda, valuta, categoria, regole del canone, corsia di fatturazione). Lo stato non si indica: è sempre la bozza.
 
-Fino al 12-10-2026 il secondo `INSERT` collideva col primo
-(`uq_contratti_utilities_contratto_id`): un contratto su un contatore con dati
-precontrattuali e la scheda compilata non si creava.
+Mandare una voce **vuota** non è come non mandarla. Sulle voci facoltative, come CIG, CUP e codice commessa, un vuoto vuol dire «non c'è», ed è legittimo. Su quelle che hanno un default obbligatorio, come la corsia di fatturazione, il mese di
+partenza del canone o i prezzi bloccati, è un errore: o si manda un valore, o non si manda la voce.
 
-⚠️ Perché l'operatore sappia che cosa sta correggendo, il drawer gli mostra prima
-la scheda dell'anagrafica:
-[`vendite.fn_get_fornitura_da_anagrafica`](/dbzero/vendite/funzioni/fn_get_fornitura_da_anagrafica)
-è la stessa lettura che usa il trigger.
+---
 
-⚠️ `UPDATE` e non `INSERT … ON CONFLICT DO UPDATE`: i trigger `BEFORE INSERT`
-giudicano la riga **proposta**, e il guard tipo/classe rifiuterebbe una scheda
-parziale (la sola classe, i soli parametri) anche quando la riga finale è
-coerente.
+### ⚠️ Una voce sconosciuta si scarta in silenzio
 
-### Note tecniche
+La funzione accetta un elenco chiuso di voci, per la testata e per la scheda. Una voce fuori elenco, o scritta male, **non** dà errore: il contratto nasce senza. Chi aggiunge una colonna alla tabella deve aggiungerla anche qui, o alla creazione si
+perde senza che nessuno lo veda, mentre la modifica funziona.
 
-* **INSERT dinamico** delle sole chiavi presenti, tipizzate via
-  `jsonb_populate_record`: rispetta i default/trigger DB delle colonne assenti,
-  come faceva l'INSERT dinamico del repository Python.
-* **`SECURITY INVOKER`**: RLS + guard emittente-scope su `contratti` valutati
-  come dal Python. Audit/tx_id/validita/uid/categoria-snapshot gestiti dai
-  trigger esistenti.
-* ⚠️ **Numero da sequence.** `fn_generate_codice` usa una `nextval` — le
-  sequence **non fanno rollback**: un fallimento lascia un *gap* di numerazione
-  (innocuo, già così prima del fix). La funzione elimina il **contratto orfano**,
-  non il gap.
+Numero e stato sono fra le voci scartate: li decide la funzione.
+
+---
+
+### La scheda di fornitura: vince l'operatore
+
+Appena la testata nasce, riceve la scheda dai dati del contatore, se ci sono. Poi:
+
+* se l'operatore ha compilato delle voci, quelle **correggono** la scheda; le altre restano quelle dell'anagrafica;
+* se il contatore non aveva dati, la scheda nasce dalle sole voci dell'operatore;
+* se l'operatore non ha compilato niente, resta quella dell'anagrafica.
+
+È la stessa regola del passaggio dall'offerta. Perché l'operatore sappia che cosa sta correggendo, il drawer gli mostra prima la scheda dell'anagrafica.
+
+⭐ La correzione è una modifica della scheda nata, non un nuovo inserimento: i controlli giudicano così la scheda **finale**. Se giudicassero le sole voci mandate, una correzione parziale, per esempio la sola classe, sarebbe rifiutata anche quando il
+risultato è coerente.
+
+---
+
+### L'indirizzo predefinito
+
+In coda il contratto riceve l'indirizzo che l'anagrafica del cliente indica per questo documento, se c'è.
+
+---
+
+### Coi permessi di chi chiama
+
+La funzione gira da invocante: valgono il perimetro e i controlli della tabella come se l'operatore scrivesse da sé.
+
+---
+
+### Codici errore
+
+La funzione non ne ha di suoi: passano quelli dei controlli del contratto, della scheda di fornitura e dell'indirizzo. Se la valuta non si ricava da nessuna parte è `E_CONFIG_MANCANTE`.
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-fn-create-contratto-v1.sql` — le voci mandate, quelle assenti e quelle vuote; niente contratti a metà.
+* `db/pgtap/vendite/test-fornitura-documento-segue-cliente-v1.sql` — la scheda dell'anagrafica corretta dall'operatore.
+* `db/pgtap/vendite/test-indirizzi-documento-seguono-cliente-v1.sql` — l'indirizzo predefinito.
+
+---
+
+### Note di migrazione
+
+* 2026-07-07 — prende il posto di tre scritture separate del backend: se la terza falliva, restava un contratto senza scheda (analisi-fix-transazioni).
+* 2026-10-11 — l'indirizzo predefinito lo mette la funzione; prima lo faceva il backend, dopo.
+* 2026-10-12 — la scheda dell'operatore corregge quella dell'anagrafica. Prima le due si scontravano, e il contratto non si creava (brief-db-indirizzi-documento-seguono-il-cliente).
+
+---
+
+{% include-markdown "signature-core.md" %}

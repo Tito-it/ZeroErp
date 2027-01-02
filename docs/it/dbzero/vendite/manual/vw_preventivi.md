@@ -1,154 +1,124 @@
 ## 📘 Documentazione Concettuale – Vista `vendite.vw_preventivi`
 
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-> [vendite.preventivi](/dbzero/vendite/tabelle/preventivi)
-> [config.stati_doc_preventivi](/dbzero/config/tabelle/stati_doc_preventivi)
-> [vendite.vw_preventivi_lista](/dbzero/vendite/views/vw_preventivi_lista)
-> [vendite.fn_crea_revisione_preventivo](/dbzero/vendite/funzioni/fn_crea_revisione_preventivo)
+> Approfondimento tabelle:
+>
+> * [vendite.preventivi](/dbzero/vendite/tabelle/preventivi) — la tabella che avvolge
+> * [config.stati_doc_preventivi](/dbzero/config/tabelle/stati_doc_preventivi) — quale stato è un annullo
+>
+> Approfondimento viste:
+>
+> * [vendite.vw_preventivi_lista](/dbzero/vendite/views/vw_preventivi_lista) — la lista, che riusa questi flag
+> * [vendite.vw_dash_fatturazione_preventivi](/dbzero/vendite/views/vw_dash_fatturazione_preventivi) — il cruscotto, sulle sole revisioni valide
+>
+> Approfondimento funzioni:
+>
+> * [vendite.fn_crea_revisione_preventivo](/dbzero/vendite/funzioni/fn_crea_revisione_preventivo) — la revisione nuova
+>
+> Guide:
+>
+> * [Gestione preventivi](/guide/gestione-preventivi) — le revisioni
 
 ---
 
 ### 🎯 Scopo Principale
 
-(rev 15-05-2026 · aggiornata 2026-08-28)
+È la testata del preventivo con in più quattro colonne calcolate, che dicono a che punto è la revisione rispetto alle altre dello stesso
+numero.
 
-`vendite.vw_preventivi` e' il **wrapper standard di `vendite.preventivi`** da usare
-lato BE per ogni query che necessita di sapere se una revisione e' la corrente per
-il proprio numero. Espone tutti i campi della tabella piu' **quattro** colonne
-derivate: `is_attiva`, `is_superata`, `is_abortito`, `has_next_revisione`.
-
-⚠️ Il nome `is_attiva` risponde alla domanda composta («e' l'ultima **e** non e'
-annullata»). Se la domanda che si sta facendo e' una sola delle due, la colonna da
-usare e' un'altra — sezione seguente.
+Si usa ogni volta che serve sapere se una revisione è quella buona.
 
 ---
 
-### Le tre colonne derivate — e le DUE domande che rispondono
+### Tre domande diverse
 
-(rev 2026-08-28 — changeSet `20260828-08`, brief `brief-db-revisione-attiva-due-domande`)
+Una revisione può non essere quella buona per due ragioni che non c'entrano l'una con l'altra: qualcuno l'ha **rimpiazzata**, o è stata
+**annullata**.
 
-Una revisione puo' non essere «quella buona» per **due ragioni diverse**, che non
-hanno niente a che vedere l'una con l'altra:
-
-| Colonna | Domanda | Espressione |
+| Colonna | Che cosa chiede | Quando è vera |
 | --- | --- | --- |
-| `is_superata` | «qualcuno l'ha **rimpiazzata**?» | esiste una rev con `rev` maggiore e stato **non** abortito, per lo stesso `numero` |
-| `is_abortito` | «e' stata **annullata**?» | lo stato proprio ha `stati_doc_preventivi.is_abortito = TRUE` |
-| `has_next_revisione` | «qualcuno ha **provato** a revisionarla?» | esiste una rev con `rev` maggiore, di **qualunque** stato |
+| `is_superata` | l'hanno rimpiazzata? | c'è una revisione più alta dello stesso numero, **non** annullata |
+| `is_abortito` | è stata annullata? | il suo stato è un annullo |
+| `has_next_revisione` | qualcuno ha provato a revisionarla? | c'è una revisione più alta, in **qualunque** stato |
 
-E `is_attiva` e' la composizione delle prime due:
+`is_attiva` mette insieme le prime due: né annullata né superata.
 
-```sql
-is_attiva = NOT is_abortito AND NOT is_superata
-```
+---
 
-⭐ **«E' l'ultima revisione?» si chiede a `is_superata IS FALSE`**, e da sola. E' il
-motivo per cui le colonne esistono: fino al 2026-08-28 c'era **solo** `is_attiva`,
-che rispondeva alle due domande insieme e in AND — quindi a valle non erano piu'
-separabili. Chi voleva «solo l'ultima revisione» si portava dietro «e non
-annullato», e non poteva farne a meno.
+### ⭐ Quale colonna usare
 
-⚠️ **Le conseguenze erano due, entrambe visibili in interfaccia**:
+| Che cosa si vuole | Colonna |
+| --- | --- |
+| solo l'ultima revisione di ogni numero (le liste) | `is_superata` falsa |
+| il documento vivo e corrente (cruscotti, conti) | `is_attiva` vera |
+| sapere se c'è stata una revisione, anche fallita | `has_next_revisione` |
 
-* la lista preventivi filtra `is_attiva IS TRUE` di default, percio' il filtro di
-  stato «Annullato» non poteva restituire **niente** — mai, per costruzione. Un
-  documento annullato spariva del tutto e riappariva solo col toggle «Mostra
-  storico revisioni», che pero' promette un'altra cosa: *un annullato non e' una
-  revisione storica*;
-* `PreventiviDrawer.vue` leggeva `!is_attiva` come «revisione superata» e forzava
-  il readonly. Su un annullato che e' l'**ultima** revisione del numero, quel
-  banner e' una frase falsa: nessuno l'ha superato.
+⚠️ **Non si usa `is_attiva` per dire «ultima revisione».** Nasconde anche gli annullati, che non sono revisioni vecchie: in una lista il filtro
+«Annullato» non troverebbe mai niente. E una schermata che la legge come «superata» direbbe il falso su un annullato che nessuno ha
+rimpiazzato.
 
-⚠️ **`is_superata` e `has_next_revisione` non sono la stessa cosa**, ed e' la
-distinzione che regge il flusso «ho sbagliato a revisionare, annullo e torno a
-operare sul predecessore»:
+---
 
-| Caso | `has_next_revisione` | `is_superata` | `is_attiva` |
+### ⭐ Una revisione annullata non rimpiazza nessuno
+
+È ciò che regge il caso «ho sbagliato a revisionare, annullo e torno al preventivo di prima»:
+
+| Caso | `has_next_revisione` della 0 | `is_superata` della 0 | `is_attiva` della 0 |
 | --- | --- | --- | --- |
-| rev 0 EMESSO, rev 1 DRAFT | `TRUE` | `TRUE` | `FALSE` |
-| rev 0 EMESSO, rev 1 ANNULLATO | `TRUE` | **`FALSE`** | `TRUE` |
+| rev 0 emessa, rev 1 in bozza | sì | sì | no |
+| rev 0 emessa, rev 1 annullata | sì | **no** | **sì** |
 
-Una revisione abortita **non rimpiazza nessuno**: il predecessore torna a essere
-la revisione viva del numero.
-
-⛔ `has_next_revisione` era gia' calcolata a mano dal backend
-(`preventivi_repository.get_preventivo`, come `has_next_revision`): stessa logica
-in due posti, e uno dei due fuori dal database. Ora la sede e' una sola.
+Solo l'annullo ha questo effetto. Una revisione rifiutata o scaduta chiude la trattativa del numero, non solo la revisione: continua a
+superare la precedente.
 
 ---
 
-### Perche' `is_attiva` e' *derivata* dalle due componenti
+### Al più una revisione attiva per numero
 
-Nella vista `is_attiva` non e' riscritta a parte: e' calcolata da `is_abortito` e
-`is_superata` (un `CROSS JOIN LATERAL` le produce una volta sola). Cosi' **non
-puo' driftare** da loro. Riscriverla in parallelo avrebbe ricreato, dentro la
-stessa vista, esattamente il difetto che questo cantiere sta togliendo: due sedi
-per lo stesso fatto.
+Lo garantisce il modo in cui si calcola: due revisioni vive dello stesso numero non possono essere tutte e due non superate. Il controllo
+sul **proprio** stato serve quando quella annullata è in cima: senza, guarderebbe solo verso l'alto e si direbbe attiva.
 
-**Proprieta' matematica (invariata)**: e' impossibile che due revisioni dello
-stesso numero abbiano entrambe `is_attiva = TRUE`. Il termine sullo stato proprio
-— aggiunto dal changeSet `20260708-07` — e' cio' che la garantisce anche quando
-l'abortita e' in cima alla catena, e **resta**. Il difetto corretto nel 2026-08-28
-non e' che `is_attiva` sbagliasse: e' che non c'era nessun'altra colonna a cui
-chiedere una sola delle due domande.
+Se tutte le revisioni di un numero sono annullate, nessuna è attiva.
 
 ---
 
-### Perche' una vista e non un flag persistito
+### ⭐ Calcolata, non scritta
 
-Il precedente flag `is_revision_attiva` (colonna booleana su `vendite.preventivi`) era
-soggetto a drift: quando una revisione veniva annullata, il predecessore restava con
-`is_revision_attiva = FALSE` anche se era diventato la rev viva del numero. Questo causava:
+Un flag sulla tabella andrebbe riallineato a ogni cambio di stato, e prima o poi si scollerebbe: annullata la revisione nuova, la precedente
+resterebbe marcata come non attiva e sparirebbe dalla lista. Calcolandola non c'è niente da riallineare.
 
-* Lista BE con filtro `is_revision_attiva = TRUE` nascondeva la rev N dopo annullamento di rev N+1
-* L'utente vedeva solo la rev annullata, senza possibilita' di agire
-
-Con la derivazione, l'annullamento di rev N+1 fa automaticamente tornare rev N come
-`is_attiva = TRUE` — nessun codice aggiuntivo, nessun drift possibile.
+Per la stessa ragione `is_attiva` è composta dalle altre due colonne, e non riscritta a parte.
 
 ---
 
-### Stato `is_abortito` su `config.stati_doc_preventivi`
+### Per scrivere si usa la tabella
 
-La derivazione si basa su `stati_doc_preventivi.is_abortito`:
-
-| Stato | `is_abortito` |
-| --- | --- |
-| DRAFT | FALSE |
-| EMESSO | FALSE |
-| ACCETTATO | FALSE |
-| RIFIUTATO | FALSE |
-| SCADUTO | FALSE |
-| EVASO | FALSE |
-| ANNULLATO | **TRUE** |
-
-Solo ANNULLATO e' abortito: indica che l'operatore ha rinunciato a quella specifica
-istanza di revisione. Gli altri stati terminali (RIFIUTATO, SCADUTO) chiudono
-l'intera negoziazione del numero — non solo la revisione — e non sono abortiti.
+Inserimenti e modifiche vanno su `vendite.preventivi`. La vista applica il perimetro di chi la interroga.
 
 ---
 
-### Quando usarla
+### ⚠️ Che cosa oggi non copre
 
-| Caso d'uso | Vista / colonna |
-| --- | --- |
-| Detail preventivo (tutti i campi + i flag di revisione) | `vw_preventivi` |
-| Lista preventivi con join cliente/stato/utility | `vw_preventivi_lista` (la `vw_preventivi_list` e' stata rimossa dal `20260603-09`) |
-| «Mostra **solo l'ultima revisione**» | `is_superata IS FALSE` — **non** `is_attiva` |
-| «Il documento e' vivo e corrente» (cruscotti, resolver) | `is_attiva IS TRUE` |
-| «Qualcuno ha provato a revisionarla» (diagnostica) | `has_next_revisione` |
-| INSERT / UPDATE | `vendite.preventivi` direttamente (le viste non sono aggiornabili) |
-| Query interne DB senza flag di revisione | `vendite.preventivi` direttamente |
+* **Nessun guard del database legge questi flag.** Dicono quale revisione è quella valida, ma non impediscono di agire sull'altra: una
+  revisione superata si può ancora accettare, smistare e revisionare (PR-4).
 
 ---
 
-### Performance
+### Test
 
-I tre `EXISTS` usano l'indice `uq_preventivi_numero_rev` su `(numero, rev)`: cercano
-per `numero = ?` e `rev > ?`, operazione O(log N) sul numero di revisioni per numero.
-In pratica ogni numero ha poche revisioni — costo trascurabile. Il `LATERAL` li
-valuta **una volta per riga**, non una volta per colonna esposta.
+* `db/pgtap/vendite/test-vw-preventivi-superata-vs-abortito-v1.sql` — i quattro flag nei casi limite, e gli stessi valori nella lista.
+* `db/pgtap/vendite/test-vw-dash-preventivi-revisione-attiva.sql` — il cruscotto sulla sola revisione attiva.
+* `db/pgtap/rls/test-rls-viste-security-invoker.sql` — il perimetro di chi legge.
+
+---
+
+### Note di migrazione
+
+* 2026-05-15 — nasce al posto del flag persistito sulla tabella.
+* 2026-08-28 — le due domande diventano due colonne: prima c'era solo `is_attiva`, che le univa.
 
 ---
 

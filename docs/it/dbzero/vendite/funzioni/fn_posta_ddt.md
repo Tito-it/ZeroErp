@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/vendite/manual/fn_posta_ddt.md" %}
 # ⚙️ Funzione `fn_posta_ddt`
 
 ```sql

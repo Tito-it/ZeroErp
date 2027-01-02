@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `vendite.recuperi_numeri_fatture`
 
-> **Ultimo aggiornamento**: 23 dicembre 2026
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
 > 👀 **Vedi anche**
 >
@@ -43,3 +43,7 @@ qui anche quando in `vendite.fatture` quel numero appartiene ormai a un altro do
 * `anno` è l'anno fiscale che la fattura portava.
 * `contatore_anno` è l'anno del contatore che le aveva dato il numero: vale `0` quando il registro numera in
   continuo, senza azzerare a gennaio.
+
+---
+
+{% include-markdown "signature-core.md" %}

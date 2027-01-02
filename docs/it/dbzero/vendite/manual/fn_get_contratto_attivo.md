@@ -1,80 +1,82 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_get_contratto_attivo`
 
-> **Ultimo aggiornamento**: 14 novembre 2026
-
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-**Approfondimento tabelle:**
+> Approfondimento tabelle:
 >
-• [vendite.contratti](/dbzero/vendite/tabelle/contratti)
-> • [config.stati_doc_contratti](/dbzero/config/tabelle/stati_doc_contratti)
+> * [vendite.contratti](/dbzero/vendite/tabelle/contratti) — i contratti
+> * [config.stati_doc_contratti](/dbzero/config/tabelle/stati_doc_contratti) — la marca `emissione`, lo stato in cui un contratto è attivo
 >
-**Approfondimento funzioni:**
+> Approfondimento funzioni:
 >
-• [vendite.fn_get_tipo_utenza_fornitura](/dbzero/vendite/funzioni/fn_get_tipo_utenza_fornitura)
+> * [vendite.fn_resolve_prezzo_listino_v2_esito](/dbzero/vendite/funzioni/fn_resolve_prezzo_listino_v2_esito) — la ricerca del prezzo, che la usa
+> * [vendite.fn_get_tipo_utenza_fornitura](/dbzero/vendite/funzioni/fn_get_tipo_utenza_fornitura) — il tipo d'uso della fornitura, da cui viene l'aliquota
+>
+> Guide:
+>
+> * [Gestione contratti](/guide/gestione-contratti) — il contratto come primo passo della ricerca del prezzo
 
 ---
+
 ### 🎯 Scopo Principale
-(latest review 30-08-2026)
 
-Risponde a una domanda sola: **«quale contratto è in vigore per questa fornitura,
-a questa data?»**
+Dice quale contratto attivo vale per una fornitura (billing account e utility) in un giorno: restituisce il suo id, oppure niente.
 
-Una fornitura è la coppia *cliente da fatturare* + *utility*
-(`billing_account_id`, `utility_id`). Nel tempo può avere più contratti — uno
-chiuso, uno nuovo, uno annullato. Questa funzione dice **quale vale adesso**, o
-meglio: quale valeva **alla data che le si passa**.
+Serve perché nessun documento di vendita porta scritto il suo contratto: bolle, ordini, preventivi e fatture portano il billing account, l'utility e una data, e da
+lì ci si deve arrivare.
 
 ---
 
-### Perché esiste come funzione a sé
+### La regola
 
-⭐ **Non introduce niente di nuovo: estrae qualcosa che già c'era.**
+Un contratto risponde se:
 
-Lo stesso identico predicato — «contratto di questa fornitura, valido a questa
-data, in stato `ATTIVO`» — viveva **scritto a mano dentro il nucleo del calcolo
-prezzi**. Serviva anche altrove, e riscriverlo una seconda volta avrebbe creato
-due definizioni di «contratto attivo» destinate a divergere in silenzio: basta che
-un giorno qualcuno aggiunga uno stato, o cambi il modo di leggere la validità, e
-le due risposte smettono di coincidere senza che nulla protesti.
+* è del billing account e dell'utility indicati;
+* il suo periodo **contiene il giorno** indicato;
+* è attivo **adesso**: il suo stato è quello che il vocabolario marca come emissione.
 
-> ⚠️ **L'estrazione è stata verificata sul comportamento, non sulla lettura**: 47
-> esiti di calcolo prezzi confrontati prima e dopo, identici su tutti i campi, e
-> il contratto scelto dal pricing coincidente con quello che ritorna questa
-> funzione.
+Se ne resta più d'uno vince quello con l'id più alto. ⚠️ Può succedere, per esempio con due ambiti diversi sulla stessa fornitura. La scelta è arbitraria ma
+**scritta**: senza, il prezzo potrebbe cambiare da una volta all'altra.
+
+Il giorno lo passa chi chiama, ed è quello del documento. Se manca uno dei tre parametri la risposta è niente, senza indovinare.
 
 ---
 
-### Regole principali
+### Nessun contratto non è un errore
 
-* **Tutti e tre i parametri sono obbligatori.** Con uno mancante non c'è una
-  domanda da porre, e la funzione ritorna `NULL` invece di indovinare.
-* Il contratto deve essere nello stato di emissione, che il vocabolario marca (`config.stati_doc_contratti.emissione`, oggi `ATTIVO`): è il contratto in vigore.
-* La validità si legge dal periodo del contratto: **deve contenere la data**
-  passata.
-* ⚠️ **La data è un parametro, mai `CURRENT_DATE`.** Su un documento di sei mesi
-  fa la domanda è «quale contratto valeva allora», non «quale vale oggi».
-* Se ne trova più d'uno, ritorna **il più recente** in modo deterministico.
-* Ritorna `NULL` se non c'è nessun contratto attivo: **non è un errore**, è la
-  risposta.
+Un cliente nuovo, o servito a listino, non ne ha: la funzione non solleva, e la ricerca del prezzo passa al listino successivo.
 
 ---
 
-### Output
+### ⭐ Una sede sola, per prezzo e aliquota
 
-L'identificativo del contratto (`bigint`), oppure `NULL`.
+La leggono la ricerca del prezzo e quella dell'aliquota, che dal contratto arriva al tipo d'uso della fornitura. Se ciascuna scegliesse a modo suo, prezzo e aliquota
+della stessa riga potrebbero venire da due forniture diverse.
 
 ---
 
-### Esempio d'uso
+### ⚠️ Che cosa oggi non copre
 
-```sql
-SELECT vendite.fn_get_contratto_attivo(
-  p_billing_account_id => :billing_account_id,
-  p_utility_id         => :utility_id,
-  p_data_riferimento   => :data_documento
-);
-```
+* **Un contratto cessato non risponde più, neanche per i giorni in cui valeva.** La data è quella del documento, ma lo stato è quello di adesso. Una riga datata
+  dentro il periodo di un contratto che nel frattempo è finito prende il prezzo dal listino di categoria e resta senza tipo d'uso, senza un errore (OC-4). I canoni non
+  ne risentono, perché nominano il loro contratto.
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-contratto-stati-dal-vocabolario-v1.sql` — lo stato attivo segue la marca del vocabolario.
+* `db/pgtap/vendite/test-guard-contratto-provenienza-v1.sql` — il contratto citato da un prezzo.
+
+---
+
+### Note di migrazione
+
+* 2026-08-30 — nasce estraendo la regola dalla ricerca del prezzo, perché la ricerca dell'aliquota non ne scrivesse una copia
+  (brief-db-be-iva-risolutore-e-regime-cliente).
+* 2026-11-14 — lo stato si legge dalla marca del vocabolario e non dal codice (brief-db-stati-documento-dal-vocabolario).
 
 ---
 

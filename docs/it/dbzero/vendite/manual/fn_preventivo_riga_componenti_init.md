@@ -1,122 +1,122 @@
-# fn_preventivo_riga_componenti_init
+## 📘 Documentazione Concettuale – Funzione `vendite.fn_preventivo_riga_componenti_init`
 
-### Scopo
-
-Inizializza i componenti BoM (modello unificato) per una riga preventivo composita. Per ogni componente attivo della BoM al `p_data_riferimento`: se è presente un override in `p_componenti_overrides`, usa quel prezzo; altrimenti chiama `fn_resolve_prezzo_listino_v2` con `p_articolo_padre_contesto = v_articolo_id` per attivare il pricing bundle — se il resolver fallisce, solleva immediatamente `E_DOC_COMPONENTE_LISTINO_MANCANTE` senza inserire nulla. Idempotente.
-
-> **Vedi anche**
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
-> - [vendite.preventivi_righe_componenti](/dbzero/vendite/tabelle/preventivi_righe_componenti) — tabella popolata
-> - [vendite.fn_preventivo_riga_componenti_preview](/dbzero/vendite/funzioni/fn_preventivo_riga_componenti_preview) — preview read-only per il drawer (form atomic)
-> - [vendite.fn_resolve_prezzo_listino_v2](/dbzero/vendite/funzioni/fn_resolve_prezzo_listino_v2) — resolver per-componente
-> - [catalogo.articoli_componenti](/dbzero/catalogo/tabelle/articoli_componenti) — BoM sorgente
-> - [Gestione Listini v5 §5.2](/guide/gestione-listini) — definizione CASO A
+> 👀 **Vedi anche**
+>
+> Approfondimento tabelle:
+>
+> * [vendite.preventivi_righe_componenti](/dbzero/vendite/tabelle/preventivi_righe_componenti) — la tabella che riempie
+> * [catalogo.articoli_componenti](/dbzero/catalogo/tabelle/articoli_componenti) — la distinta da cui parte
+>
+> Approfondimento funzioni:
+>
+> * [vendite.fn_preventivo_riga_componenti_preview](/dbzero/vendite/funzioni/fn_preventivo_riga_componenti_preview) — l'anteprima, prima di salvare la riga
+> * [catalogo.fn_distinta_alla_data](/dbzero/catalogo/funzioni/fn_distinta_alla_data) — di quali componenti è fatto il kit a una data
+> * [vendite.fn_resolve_prezzo_listino_v2](/dbzero/vendite/funzioni/fn_resolve_prezzo_listino_v2) — il prezzo di ogni componente
+> * [vendite.fn_componente_override](/dbzero/vendite/funzioni/fn_componente_override) — il prezzo dato da chi chiama
+>
+> Guide:
+>
+> * [Gestione preventivi](/guide/gestione-preventivi) — articoli compositi e distinta
+> * [Gestione listini](/guide/gestione-listini) — come si trova il prezzo
 
-## Schema
+---
 
-`vendite`
+### 🎯 Scopo Principale
 
-## Firma
+Crea i componenti di una riga di preventivo che vende un kit: uno per ogni legame della distinta in vigore alla data indicata, ciascuno col
+suo prezzo.
 
-```sql
-vendite.fn_preventivo_riga_componenti_init(
-    p_riga_id                vendite.preventivi_righe.id%TYPE,
-    p_emittente_sr_id        anagrafiche.soggetti_ruoli.id%TYPE,
-    p_data_riferimento       date,
-    p_componenti_overrides   jsonb DEFAULT NULL
-) RETURNS integer
-```
+Restituisce quanti componenti ha inserito.
 
-## Parametri
+---
 
-| Parametro | Tipo | Obbligatorio | Descrizione |
-|---|---|:---:|---|
-| `p_riga_id` | `bigint` | Sì, `> 0` | ID della riga preventivo padre. Guard raise `E_PARAMETRO_INVALIDO` se NULL o ≤ 0. |
-| `p_emittente_sr_id` | `bigint` | Sì, `> 0` | `soggetto_ruolo_id` dell'emittente fiscale — passato al resolver. |
-| `p_data_riferimento` | `date` | Sì | Data di riferimento per resolver e validazione BoM (`validita @> data`). Di norma uguale a `preventivi.data`. |
-| `p_componenti_overrides` | `jsonb` | No | Mappa `{"<componente_id>": <prezzo_numeric>}`. Se presente per un componente, quel prezzo viene usato direttamente (origine `MANUALE`) senza chiamare il resolver. Override con prezzo `= 0` → raise `E_PARAMETRO_INVALIDO`. |
+### Quando non fa niente
 
-## Output
+* **L'articolo non è un kit**: la riga ha il suo prezzo e nessun componente.
+* **I componenti ci sono già**: una seconda chiamata non duplica e non ricalcola.
 
-`integer`: numero di componenti inseriti in `preventivi_righe_componenti`.
+In tutti e due i casi restituisce zero, senza errore.
 
-| Valore | Significato |
-|---|---|
-| `0` | No-op: articolo non composito (CASO B), oppure componenti già presenti (idempotenza). |
-| `> 0` | Componenti inseriti con successo. |
+---
 
-## Logica
+### ⭐ Entrano tutti i componenti, e nascono attivi
 
-1. **Guard input** — valida `p_riga_id` e `p_emittente_sr_id` (non NULL, > 0).
-2. **Lettura riga padre** — un'unica query JOIN tra `preventivi_righe` e `catalogo.articoli` recupera in un solo round-trip: `articolo_id`, `codice`, `uom_operativa_id`, `quantita`, `preventivo_id` e `is_composito`. NOT FOUND → raise `E_PARAMETRO_INVALIDO`.
-3. **No-op CASO B** — se `articoli.is_composito = FALSE`, ritorna 0 silenziosamente.
-4. **Idempotenza** — se esistono già righe in `preventivi_righe_componenti` con `riga_preventivo_id = p_riga_id`, ritorna 0 senza modifiche.
-5. **Lettura parametri preventivo** — `billing_account_id`, `utility_id` da `preventivi`.
-6. **Loop per-componente** — per ogni legame della distinta a `p_data_riferimento`, letto da `catalogo.fn_distinta_alla_data` (attivo e in vigore quel giorno), senza filtro sull'esposizione in fattura (`esposizione_in_fattura`, fino al 2026-10-01 il booleano `esposto_in_fattura`):
-   - **Path override**: se `p_componenti_overrides ? componente_id::text` → prezzo = valore della mappa, `origine_prezzo = 'MANUALE'`. Prezzo = 0 → raise `E_PARAMETRO_INVALIDO` **solo** se `v_comp.obbligatorio = TRUE`; per i componenti opzionali, prezzo = 0 è ammesso.
-   - **Path resolver**: chiama `fn_resolve_prezzo_listino_v2(componente_id, uom, data, ba_id, utility_id, emittente_sr_id, NULL, p_articolo_padre_contesto := v_articolo_id)`. Se esiste una riga in `vendite.listini_righe_componenti` per (listino_versione, padre, figlio, data), il resolver ritorna `origine = 'LISTINO_BUNDLE'`. Se il resolver fallisce (`SQLSTATE 'P0001'`) → raise `E_DOC_COMPONENTE_LISTINO_MANCANTE`.
-   - **INSERT**: `attivo` = `v_comp.obbligatorio` — TRUE per i componenti obbligatori, FALSE per i componenti opzionali (attivabili dall'operatore nel drawer).
-7. **INSERT componente** — inserisce in `preventivi_righe_componenti` con `prezzo_unitario` NOT NULL, `origine_prezzo`, `prezzo_resolver_context` JSONB.
-8. **Check BoM vuota** — se `v_inserted = 0` dopo il loop (articolo composito senza componenti validi alla data) → raise `E_DOC_COMPOSITO_BOM_VUOTA` (442). Non scatta in caso di idempotenza (componenti già presenti — intercettata al passo 4).
+La composizione del kit non si sceglie sulla riga: la dice la distinta. Entrano tutti i legami attivi e in vigore alla data, obbligatori e
+opzionali, e **nascono tutti attivi**. Un opzionale si spegne dopo, sulla riga.
 
-## Pattern form atomic
+Come il componente si vedrà in fattura non conta: l'esposizione è una regola di presentazione, non un filtro.
 
-Con il pattern form atomic, il BE:
-1. Chiama `fn_preventivo_riga_componenti_preview` per mostrare all'operatore i prezzi suggeriti nel drawer.
-2. Se alcuni componenti hanno `prezzo_suggerito = NULL` (listino mancante), l'operatore inserisce i prezzi manualmente.
-3. Al save, il BE passa `p_componenti_overrides` con i prezzi forniti dall'operatore. La init non vede mai listini mancanti: o il resolver trova il prezzo, o c'è un override.
+---
 
-## `prezzo_resolver_context` JSONB
+### Da dove viene il prezzo
 
-Struttura via resolver (successo):
-```jsonc
-{
-    "emittente_sr_id": 42,
-    "data_riferimento": "2026-05-12",
-    "ba_id": 100,
-    "utility_id": 3,
-    "listino_id": 7,
-    "listino_versione_id": 12,
-    "listino_riga_id": 45,
-    "contratto_id": null,
-    "origine": "LISTINO"
-}
-```
+* **Da chi chiama**, se per quel componente lo ha indicato. Può dare il solo prezzo, e l'origine è `MANUALE`. Oppure il prezzo con la sua
+  provenienza (origine, versione e riga di listino, contesto): serve a chi copia i componenti da un altro documento, e non deve far
+  passare per scritto a mano un prezzo che viene da un listino.
+* **Dal listino**, altrimenti. Il resolver riceve anche l'articolo del kit, così un prezzo riservato a quel componente dentro quel kit
+  vince sul suo prezzo da solo.
 
-Struttura via override:
-```jsonc
-{
-    "override": true,
-    "emittente_sr_id": 42,
-    "data_riferimento": "2026-05-12",
-    "ba_id": 100,
-    "utility_id": 3
-}
-```
+⚠️ **Se il listino non ha un prezzo, la funzione si ferma** e passa l'errore del resolver **col suo codice**. Non lo traduce in un generico
+«listino mancante»: il motivo può essere un altro, e chi legge deve vederlo.
 
-## Dipendenze
+Nel giro normale non succede: l'operatore ha già visto l'anteprima, e per i componenti senza prezzo ne ha scritto uno.
 
-| Oggetto | Tipo | Ruolo |
-|---|---|---|
-| `vendite.preventivi_righe` | tabella | sorgente articolo_id, uom, quantita, preventivo_id |
-| `vendite.preventivi` | tabella | sorgente billing_account_id, utility_id |
-| `catalogo.articoli` | tabella | check `is_composito` |
-| `catalogo.articoli_componenti` | tabella | BoM per-componente |
-| `vendite.fn_resolve_prezzo_listino_v2` | funzione | resolver per-componente (path senza override) |
-| `vendite.preventivi_righe_componenti` | tabella | destinazione INSERT |
+---
 
-## Codici errore
+### Che cosa resta scritto accanto al prezzo
+
+Il contesto registra le condizioni con cui il prezzo è stato trovato: azienda, data, cliente, utility e i dati del resolver. Se il prezzo
+lo ha dato chi chiama, il contesto lo dice.
+
+La quantità e l'unità di misura sono quelle **del componente**, non del kit: un kit può contenere pezzi, metri e ore.
+
+---
+
+### Il prezzo della riga
+
+Lo ricalcola il trigger dei componenti a ogni inserimento: la somma dei componenti attivi, ciascuno per il suo coefficiente.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+* **Il prezzo zero di un componente obbligatorio dice la cosa sbagliata.** È rifiutato, ma quando il prezzo arriva da chi chiama la frase è
+  «Parametro non valido» seguita dall'identificativo della riga, e il motivo vero resta solo nel contesto dell'errore. Lo stesso divieto
+  nel trigger della tabella ha il suo codice, `E_DOC_COMPONENTE_OBBLIGATORIO_PREZZO_ZERO` (PR-8).
+* **La data non è controllata.** Senza una data la distinta non ha legami, e l'errore parla di un kit senza componenti, non della data che
+  manca (PR-8).
+
+---
+
+### Codici errore
 
 | Codice | Quando |
-|---|---|
-| `E_PARAMETRO_INVALIDO` | `p_riga_id`/`p_emittente_sr_id` NULL/≤0; riga non trovata; override con prezzo = 0 su componente obbligatorio |
-| `E_DOC_COMPONENTE_LISTINO_MANCANTE` (id 440) | Resolver fallisce per un componente e non c'è override corrispondente |
-| `E_DOC_COMPOSITO_BOM_VUOTA` (442) | Articolo composito senza componenti attivi e validi alla data di riferimento |
+| --- | --- |
+| `E_PARAMETRO_INVALIDO` | riga o emittente assente, zero o negativo; prezzo zero dato da chi chiama su un componente obbligatorio |
+| `E_PREVENTIVO_RIGA_NON_TROVATA` | la riga non esiste o non è visibile |
+| `E_DOC_COMPOSITO_BOM_VUOTA` | il kit non ha componenti in vigore alla data |
 
-## Note operative
+In più passano, col loro codice, gli errori del resolver dei prezzi e quelli dei guard della tabella dei componenti.
 
-- **`prezzo_unitario` sempre NOT NULL**: con il pattern form atomic, ogni INSERT ha prezzo valorizzato (resolver o override). Il check prezzo ≠ 0 è ora condizionale tramite trigger: obbligatori non possono avere prezzo = 0 (`E_DOC_COMPONENTE_OBBLIGATORIO_PREZZO_ZERO`), opzionali ammettono qualsiasi valore incluso 0.
-- **Componenti opzionali** (`obbligatorio = FALSE`): vengono inseriti con `attivo = FALSE` — l'operatore può attivarli nel drawer.
-- **`classe_utenza_id = NULL`**: passato al resolver come DEFAULT (fallback categoria base).
-- **Trigger attivati**: INSERT in `preventivi_righe_componenti` attiva `_a10_guard_bom_coerenza`, `_m50_calcola_quantita`, audit, tx_id e `_z90_ricalcola_padre`. Quest'ultimo aggiorna `preventivi_righe.prezzo_unitario` come `COALESCE(SUM(figli.prezzo × coeff), 0)`.
-- **Non STABLE**: esegue INSERT — VOLATILE per default.
+---
+
+### Test
+
+* `db/pgtap/vendite/test-preventivi-righe-componenti-v1.sql` — la tabella, i suoi trigger e l'init.
+* `db/pgtap/vendite/test-fn-init-componenti-jsonb-override-v1.sql` — il prezzo dato da chi chiama.
+* `db/pgtap/vendite/test-provenienza-prezzo-copie-v1.sql` — il prezzo con la sua provenienza.
+* `db/pgtap/catalogo/test-distinta-alla-data-v1.sql` — la distinta letta dalla sede unica.
+
+---
+
+### Note di migrazione
+
+* 2026-05-13 — un componente esposto o nascosto in fattura entra comunque: prima entravano solo gli esposti.
+* 2026-08-07 — l'errore del resolver passa col suo codice; prima qualunque errore diventava `E_DOC_COMPONENTE_LISTINO_MANCANTE`. La riga
+  inesistente ha un codice suo.
+
+---
+
+{% include-markdown "signature-core.md" %}

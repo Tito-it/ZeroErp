@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Vista `vendite.vw_lotti_gruppi_serviti`
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
 > 👀 **Vedi anche**
 >
@@ -20,7 +20,8 @@
 
 ### 🎯 Scopo Principale
 
-**Quali gruppi fatturabili un lotto ha davvero servito.** Una riga per ogni combinazione (lotto, gruppo, commessa) per cui esiste almeno un'attività finita su una riga di fattura di quel lotto, con quante attività e quante fatture.
+Dice quali gruppi fatturabili un lotto ha davvero servito: una riga per ogni combinazione di lotto, gruppo e commessa
+per cui esiste almeno un'attività finita su una riga di fattura di quel lotto, con quante attività e quante fatture.
 
 ---
 
@@ -55,47 +56,55 @@ fattura, ed è il motivo per cui si contano le **attività**, non le righe.
 
 ---
 
-### ⚠️ Tre cose da sapere prima di usarla
+### La chiave viene dalla riga di commessa
 
-**1. La chiave viene dalla riga di commessa.** La chiave del gruppo la calcola
-`vendite.fn_gruppo_fatturabile_key_di_attivita` sul tipo del documento, sul `segment_key` e sulla
-commessa della **riga di commessa**: è la stessa funzione che usano la lane, l'elenco dei gruppi e i
-filtri dell'emissione mirata. L'attività fatturabile non ha una provenienza sua (la sua provenienza
+La chiave del gruppo la calcola `vendite.fn_gruppo_fatturabile_key_di_attivita` sul tipo del documento, sul
+`segment_key` e sulla commessa della **riga di commessa**: è la stessa funzione che usano la lane, l'elenco dei gruppi
+e i filtri dell'emissione mirata. L'attività fatturabile non ha una provenienza sua (la sua provenienza
 è la riga di commessa), quindi non c'è una seconda copia della chiave da cui partire: servito e
 richiesto restano confrontabili per costruzione.
 
-**2. È una misura viva, non un registro storico.** Se un lotto torna in bozza e le sue fatture
-spariscono, il gruppo smette di risultare servito. È corretto — la fattura non c'è più — ma non è la
-cronaca di che cosa fece quel giro quel giorno: è la risposta **di oggi** alla domanda «di questo
-perimetro, che cosa risulta fatturato».
+---
 
-**3. Non c'è l'importo, ed è una scelta.** Il valore pro-quota di un'attività (N attività possono
-stare su una riga di fattura sola) è una formula che vive già in
-`vw_dash_competenza_attivita.valore_fatturato`. Riportarla qui sarebbe la terza copia di una regola
-di calcolo, per una colonna che nessuno ha chiesto: la domanda era *quali* gruppi, non *per
-quanto*.
+### ⚠️ È una misura viva, non un registro storico
+
+Se un lotto torna in bozza e le sue fatture spariscono, il gruppo smette di risultare servito. È corretto, perché la
+fattura non c'è più, ma non è la cronaca di che cosa fece quel giro quel giorno: è la risposta **di oggi** alla domanda
+«di questo perimetro, che cosa risulta fatturato».
+
+---
+
+### Non c'è l'importo, ed è una scelta
+
+Il valore pro-quota di un'attività (più attività possono stare su una riga di fattura sola) è una formula che vive già
+in `vw_dash_competenza_attivita.valore_fatturato`. Riportarla qui sarebbe un'altra copia di una regola di calcolo, e la
+domanda è *quali* gruppi, non *per quanto*.
 
 ---
 
 ### 🔍 Perché la commessa è nella grana
 
-La chiave di un gruppo con documento vale `<codice_interno>:<uid>` e **non contiene la commessa**.
-Lo stesso documento può alimentare righe su due commesse: la regola è «un documento in una sola
-commessa **aperta**», e un documento la cui commessa è stata chiusa o annullata torna da mandare e
-può finire in una commessa nuova. `vw_dash_competenza_gruppi` la commessa la tiene già nel proprio
-raggruppamento: tenerla anche qui costa una colonna e toglie di mezzo un collasso silenzioso.
+La chiave di un gruppo con documento **non contiene la commessa**. Lo stesso documento può alimentare righe su due
+commesse: la regola è «un documento in una sola commessa **aperta**», e un documento la cui commessa è stata chiusa o
+annullata torna da mandare e può finire in una commessa nuova. `vw_dash_competenza_gruppi` la commessa la tiene già nel
+proprio raggruppamento: tenerla anche qui costa una colonna e toglie di mezzo un collasso silenzioso.
 
 ---
 
-### 🔒 Scope
+### 🔒 Ciò che non si vede non risulta servito
 
-`security_invoker = on`. Il cancello non è decorativo: `fatturazione_lotti_fatture` e
-`attivita_fatturabili` **non** hanno RLS, mentre `fatture`, `fatture_righe` e `commesse_attivita`
-sì — quindi il `JOIN` su quelle è ciò che limita la vista al perimetro dell'operatore.
+La vista segue la row security di chi legge, e tutte le tabelle della catena ce l'hanno. Un lotto fuori dal perimetro
+non ha righe: **non si vede**, e non vuol dire che non abbia servito niente.
 
-⚠️ Chi confronta questa vista con `fatturazione_lotti_gruppi` deve sapere che quella tabella RLS
-**non ne ha**: senza un cancello anche sul richiesto, un lotto invisibile produrrebbe falsi «non
-servito». Il cancello è dentro `fn_esito_gruppi_giro`, che è la sede dove il confronto avviene.
+⚠️ Per questo il confronto fra servito e richiesto non si fa a mano su questa vista: si chiede a
+`vendite.fn_esito_gruppi_giro`, che prima verifica che i lotti siano tutti visibili.
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-esito-gruppi-giro-v1.sql` — il servito di un giro costruito.
+* `db/pgtap/rls/test-rls-viste-security-invoker.sql` — la vista segue il perimetro di chi legge.
 
 ---
 

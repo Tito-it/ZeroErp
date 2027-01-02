@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/vendite/manual/fn_genera_ordine_da_offerta.md" %}
 # ⚙️ Funzione `fn_genera_ordine_da_offerta`
 
 ```sql

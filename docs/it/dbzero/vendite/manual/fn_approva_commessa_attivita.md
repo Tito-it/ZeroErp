@@ -1,77 +1,64 @@
-## 📘 Documentazione Concettuale – Funzione `vendite.fn_approva_commessa_attivita(...)`
+## 📘 Documentazione Concettuale – Funzione `vendite.fn_approva_commessa_attivita`
 
-> **Ultimo aggiornamento**: 1 dicembre 2026
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
 > 👀 **Vedi anche**
 >
-[vendite.commesse](/dbzero/vendite/tabelle/commesse)
-> [vendite.commesse_attivita](/dbzero/vendite/tabelle/commesse_attivita)
-> [vendite.fn_cambia_stato_commessa](/dbzero/vendite/funzioni/fn_cambia_stato_commessa)
-> [vendite.fn_emit_attivita_fatturabili_da_commessa](/dbzero/vendite/funzioni/fn_emit_attivita_fatturabili_da_commessa)
+> Approfondimento tabelle:
+>
+> * [vendite.commesse](/dbzero/vendite/tabelle/commesse) — la commessa
+> * [vendite.commesse_attivita](/dbzero/vendite/tabelle/commesse_attivita) — le righe che si approvano
+>
+> Approfondimento funzioni:
+>
+> * [vendite.fn_rendi_commessa_emittibile](/dbzero/vendite/funzioni/fn_rendi_commessa_emittibile) — la madre dell'invio in commessa, che la chiama
+> * [vendite.fn_emit_attivita_fatturabili_da_commessa](/dbzero/vendite/funzioni/fn_emit_attivita_fatturabili_da_commessa) — emette solo le righe approvate
+> * [vendite.trgfn_commesse_guard_transizione](/dbzero/vendite/funzioni/trgfn_commesse_guard_transizione) — chiede almeno una riga approvata per rendere pronta la commessa
 
 ---
+
 ### 🎯 Scopo Principale
-`vendite.fn_approva_commessa_attivita(p_commessa_id, p_righe_ids)` porta le righe
-`commesse_attivita` da `stato_approvazione = 'BOZZA'` a `'APPROVATA'`.
 
-È il **prerequisito di riga per l'emissione**: `fn_emit_attivita_fatturabili_da_commessa`
-emette solo righe `APPROVATA`, e il guard transizione `→ PRONTA_FATTURAZIONE`
-(`trgfn_commesse_guard_transizione`) richiede almeno una riga `APPROVATA` + `NON_EMESSA`.
+Approva le righe in bozza di una commessa. L'approvazione è il prerequisito di riga per l'emissione: senza, la riga non entra nel giro e
+la commessa non può diventare pronta.
 
-La chiamano la madre dell'invio in commessa,
-[`vendite.fn_rendi_commessa_emittibile`](/dbzero/vendite/funzioni/fn_rendi_commessa_emittibile), che subito
-dopo porta la testata allo stato emittibile, e l'approvazione manuale delle righe dal backend. Nell'invio il
-documento accettato è l'autorizzazione: le righe nate dall'invio si approvano senza un altro intervento.
+Restituisce quante righe ha approvato davvero.
 
 ---
 
-### Regole principali
+### Quali righe
 
-* Approva solo righe in `stato_approvazione = 'BOZZA'` **e** `stato_emissione = 'NON_EMESSA'`.
-* `p_righe_ids` **opzionale**: `NULL` = tutte le righe `NON_EMESSA` della commessa; altrimenti
-  solo le righe il cui `id` è nell'array.
-* **Idempotente**: le righe già `APPROVATA` non rientrano nel `WHERE` → seconda invocazione
-  ritorna 0.
-* La commessa deve esistere.
-* Chi approva non lo passa il chiamante: `user_update` delle righe lo scrive il trigger di
-  audit, con l'operatore della sessione (GUC `app.jwt_user`).
+* Solo quelle in bozza e non ancora emesse. Una riga rifiutata o annullata non torna in gioco da qui.
+* Senza un elenco, tutte quelle della commessa; con un elenco, solo quelle indicate. Un elenco vuoto non ne approva nessuna.
+* Una seconda chiamata non trova più niente da approvare, e risponde zero.
 
 ---
 
-### Parametri
+### Chi approva, e perché
 
-| Parametro | Tipo | Note |
-|-----------|------|------|
-| `p_commessa_id` | `vendite.commesse.id%TYPE` | ID della commessa. Obbligatorio. |
-| `p_righe_ids` | `bigint[]` | ID righe da approvare. Default `NULL` = tutte le `NON_EMESSA`. |
+La chiama la madre dell'invio in commessa, che subito dopo porta la testata allo stato emittibile, e l'approvazione manuale delle righe.
+Nell'invio il documento accettato **è** l'autorizzazione: le righe che ne nascono si approvano senza un altro intervento.
 
----
-
-### 📦 Output
-
-| Tipo | Descrizione |
-|------|-------------|
-| `integer` | Numero di righe effettivamente portate ad `APPROVATA` |
+Chi ha approvato non lo dice il chiamante: lo scrive il trigger di audit, con l'operatore della sessione.
 
 ---
 
 ### Codici errore
 
-| Codice | Quando |
-|--------|--------|
-| `E_COMMESSA_NON_TROVATA` | Commessa inesistente |
+* `E_COMMESSA_NON_TROVATA` — la commessa non esiste o chi chiama non la vede.
 
 ---
 
-### Esempio d'uso
+### Test
 
-```sql
--- Approva tutte le righe non emesse della commessa
-SELECT vendite.fn_approva_commessa_attivita(42);
+* `db/pgtap/vendite/test-commesse-transizioni-stati-v1.sql` — la riga approvata, la seconda chiamata che risponde zero, la commessa che
+  dopo può diventare pronta.
 
--- Approva solo righe specifiche
-SELECT vendite.fn_approva_commessa_attivita(42, ARRAY[1001, 1002]::bigint[]);
-```
+---
+
+### Note di migrazione
+
+* 2026-12-01 — l'utente non si passa più come parametro (brief-db-storico-scrivibile-dall-app).
 
 ---
 

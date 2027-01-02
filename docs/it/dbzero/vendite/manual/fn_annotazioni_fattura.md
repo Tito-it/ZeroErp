@@ -1,70 +1,76 @@
-## 📘 Documentazione Concettuale – Funzione `vendite.fn_annotazioni_fattura()`
+## 📘 Documentazione Concettuale – Funzione `vendite.fn_annotazioni_fattura`
 
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-> [vendite.fn_regime_fiscale_fattura](/dbzero/vendite/funzioni/fn_regime_fiscale_fattura) (il regime della fattura)
-> [config.regimi_fiscali](/dbzero/config/tabelle/regimi_fiscali) (il testo)
-> [vendite.fn_esigibilita_iva_fattura](/dbzero/vendite/funzioni/fn_esigibilita_iva_fattura)
+> Approfondimento tabelle:
+>
+> * [config.regimi_fiscali](/dbzero/config/tabelle/regimi_fiscali) — il testo dell'annotazione
+> * [vendite.fatture_righe](/dbzero/vendite/tabelle/fatture_righe) — le righe che la condizione guarda
+>
+> Approfondimento funzioni:
+>
+> * [vendite.fn_regime_fiscale_fattura](/dbzero/vendite/funzioni/fn_regime_fiscale_fattura) — il regime della fattura
+> * [vendite.fn_esigibilita_iva_fattura](/dbzero/vendite/funzioni/fn_esigibilita_iva_fattura) — l'esigibilità delle righe, sullo stesso regime
 
-### 🎯 Scopo
+---
 
-(02-10-2026 — brief `brief-db-esigibilita-iva-per-cassa-emittente`, R-DB-3, AN-1)
+### 🎯 Scopo Principale
 
-**Le annotazioni di legge che una fattura deve stampare**, come lista: una riga
-per voce, nell'ordine di stampa. Nessuna voce = nessuna riga, mai una riga a
-`NULL`.
+Elenca le **annotazioni di legge che una fattura deve stampare**: una riga per voce, nell'ordine di stampa. Nessuna voce vuol dire nessuna
+riga, mai una riga vuota.
 
-La legge il builder della fattura (forma 4 del contesto): la copia in
-`annotazioni` come lista di `{codice, testo}`, e il template (v6) la stampa
-sotto i totali.
+La legge chi compone la stampa della fattura, e il modello la scrive sotto i totali.
 
-⭐ **Perché una lista decisa dal database.** Fino alla v4 il template non
-stampava nessuna annotazione di legge. Un campo per ogni annotazione vorrebbe una
-forma nuova del contesto e una versione nuova del template a ogni aggiunta. Con la
-lista, le voci future (scissione dei pagamenti, inversione contabile, bollo
-virtuale…) sono **righe nuove di questa funzione**, e template e builder non
-cambiano.
+---
+
+### ⭐ Perché una lista decisa dal database
+
+Un campo per ogni annotazione vorrebbe una forma nuova dei dati di stampa, e una versione nuova del modello, a ogni aggiunta. Con la lista, le
+voci future (scissione dei pagamenti, inversione contabile, bollo virtuale) sono **righe nuove di questa funzione**, e chi stampa non cambia.
+
+---
 
 ### Le voci
 
-| `codice` | Quando esce | `testo` | `ordine` |
-|---|---|---|---|
-| `ESIGIBILITA_DIFFERITA` | il regime **della fattura** è per cassa (`iva_per_cassa`) **e** almeno una riga ha `esigibilita = 'D'` | `config.regimi_fiscali.annotazione_documento` del regime (per RF17 l'annotazione art. 32-bis) | 10 |
+| Voce | Quando esce | Testo |
+| --- | --- | --- |
+| `ESIGIBILITA_DIFFERITA` | il regime **della fattura** è per cassa **e** almeno una riga ha l'esigibilità differita | l'annotazione del regime, da `config.regimi_fiscali` |
 
-* **La condizione guarda le righe**, non solo il regime: una fattura RF17 verso
-  un privato, o con sole righe con Natura, è tutta immediata, e l'annotazione
-  sarebbe falsa (sezione 8.7 del brief).
-* **Il regime è quello della fattura**
-  ([vendite.fn_regime_fiscale_fattura](/dbzero/vendite/funzioni/fn_regime_fiscale_fattura)):
-  lo snapshot se c'è, altrimenti il regime vivo. È lo stesso con cui le righe
+* **La condizione guarda le righe**, non solo il regime: una fattura per cassa verso un privato, o con sole righe senza imposta, è tutta
+  immediata, e l'annotazione sarebbe falsa.
+* **Il regime è quello della fattura**: quello congelato nell'intestazione, se c'è, altrimenti quello di oggi. È lo stesso con cui le righe
   sono state calcolate.
-* **Il testo c'è sempre**: un regime per cassa senza annotazione non può
-  esistere (CHECK `chk_regimi_fiscali_per_cassa_annotazione`).
-* ⚠️ La voce chiede `iva_per_cassa`, non solo un testo nel catalogo: un regime
-  con una dicitura sua che non dipende dalle righe (il forfettario) avrà una voce
-  sua, con la sua condizione.
+* **Il testo c'è sempre**: un vincolo impedisce un regime per cassa senza annotazione.
 
-### Firma
+⚠️ La voce chiede che il regime sia per cassa, non solo che abbia un testo: un regime con una dicitura sua che non dipende dalle righe (il
+forfettario) avrà una voce sua, con la sua condizione.
 
-| Parametro | Tipo | Significato |
-|---|---|---|
-| `p_fattura_id` | `vendite.fatture.id%TYPE` | la fattura |
-| **Ritorno** | `TABLE(codice text, testo text, ordine integer)` | una riga per voce |
+---
 
-`testo` è ancorato a `annotazione_documento`. `codice` e `ordine` non hanno una
-colonna di cui siano il riflesso: sono il vocabolario delle voci e la posizione di
-stampa.
+### Il perimetro
 
-* `p_fattura_id` nullo o non positivo: `E_VENDITE_CHIAMATA_NON_VALIDA` (TECNICO,
-  è rotto il chiamante). Per questo la funzione è `VOLATILE` e non `STABLE`:
-  solleva e scrive il log degli errori.
-* Fattura inesistente o fuori dal perimetro di chi legge: nessuna riga.
+Una fattura inesistente, o fuori dal perimetro di chi legge, non dà righe. Contano solo le righe che chi legge vede.
 
-`SECURITY INVOKER`: sotto RLS contano solo le righe che chi legge vede.
+---
+
+### Codici errore
+
+* `E_VENDITE_CHIAMATA_NON_VALIDA` — id della fattura mancante o non positivo: è rotto il chiamante.
+
+---
 
 ### Test
 
-`db/pgtap/vendite/test-annotazioni-fattura-v1.sql` (casi 6-9, 11-13).
+* `db/pgtap/vendite/test-annotazioni-fattura-v1.sql` — la voce, la sua condizione sulle righe, il regime congelato.
+
+---
+
+### Note di migrazione
+
+* 2026-10-02 — nasce; prima il modello di stampa non scriveva nessuna annotazione di legge
+  (brief-db-esigibilita-iva-per-cassa-emittente).
 
 ---
 

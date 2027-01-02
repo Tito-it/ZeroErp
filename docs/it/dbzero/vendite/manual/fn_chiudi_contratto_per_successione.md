@@ -1,112 +1,92 @@
-## 📘 Documentazione Concettuale – Funzione `vendite.fn_chiudi_contratto_per_successione(...)`
+## 📘 Documentazione Concettuale – Funzione `vendite.fn_chiudi_contratto_per_successione`
 
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
 > Approfondimento tabelle:
-> [vendite.contratti](/dbzero/vendite/tabelle/contratti)
 >
-> Funzioni correlate:
-> [vendite.fn_contratto_sovrapposto](/dbzero/vendite/funzioni/fn_contratto_sovrapposto)
-> [vendite.fn_push_offerta_a_contratto](/dbzero/vendite/funzioni/fn_push_offerta_a_contratto)
+> * [vendite.contratti](/dbzero/vendite/tabelle/contratti) — il contratto che si accorcia
 >
-> Contesto di sviluppo:
-> [Brief DB — successione contratti su overlap](/dev/work-done/2026/brief-db-offerta-push-successione-contratto-overlap)
+> Approfondimento funzioni:
+>
+> * [vendite.fn_contratto_sovrapposto](/dbzero/vendite/funzioni/fn_contratto_sovrapposto) — trova il contratto in conflitto
+> * [vendite.fn_push_offerta_a_contratto](/dbzero/vendite/funzioni/fn_push_offerta_a_contratto) — la chiama dopo la conferma dell'operatore
+> * [vendite.fn_cessa_contratto](/dbzero/vendite/funzioni/fn_cessa_contratto) — la cessazione chiesta a mano, con altre regole
+> * [vendite.fn_cessa_contratti_scaduti](/dbzero/vendite/funzioni/fn_cessa_contratti_scaduti) — porta a cessato il contratto accorciato
+>
+> Guide:
+>
+> * [Gestione contratti](/guide/gestione-contratti) — la successione fra contratti
 
 ---
 
 ### 🎯 Scopo Principale
 
-`vendite.fn_chiudi_contratto_per_successione(...)` è la **seconda metà** del
-meccanismo di successione: dopo che [`fn_contratto_sovrapposto`](/dbzero/vendite/funzioni/fn_contratto_sovrapposto)
-ha individuato un contratto in conflitto, questa funzione lo **accorcia** per
-fare spazio al nuovo, impostando:
+Accorcia un contratto per fare posto a quello che gli succede: la sua fine diventa il giorno prima dell'inizio del nuovo. Restituisce quella data.
 
-```text
-valido_al del vecchio = (data di decorrenza del nuovo) − 1 giorno
-```
-
-Così le due finestre diventano **contigue, senza buchi né sovrapposizioni** e il
-vincolo di esclusione `ex_contratti_no_overlap` viene soddisfatto. Restituisce
-la nuova `valido_al` impostata.
-
-> La "successione" è un'operazione **legittima ma esplicita**: questa funzione
-> viene invocata solo dopo conferma dell'operatore (parametro
-> `p_chiudi_contratto_esistente = true` nel push). Nessun percorso accorcia un
-> contratto preesistente di default.
+È la seconda metà della successione: la prima, `vendite.fn_contratto_sovrapposto`, trova il contratto in conflitto.
 
 ---
 
-### Cosa fa (e cosa NON fa)
+### Il giorno prima, compreso
 
-- **Accorcia, non annulla**: restringe soltanto `valido_al`. Il contratto
-  esistente resta un contratto valido, solo con un periodo più breve.
-- **Non cambia lo stato**: un contratto `ATTIVO` accorciato resta `ATTIVO`. La
-  transizione di stato a `CESSATO` la esegue **in modo asincrono** il job
-  notturno `chiusura_scadenze_daily` (framework
-  `dbops.automazione_chiusura_scadenze`, su cui `vendite.contratti` è già
-  configurato) quando `valido_al` risulta nel passato. La sincronizzazione
-  stato↔data è "cosmetica" e centralizzata, non compito di questa funzione.
-- **Non tocca `validita`**: la colonna `validita` è `GENERATED ... STORED`, si
-  ricalcola da sola dall'`UPDATE` di `valido_al` nella stessa transazione, quindi
-  il vincolo di esclusione è già soddisfatto per l'INSERT successivo.
+La data di fine è l'ultimo giorno del contratto. Il vecchio copre fino al giorno prima, il nuovo dal suo inizio: i due periodi si toccano senza buchi e senza sovrapporsi, e il nuovo si
+potrà attivare.
 
 ---
 
-### Guard sulle date (perché esiste)
+### Accorcia, non annulla e non cessa
 
-Se il contratto esistente **inizia dopo** la data che otterrebbe come nuova
-`valido_al` (cioè `valido_dal_esistente > nuovo_valido_dal − 1`), l'accorciamento
-produrrebbe un intervallo invalido (`valido_al < valido_dal`). La funzione lo
-intercetta **prima** e solleva `E_CONTRATTO_SUCCESSIONE_DATA_INVALIDA`, con il
-numero del contratto nel messaggio.
+Cambia solo la data di fine. Il contratto resta attivo anche se la data è già passata: a cessato lo porta la chiusura per scadenze, come ogni contratto che finisce. I canoni già addebitati
+oltre la fine nuova si stornano al giro successivo.
 
-Questa guard è **necessaria**, non ridondante: su `contratti` non esiste un
-trigger parlante sulle date, ma solo il `CHECK chk_contratti_validita`, che
-darebbe un errore generico e poco comprensibile. La guard lo anticipa con un
-messaggio chiaro.
-
-> **Lock post-attivazione** — il trigger
-> `trg_contratti_a10_lock_post_attivazione_upd` scatta solo sull'UPDATE dei 4
-> campi di *pricing* (listino, versione, tipo/valore variazione), **non** su
-> `valido_al`. Accorciare la validità di un contratto `ATTIVO` è quindi un'azione
-> consentita (coperta da test di regressione).
+La data di fine si può cambiare su un contratto attivo; su uno cessato o annullato la ferma il lucchetto della testata (`E_DOC_CHIUSO`).
 
 ---
 
-### Parametri
+### ⭐ Succede solo su conferma
 
-| Parametro                  | Tipo     | Note                                                          |
-| -------------------------- | -------- | ------------------------------------------------------------- |
-| `p_contratto_esistente_id` | `bigint` | Contratto da accorciare. Obbligatorio; bloccato `FOR UPDATE`. |
-| `p_nuovo_valido_dal`       | `date`   | Data di decorrenza del nuovo contratto che succede.           |
+Nessuna strada accorcia un contratto di propria iniziativa: chi chiama lo fa dopo che l'operatore ha visto il conflitto e ha confermato.
 
 ---
 
-### 📦 Output
+### Un contratto che comincia dopo non si accorcia
 
-| Campo          | Tipo   | Descrizione                                                       |
-| -------------- | ------ | ----------------------------------------------------------------- |
-| `RETURNS date` | date   | Nuova `valido_al` impostata sul contratto chiuso (`p_nuovo_valido_dal − 1`). |
+Se il contratto esistente comincia lo stesso giorno del nuovo, o dopo, accorciarlo darebbe un periodo che finisce prima di cominciare. La funzione lo rifiuta con
+`E_CONTRATTO_SUCCESSIONE_DATA_INVALIDA` e il numero del contratto. Anche la tabella rifiuterebbe date rovesciate (`E_DATA_AL_MINORE_DAL`), ma parlerebbe delle date e non della
+successione.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+* **Una fine nel passato.** La funzione non confronta la data con oggi, mentre la cessazione a mano la rifiuta: un nuovo contratto con l'inizio nel passato accorcia all'indietro un contratto
+  attivo, e i suoi canoni si stornano (OC-6).
+* **Il permesso.** Non chiede l'azione `emetti_contratto`, che la cessazione a mano chiede anche quando è programmata (OC-6).
+* **Il ritorno.** Se il contratto nuovo non si attiva mai, la fine scritta qui resta: nessuno la toglie e nessun legame la ricorda (OC-5).
 
 ---
 
 ### Codici errore
 
-| Codice                                  | Quando                                                                 |
-| --------------------------------------- | ---------------------------------------------------------------------- |
-| `E_PARAMETRO_INVALIDO`                  | Parametri `NULL`, oppure contratto inesistente.                        |
-| `E_CONTRATTO_SUCCESSIONE_DATA_INVALIDA` | Il contratto esistente inizia dopo la decorrenza del nuovo: l'accorciamento produrrebbe `valido_al < valido_dal`. Nessuna modifica. |
+* `E_PARAMETRO_INVALIDO` — manca il contratto o la data.
+* `E_CONTRATTO_NON_TROVATO` — il contratto non c'è, o chi chiama non lo vede.
+* `E_CONTRATTO_SUCCESSIONE_DATA_INVALIDA` — il contratto esistente comincia insieme al nuovo, o dopo. Non si scrive niente.
 
 ---
 
-### Esempio d'uso
+### Test
 
-```sql
--- Il nuovo contratto decorre dal 2026-05-26: chiude il vecchio (id 4821)
--- al 2026-05-25.
-SELECT vendite.fn_chiudi_contratto_per_successione(4821, DATE '2026-05-26');
--- 2026-05-25  (nuova valido_al del contratto 4821)
-```
+* `db/pgtap/vendite/contratti/test_fn_successione_contratti.sql` — la data scritta, lo stato che non cambia, la data che non si può.
+* `db/pgtap/vendite/offerte_commerciali/test_fn_push_offerta_successione.sql` — la successione dal passaggio dell'offerta.
+
+---
+
+### Note di migrazione
+
+* 2026-05-31 — nasce con la successione dei contratti (brief-db-offerta-push-successione-contratto-overlap).
+* 2026-08-07 — il contratto che non c'è ha il suo codice; prima era un parametro non valido.
 
 ---
 

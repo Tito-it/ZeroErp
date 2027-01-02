@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `vendite.recuperi_numeri`
 
-> **Ultimo aggiornamento**: 27 dicembre 2026
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
 > 👀 **Vedi anche**
 >
@@ -61,3 +61,7 @@ volte?». Dice da quale punto si è partiti, chi l'ha fatto, perché, e com'eran
 ### Chi la scrive
 
 Il solo verbo [`vendite.fn_recupera_numeri_fatture`](/dbzero/vendite/funzioni/fn_recupera_numeri_fatture).
+
+---
+
+{% include-markdown "signature-core.md" %}

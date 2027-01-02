@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/vendite/manual/fn_ordine_conferma_vendita.md" %}
 # ⚙️ Funzione `fn_ordine_conferma_vendita`
 
 ```sql

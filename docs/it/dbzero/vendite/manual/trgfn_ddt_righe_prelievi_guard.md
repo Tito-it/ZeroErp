@@ -1,6 +1,6 @@
-## 📘 Documentazione Concettuale – Funzione `vendite.trgfn_ddt_righe_prelievi_guard`
+## 📘 Documentazione Concettuale – Trigger function `vendite.trgfn_ddt_righe_prelievi_guard`
 
-> **Ultimo aggiornamento**: 8 dicembre 2026
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
 > 👀 **Vedi anche**
 >
@@ -66,11 +66,10 @@ di un'altra riga, il componente di un kit gestito, il componente non gestito) no
 
 * 2026-09-28 — nasce col lotto 3 del magazzino (brief-db-magazzino-lotto-3-scarico-da-ddt, D-L3-b, D-L3-f), in
   `a05`, con tre regole: solo in bozza, la regola del kit, il prelievo che non cambia riga.
-* 2026-10-08 — la regola della bozza passa al building block `vendite.trgfn_doc_righe_lock_fuori_bozza`
-  (`20261008-92`).
+* 2026-10-08 — la regola della bozza passa al building block `vendite.trgfn_doc_righe_lock_fuori_bozza`.
 * 2026-12-08 — riga e componente passano al lucchetto delle colonne (`E_DDT_PRELIEVO_RIGA_IMMUTABILE`); resta la
-  regola del kit, in `a10`, col montaggio `trg_ddt_righe_prelievi_a10_guard_kit_ins_upd` (`20261207-43`,
-  brief-db-immutabilita-parla-per-prima, giro 4b).
+  regola del kit, in `a10`, col montaggio `trg_ddt_righe_prelievi_a10_guard_kit_ins_upd`
+  (brief-db-immutabilita-parla-per-prima, giro 4b).
 
 ---
 

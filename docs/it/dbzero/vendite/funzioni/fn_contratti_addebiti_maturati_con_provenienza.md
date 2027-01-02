@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/vendite/manual/fn_contratti_addebiti_maturati_con_provenienza.md" %}
 # ⚙️ Funzione `fn_contratti_addebiti_maturati_con_provenienza`
 
 ```sql

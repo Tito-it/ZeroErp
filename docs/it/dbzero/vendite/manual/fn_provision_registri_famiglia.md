@@ -1,79 +1,93 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_provision_registri_famiglia`
 
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-> **La regola vera sta qui:**
+> Approfondimento tabelle:
 >
-> • [vendite.fn_provision_registri](/dbzero/vendite/manual/fn_provision_registri) — la primitiva
+> * [vendite.famiglie_documento](/dbzero/vendite/tabelle/famiglie_documento) — la famiglia di documento
+> * [vendite.registri_fatturazione](/dbzero/vendite/tabelle/registri_fatturazione) — i registri che nascono
 >
-> **La gemella:**
+> Approfondimento funzioni:
 >
-> • [vendite.fn_provision_registri_emittente](/dbzero/vendite/manual/fn_provision_registri_emittente) — la stessa cosa, dall'altro lato
+> * [vendite.fn_provision_registri](/dbzero/vendite/funzioni/fn_provision_registri) — la regola di come nasce un registro
+> * [vendite.fn_provision_registri_emittente](/dbzero/vendite/funzioni/fn_provision_registri_emittente) — la gemella, dal lato dell'azienda
+> * [vendite.fn_crea_famiglia_documento](/dbzero/vendite/funzioni/fn_crea_famiglia_documento) — chi la chiama creando una famiglia
+> * [vendite.trgfn_coppie_fattura_provision_registri](/dbzero/vendite/funzioni/trgfn_coppie_fattura_provision_registri) — chi la chiama per la fattura
 >
-> **Chi la chiama:**
+> Guide:
 >
-> • [vendite.fn_crea_famiglia_documento](/dbzero/vendite/manual/fn_crea_famiglia_documento) — la madre del CRUD
+> * [Numerazione dei documenti e codici automatici](/guide/numerazione-documenti-e-codici) — registri e famiglie di documento
 
 ---
 
 ### 🎯 Scopo Principale
 
-*(rev 2026-09-01 — funzione nata il 2026-09-01)*
+Dà a una famiglia di documento il suo registro di numerazione su tutte le aziende che non ce l'hanno, e dice quanti ne ha
+creati.
 
-**Dà a UNA famiglia di documento il suo registro di numerazione su tutti gli
-emittenti che ancora non ce l'hanno**, e dice quanti ne ha creati.
+Senza, una famiglia nuova nascerebbe senza registri. L'errore arriverebbe lo stesso, ma **al primo documento**: a chi sta
+lavorando, e non a chi ha configurato.
 
 ---
 
-### ⛔ Il buco che chiude
+### Chi la fa partire
 
-Il provisioning esisteva solo **per emittente**, agganciato alla nascita di un
-emittente fiscale. La simmetrica non c'era.
-
-⇒ Una famiglia creata dal CRUD sarebbe nata **senza registri**, e i suoi
-documenti non si sarebbero numerati. Il fail-closed di
-`fn_get_registro_documento` lo dice — ma **al primo documento**, non alla
-creazione: cioè a chi stava lavorando, non a chi ha configurato.
-
-⚠️ La documentazione della tabella delle famiglie lo scriveva già — *«chi
-aggiunge una famiglia deve anche darle un registro per emittente»* — e non
-c'era nessuno a eseguirlo.
+* La **creazione di una famiglia** di documento, per quella famiglia.
+* Un **tipo documento** o una **natura** della fattura che nasce attiva o si riaccende, con la famiglia `FATTURA`: la
+  coppia nuova si collega al registro standard di ogni azienda.
 
 ---
 
 ### Che cosa dice il numero che ritorna
 
-⭐ **Zero non è sempre uguale a zero:**
+⭐ **Zero non è sempre lo stesso zero:**
 
-| Situazione | Significa |
+| Situazione | Che cosa significa |
 | --- | --- |
-| famiglia **attiva**, zero registri creati | non c'è **nessun emittente**: quel documento non nascerà comunque. Da mostrare, non da ignorare |
-| famiglia **spenta** | zero per costruzione: una famiglia spenta non deve far nascere registri. Non è un errore, è il caso «si prepara prima, si accende dopo» |
-| seconda chiamata | zero perché è già a posto: la primitiva è idempotente sulla coppia (emittente, famiglia) |
+| famiglia attiva, e nessuna azienda | quel documento non nascerà comunque: da mostrare, non da ignorare |
+| famiglia spenta | è per costruzione: si prepara prima, e si accende dopo |
+| seconda chiamata | è già tutto a posto |
+| famiglia `FATTURA` | i registri standard c'erano già, e possono essere nati solo i **collegamenti**, che non si contano |
 
 ---
 
-### ⚠️ Una differenza con la gemella, e non è una svista
+### ⚠️ Una differenza con la gemella, ed è voluta
 
-La gemella per emittente, se riceve un parametro vuoto, **torna 0 in silenzio**:
-la chiama un trigger su ogni riga, e una riga senza soggetto-ruolo non è un
-errore di dominio.
-
-Qui invece un parametro vuoto **solleva**: nessun trigger la chiama a tappeto —
-ci arriva chi ha deciso di provvisionare una famiglia precisa, e un vuoto lì è un
-chiamante rotto.
+La gemella per azienda, senza azienda, risponde zero in silenzio: un trigger le passa il valore della riga. Qui una
+famiglia assente **solleva**: chi chiama ne nomina sempre una precisa, e un vuoto è un chiamante rotto.
 
 ---
 
 ### ⭐ È un involucro sottile, e deve restarlo
 
-Il codice del registro, la descrizione, il reset e i default di forma **non sono
-qui**: stanno nella primitiva. Qui c'è solo il filtro.
-
-⚠️ Chi un domani volesse cambiare come nasce un registro deve toccare la
-primitiva. Aggiungere la regola qui dentro ricrea le due copie che questo
-impianto esiste per evitare.
+Codice, descrizione, politica e forma del numero stanno nella primitiva. Scriverne un pezzo qui ricreerebbe le due copie
+che questo impianto esiste per evitare.
 
 ---
 
-*Piano: `brief-be-fe-crud-registri-di-numerazione`, sezione 11.6.*
+### ⚠️ Che cosa oggi non copre
+
+* **Un'azienda spenta.** Se ce n'è una a cui manca il registro di quella famiglia, la primitiva le crea un registro acceso,
+  e al termine della transazione tutto viene rifiutato con `E_ATTIVO_PADRE_NON_ATTIVO`. Creare una famiglia fallisce così
+  anche per le aziende accese. Per la famiglia `FATTURA` non succede (NU-2).
+
+---
+
+### Codici errore
+
+* `E_VENDITE_CHIAMATA_NON_VALIDA` — famiglia assente.
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-famiglie-documento-crud-v1.sql` — un registro per ogni azienda, con la forma della famiglia;
+  ripetibile; niente da una famiglia spenta.
+* `db/pgtap/vendite/test-registro-fattura-nasce-con-emittente-v1.sql` — la natura che nasce o si riaccende, e il
+  salvataggio che non riaccende niente.
+
+---
+
+{% include-markdown "signature-core.md" %}

@@ -1,100 +1,95 @@
-## 📘 Documentazione Concettuale – Funzione `vendite.trgfn_famiglie_documento_guard_struttura`
+## 📘 Documentazione Concettuale – Trigger function `vendite.trgfn_famiglie_documento_guard_struttura`
 
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-> **Il predicato NON è qui, sta in:**
+> Approfondimento tabelle:
 >
-> • [script.fn_check_famiglia_documento_struttura_modificabile](/dbzero/script/manual/fn_check_famiglia_documento_struttura_modificabile)
+> * [vendite.famiglie_documento](/dbzero/vendite/tabelle/famiglie_documento) — la tabella su cui è montato
 >
-> **Approfondimenti tabelle:**
+> Approfondimento funzioni:
 >
-> • [vendite.famiglie_documento](/dbzero/vendite/manual/famiglie_documento)
->
-> **Il vicino con cui si contende la parola:**
->
-> • [vendite.trgfn_famiglie_documento_guard_riferimenti](/dbzero/vendite/manual/trgfn_famiglie_documento_guard_riferimenti)
+> * [script.fn_check_famiglia_documento_struttura_modificabile](/dbzero/script/funzioni/fn_check_famiglia_documento_struttura_modificabile) — la regola, che questo guard chiama
+> * [script.fn_raise_primo_motivo_se_presente](/dbzero/script/funzioni/fn_raise_primo_motivo_se_presente) — solleva il primo motivo
+> * [vendite.trgfn_famiglie_documento_guard_riferimenti](/dbzero/vendite/funzioni/trgfn_famiglie_documento_guard_riferimenti) — il guard che parla subito dopo
 
 ---
 
 ### 🎯 Scopo Principale
 
-*(rev 2026-09-01 — trigger nato il 2026-09-01)*
+Impedisce di cambiare la colonna del numero, quella del billing account e quella della serie su una famiglia di documento che ha già dei
+registri.
 
-**Impedisce di cambiare le colonne che dicono DOVE VIVE il documento** su una
-famiglia che ha già dei registri: `schema_tabella`, `nome_tabella`,
-`colonna_numero`, `colonna_billing_account`, `colonna_serie`.
-
-Trigger `trg_famiglie_documento_a10_guard_chiave_struttura_upd`, `BEFORE UPDATE
-OF` quelle cinque colonne.
+La regola non è scritta qui: la dà `script.fn_check_famiglia_documento_struttura_modificabile`, la stessa che la maschera legge
+per tenere quei campi in sola lettura. Il rifiuto e la maschera non possono divergere.
 
 ---
 
-### 🔴 Il nome del trigger decide chi parla per primo
+### ⛔ Perché quelle tre colonne non si toccano
 
-Si chiama `..._a10_guard_**chiave**_struttura_upd` e non
-`..._a10_guard_struttura_upd`. **Non è cosmetica.**
+Non descrivono la famiglia, la fanno funzionare. Il caso peggiore è la colonna della serie portata a vuoto: i registri che una
+serie ce l'hanno restano con un contatore che il documento non sa più distinguere, e nessun vincolo se ne accorge.
 
-I trigger `BEFORE ROW` scattano in **ordine alfabetico**, e `guard_riferimenti`
-verrebbe prima di `guard_struttura`.
+Basta un registro, anche spento, e non serve un documento numerato: il registro appena nato ha già copiato dentro di sé la forma
+della famiglia, e uno spento si riaccende con la forma che aveva.
 
-⚠️ **Verificato provando**: cambiando `nome_tabella` su una famiglia con
-registri, il rifiuto arrivava dal guard dei riferimenti — *«quella tabella non ha
-la colonna serie»* — che è vero e non è il punto. Il punto è che quella colonna
-**non si cambia affatto**: l'operatore avrebbe corretto il riferimento per andare
-a sbattere un attimo dopo contro il muro vero.
-
-⭐ **La regola generale: prima l'immutabilità, poi la validità del valore nuovo.**
-Se non si può cambiare, non ha senso dire se il valore nuovo era buono. `chiave`
-viene dal codice errore, e `c` sta prima di `r`.
-
-⚠️ Il pgTAP lo presidia con un controllo **sulla frase**, non sul codice di
-errore: è l'unico modo perché un rename futuro del trigger diventi rosso.
+La tabella dei documenti non è fra queste colonne perché non è della famiglia: è quella della sorgente.
 
 ---
 
-### ⛔ Perché quelle cinque colonne non si toccano
+### ⭐ Prima l'immutabilità, poi la validità del valore nuovo
 
-Non descrivono la famiglia, **la fanno funzionare** — e il caso peggiore è
-`colonna_serie` portata a vuoto: da quel momento i registri che una serie ce
-l'hanno restano con un contenitore del contatore che il documento non sa più
-distinguere, e nessun vincolo se ne accorge. Il perché per esteso sta nella
-pagina della verifica.
+Il trigger contiene nel nome la parola «chiave», e non è un dettaglio estetico: i trigger dello stesso momento scattano in ordine
+alfabetico, e così questo viene prima del guard dei riferimenti.
 
----
-
-### ⚠️ Il campo da accendere è il PRIMO che è cambiato davvero
-
-Non uno fisso: l'operatore ne ha toccato uno, e mandarlo a correggerne un altro è
-peggio che non dirglielo. È la stessa scelta già fatta in
-`vendite.trgfn_registri_fatturazione_guard_forma_numero`.
+Al contrario, chi cambia una colonna su una famiglia con registri si sentirebbe dire «quella colonna non esiste»: vero, ma non è il
+punto. Correggerebbe il nome per andare a sbattere un attimo dopo contro il muro vero. Se una cosa non si può cambiare, non ha senso
+dire se il valore nuovo era buono.
 
 ---
 
-### ⭐ L'uscita sul no-op, obbligatoria
+### Il campo da accendere è il primo che è cambiato davvero
 
-I due mirror CSV riscrivono queste colonne **a ogni migrazione** con gli stessi
-valori, e `UPDATE OF` scatta comunque perché è l'istruzione a nominarle. Senza il
-confronto fra vecchio e nuovo, ogni migrazione fallirebbe.
-
----
-
-### ⛔ `codice_interno` non è nella lista
-
-Lo presidia il **lock automatico**, con il suo messaggio. Metterlo anche qui
-darebbe due rifiuti diversi per la stessa colonna, a seconda di quale trigger
-scatta per primo — cioè dell'ordine alfabetico, che qui sopra abbiamo appena
-finito di governare a mano.
+Il rifiuto porta nel contesto il nome della prima delle tre colonne il cui valore è cambiato, non un nome fisso: mandare
+l'operatore a correggere un campo che non ha toccato è peggio che non dirgli niente.
 
 ---
 
-### ⚠️ Note operative
+### ⭐ Riscrivere lo stesso valore non è un cambio
 
-* **Solo `UPDATE`, mai `INSERT`**: alla nascita non c'è niente da proteggere, una
-  famiglia nuova non ha registri. E un guard `BEFORE ROW` in inserimento
-  oscurerebbe i `CHECK` della tabella.
-* **`tx_id` NULL e non `NEW.tx_id`**: la fase `_a10_` scatta prima del trigger
-  che lo genera.
+Il seed riscrive queste colonne a ogni migrazione con gli stessi valori, e il trigger scatta comunque perché l'istruzione le nomina.
+Senza il confronto fra vecchio e nuovo ogni migrazione fallirebbe.
 
 ---
 
-*Piano: `brief-be-fe-crud-registri-di-numerazione`, sezione 11.5.*
+### ⛔ Il codice interno non si presidia qui
+
+Lo ferma il blocco automatico di colonna, col suo messaggio. Metterlo anche qui darebbe due rifiuti diversi per la stessa colonna, a
+seconda di quale trigger scatta per primo.
+
+Il guard lavora solo sulle modifiche: una famiglia che nasce non ha registri, e non c'è niente da proteggere.
+
+---
+
+### Codici errore
+
+* `E_FAMIGLIA_DOCUMENTO_CHIAVE_IMMUTABILE` — la famiglia ha già dei registri.
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-famiglie-documento-crud-v1.sql` — la struttura bloccata, e la frase che arriva da questo guard e non da
+  quello dei riferimenti: un cambio di nome del trigger lo fa diventare rosso.
+
+---
+
+### Note di migrazione
+
+* 2026-10-20 — schema e tabella escono dalla famiglia, e dalle colonne protette: la tabella è quella della sorgente.
+* 2026-09-01 — nasce con l'amministrazione delle famiglie.
+
+---
+
+{% include-markdown "signature-core.md" %}

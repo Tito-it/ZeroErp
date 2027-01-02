@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/vendite/manual/fn_annulla_ddt.md" %}
 # ⚙️ Funzione `fn_annulla_ddt`
 
 ```sql

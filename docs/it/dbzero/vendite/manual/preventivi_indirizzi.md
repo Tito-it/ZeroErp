@@ -1,61 +1,84 @@
 ## 📘 Documentazione Concettuale – Tabella `vendite.preventivi_indirizzi`
 
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-**Approfondimento tabelle:**
+> Approfondimento tabelle:
 >
-• [vendite.preventivi](/dbzero/vendite/tabelle/preventivi)  
-> • [config.tipi_indirizzi](/dbzero/config/tabelle/tipi_indirizzi)  
-> • [config.tipi_indirizzi_allowed](/dbzero/config/tabelle/tipi_indirizzi_allowed)  
-> • [anagrafiche.indirizzi](/dbzero/anagrafiche/tabelle/indirizzi)  
+> * [vendite.preventivi](/dbzero/vendite/tabelle/preventivi) — il preventivo
+> * [anagrafiche.indirizzi](/dbzero/anagrafiche/tabelle/indirizzi) — l'indirizzo d'anagrafica da cui si copia
+> * [config.tipi_indirizzi](/dbzero/config/tabelle/tipi_indirizzi) — i tipi
+> * [config.tipi_indirizzi_allowed](/dbzero/config/tabelle/tipi_indirizzi_allowed) — i tipi ammessi sul preventivo
+>
+> Approfondimento funzioni:
+>
+> * [vendite.trgfn_doc_indirizzi_guard_cliente](/dbzero/vendite/funzioni/trgfn_doc_indirizzi_guard_cliente) — l'indirizzo deve essere del cliente
+> * [vendite.trgfn_doc_indirizzi_seguono_cliente](/dbzero/vendite/funzioni/trgfn_doc_indirizzi_seguono_cliente) — il cambio di cliente
+> * [vendite.trgfn_tipi_indirizzi_only_allowed](/dbzero/vendite/funzioni/trgfn_tipi_indirizzi_only_allowed) — il tipo ammesso
+>
+> Guide:
+>
+> * [Gestione degli indirizzi](/guide/gestione-degli-indirizzi) — gli indirizzi congelati sui documenti
 
 ---
+
 ### 🎯 Scopo Principale
-`vendite.preventivi_indirizzi` memorizza lo **snapshot indirizzi** associato
-al preventivo (fatturazione/spedizione/altri tipi ammessi), mantenendo
-storico coerente anche se l’anagrafica origine cambia nel tempo.
+
+Tiene gli indirizzi di un preventivo (fatturazione, consegna, fornitura, residenza) come erano quando sono stati scelti.
 
 ---
 
-### Regole principali
+### ⭐ Una copia, non un rimando
 
-1. relazione 1:N con preventivo, ma **un solo record per tipo indirizzo**
-   (`uq_preventivi_indirizzi_uno_per_tipo_` su `preventivo_id, tipo_indirizzo_id`);
-2. `snapshot` (`jsonb`) obbligatorio;
-3. trigger `trgfn_tipi_indirizzi_only_allowed('PREVENTIVI')` per accettare
-   solo tipi indirizzo autorizzati all’ambito preventivi.
+L'indirizzo si copia per intero. Se il cliente trasloca, il preventivo già fatto continua a dire dove si è offerto di consegnare, e si
+ristampa uguale.
 
----
-
-### Tracciabilita` origine
-
-Campi opzionali:
-* `origine_indirizzo_id`
-* `origine_soggetto_ruolo_id`
-
-Permettono di risalire al record anagrafico sorgente usato per lo snapshot.
+Accanto alla copia resta, quando c'è, l'origine: l'indirizzo d'anagrafica e il ruolo del cliente da cui viene. Serve a sapere da dove arriva,
+non a rileggerlo. Un indirizzo scritto a mano solo per questo preventivo non ha un'origine.
 
 ---
 
-### Ruolo nel flusso
+### Uno per tipo
 
-Gli indirizzi snapshot:
-
-* fissano il contesto documento al momento della proposta commerciale;
-* riducono divergenze successive in stampa/documenti derivati;
-* supportano coerenza nelle successive fasi di attività fatturabili/fatturazione.
+Per ogni tipo c'è al massimo un indirizzo. I tipi ammessi sono quelli che `config.tipi_indirizzi_allowed` abilita per il `PREVENTIVO`.
 
 ---
 
-### Audit
+### L'indirizzo è del cliente del preventivo
 
-Audit standard su insert/update:
-* `data_insert`, `user_insert`
-* `data_update`, `user_update`
+Un indirizzo d'anagrafica deve essere del cliente a cui il preventivo è intestato, e della sua fornitura. Vale quando lo si scrive e si
+ricontrolla all'emissione.
+
+Se in bozza cambia il cliente, gli indirizzi presi dall'anagrafica del cliente di prima si tolgono da soli, e quello di default si riempie
+dal nuovo. Quelli scritti a mano restano.
 
 ---
 
-### Ruolo nel sistema
+### Quando si toccano, e dove vanno
 
-`vendite.preventivi_indirizzi` separa la componente anagrafica variabile dalla
-vista documento “congelata”, garantendo riproducibilita` del preventivo lungo il ciclo.
+Si toccano solo finché il preventivo è in bozza. La revisione li copia tutti. Lo smistamento verso l'ordine porta quelli dei tipi ammessi
+sull'ordine.
+
+---
+
+### Codici errore
+
+| Codice | Quando |
+| --- | --- |
+| `E_DOC_DATI_COLLEGATI_NON_BOZZA` | si toccano gli indirizzi fuori bozza |
+| `E_INDIRIZZO_DOC_NON_DEL_CLIENTE` | l'indirizzo d'anagrafica è di un altro cliente o di un'altra fornitura |
+| `E_TIPO_INDIRIZZO` | il tipo non è ammesso sul preventivo |
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-indirizzi-documento-seguono-cliente-v1.sql` — l'origine del cliente e il cambio di cliente.
+* `db/pgtap/vendite/test-indirizzi-documenti-simmetria-v1.sql` — le stesse regole su tutti i documenti.
+* `db/pgtap/vendite/test-trgfn-doc-righe-lock-fuori-bozza-v1.sql` — il lucchetto fuori bozza.
+* `db/pgtap/rls/test-rls-preventivi-satelliti.sql` — il perimetro delle aziende.
+
+---
+
+{% include-markdown "signature-core.md" %}

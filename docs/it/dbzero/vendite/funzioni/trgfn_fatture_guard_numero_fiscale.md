@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/vendite/manual/trgfn_fatture_guard_numero_fiscale.md" %}
 # ⚙️ Funzione `trgfn_fatture_guard_numero_fiscale`
 
 ```sql

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_annulla_commessa_attivita`
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
 > 👀 **Vedi anche**
 >
@@ -46,7 +46,8 @@ storia; cambia solo la sua **eleggibilità alla fatturazione**, e il perché è 
 | `vw_dash_competenza_attivita` / `vw_dash_fatturazione_commesse` | sparisce dal cockpit: contatori, lista attività, lista gruppi |
 
 La funzione è solo **il modo di impostare quel valore**: nessuna colonna, nessun filtro da
-toccare. Anche i contatori di testata di `fn_get_commessa_stato` contano le righe annullate.
+toccare. Fra i contatori di testata di `fn_get_commessa_stato`, solo il totale delle righe conta anche le
+annullate: gli altri le escludono.
 
 ---
 
@@ -103,30 +104,28 @@ messaggio mancante.
 
 **«Non manuale» precede «già emessa»** perché è l'**identità** della riga, non una sua
 condizione: a una riga da push emessa, dire «già emessa» suggerirebbe che senza emissione si
-potrebbe annullare — falso. «Già annullata» resta in testa perché una riga `ANNULLATA` è per
-costruzione manuale (nessun altro percorso scrive quel valore), quindi non toglie mai il posto
-a una diagnosi migliore.
+potrebbe annullare — falso. «Già annullata» resta in testa perché su una riga annullata non c'è più
+niente da fare, da qualunque strada ci sia arrivata: lo stato `ANNULLATA` lo scrivono anche il ritiro col
+documento d'origine (`vendite.fn_ritira_commessa_attivita_da_sorgente`) e l'annullo di un accredito
+(`vendite.fn_annulla_accredito_riga_reso`).
 
 ---
 
-### Note di concorrenza
+### Due annullamenti insieme
 
-La riga viene caricata con **`SELECT ... FOR UPDATE`**. Senza il lock, due annullamenti
-simultanei leggerebbero entrambi `NON_EMESSA` e scriverebbero **due eventi di log** per un solo
-annullamento; e un'emissione concorrente (`fn_emit` fa `UPDATE ... SET stato_emissione = 'EMESSA'`)
-darebbe esito non deterministico. Con il lock, sotto `READ COMMITTED` la seconda transazione
-rilegge la riga aggiornata e cade sul guard corretto.
+La riga si blocca prima di leggerne lo stato. Senza il blocco, due annullamenti simultanei leggerebbero
+entrambi `NON_EMESSA` e scriverebbero **due eventi** per un solo annullamento. Col blocco, il secondo
+aspetta, rilegge la riga aggiornata e cade sul guard corretto. Lo stesso vale quando l'emissione ha già
+scritto sulla riga: l'annullo aspetta, la trova `EMESSA` e rifiuta.
 
-Il lock insiste su **una sola risorsa**: nessun rischio di deadlock incrociato con `fn_emit`,
-che blocca `attivita_fatturabili` e non `commesse_attivita`.
+Il verso opposto non è protetto: vedi «Che cosa oggi non copre».
 
 ---
 
 ### Atomicità
 
-Due scritture — `UPDATE` dello stato e `INSERT` dell'evento di log — in **una sola funzione**,
-invocata con una sola `SELECT`: atomica per costruzione
-([linee guida SQL §5b](/linee-guida-sql)). È coperta da pgTAP con *fault injection*: un `CHECK`
+Lo stato e l'evento di log si scrivono in **una sola funzione**: o ci sono tutti e due, o nessuno
+([linee guida SQL §5b](/linee-guida-sql)). La regola è coperta da pgTAP con *fault injection*: un `CHECK`
 temporaneo fa fallire l'`INSERT` del log e il test verifica che lo stato **non** sia cambiato.
 
 ---
@@ -148,10 +147,30 @@ fail-closed: un nuovo movimento manuale sourceless non eredita in silenzio un ve
 * Non prevede alcun «ripristina»: se serve, si ricarica l'onere — che è esattamente il libro
   giornale. `fn_approva_commessa_attivita` filtra su `NON_EMESSA` e non riprenderebbe in carico
   una riga annullata nemmeno volendo.
-* Non controlla lo stato della commessa (`stati_commessa.modificabile`): quel guard vive sul BE,
-  a parità con la porta oneri e con le azioni prezzo.
+* Non controlla lo stato della commessa (`stati_commessa.modificabile`): per questo verbo il controllo sta
+  nel backend. La porta oneri invece lo fa nel database, perché scrive con
+  `vendite.fn_upsert_commessa_attivita` (`E_COMMESSA_NON_MODIFICABILE`).
 * Non riapre le regole di immutabilità: la quantità resta protetta, il prezzo resta mutabile con
   autorizzazione, l'onere di storno negativo resta vietato.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+* **L'emissione che sta già girando.** `vendite.fn_emit_attivita_fatturabili_da_commessa` legge le righe senza
+  bloccarle, e quando le marca `EMESSA` non ricontrolla che siano ancora `NON_EMESSA`. Un annullo che si chiude
+  fra la lettura e quella scrittura viene sovrascritto: il giornale dice «annullata», e la riga è emessa (CO-3).
+* **La riga che non c'è, o che chi chiama non vede**, risponde `E_VALORE_MANCANTE`, «dato obbligatorio», e non
+  che la riga non è stata trovata (CO-6).
+
+---
+
+### Codici errore
+
+Oltre ai cinque della tabella dei rifiuti:
+
+* `E_PARAMETRO_INVALIDO` — l'identificativo della riga manca, è zero o negativo.
+* `E_VALORE_MANCANTE` — la riga non esiste o non si vede.
 
 ---
 

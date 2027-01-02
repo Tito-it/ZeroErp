@@ -1,90 +1,98 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_snapshot_intestazione_fattura`
 
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-> **Tabelle:**
+> Approfondimento tabelle:
 >
-> • [vendite.fatture](/dbzero/vendite/tabelle/fatture) — colonne `emittente_snapshot` e `cliente_snapshot`
-> • [anagrafiche.soggetti](/dbzero/anagrafiche/tabelle/soggetti) · [anagrafiche.dati_societari](/dbzero/anagrafiche/tabelle/dati_societari)
+> * [vendite.fatture](/dbzero/vendite/tabelle/fatture) — le due colonne che scrive, `emittente_snapshot` e `cliente_snapshot`
+> * [anagrafiche.soggetti](/dbzero/anagrafiche/tabelle/soggetti) · [anagrafiche.dati_societari](/dbzero/anagrafiche/tabelle/dati_societari) — da dove legge
 >
-> **Funzioni:**
+> Approfondimento funzioni:
 >
-> • [vendite.fn_snapshot_indirizzi_fattura](/dbzero/vendite/funzioni/fn_snapshot_indirizzi_fattura) — la **sorella**, per gli indirizzi
-> • [script.fn_resolve_indirizzo_documento](/dbzero/script/funzioni/fn_resolve_indirizzo_documento) — usata per la sede
+> * [vendite.fn_snapshot_indirizzi_fattura](/dbzero/vendite/funzioni/fn_snapshot_indirizzi_fattura) — la **sorella**, per gli indirizzi del cliente
+> * [vendite.fn_snapshot_fattura_lotto](/dbzero/vendite/funzioni/fn_snapshot_fattura_lotto) — le chiama tutte e due, per un lotto
+> * [script.fn_resolve_indirizzo_documento](/dbzero/script/funzioni/fn_resolve_indirizzo_documento) — risolve la sede legale
+> * [vendite.trgfn_fatture_guard_uscita_draft](/dbzero/vendite/funzioni/trgfn_fatture_guard_uscita_draft) — pretende ciò che qui si scrive
+>
+> Guide:
+>
+> * [Fatturazione](/guide/fatturazione) — i passi della bozza
 
 ---
+
 ### 🎯 Scopo Principale
-(latest review 02-08-2026)
 
-`vendite.fn_snapshot_intestazione_fattura(p_fattura_id)` congela in testata
-l'**identità fiscale delle due parti** — emittente e cliente — nelle colonne
-`emittente_snapshot` e `cliente_snapshot`.
+Congela sulla testata della fattura l'**identità fiscale delle due parti**, chi emette e il cliente, com'è quando la fattura nasce.
 
-Serve alla **ristampa conforme**: una fattura emessa deve poter essere ristampata
-identica anche dopo che l'anagrafica è cambiata.
+Serve alla **ristampa conforme**: una fattura emessa si ristampa identica anche dopo che l'anagrafica è cambiata.
 
 ---
 
-### 👭 È una funzione SORELLA, non un'estensione
+### Che cosa congela
 
-Poteva essere un pezzo in più dentro `fn_snapshot_indirizzi_fattura`. Non lo è, e
-la ragione è dei **contatori**: quella funzione conta indirizzi scritti. Aggiungerci
-l'intestazione avrebbe fatto **mentire il contatore** — un numero che dice
-«3 indirizzi» mentre ha scritto tre indirizzi e un'intestazione non è più una
-misura, è un'approssimazione.
+* **Di chi emette**: denominazione, codici fiscali, regime fiscale, dati societari, forma giuridica e **sede legale**.
+* **Del cliente**: denominazione, codici fiscali, billing account e **instradamento SDI**. A chi la fattura è stata trasmessa è un fatto del
+  documento, non dell'anagrafica.
 
-Il wrapper di lotto tiene infatti un **sesto contatore** dedicato,
-`intestazioni_scritte`.
+Il cliente è quello del billing account di testata, che in una gerarchia è il padre. I suoi indirizzi non stanno qui: sono in
+`vendite.fatture_indirizzi`.
 
 ---
 
-### 🔴 Gli id sono provenienza, non contenuto
+### ⛔ Gli id sono provenienza, non contenuto
 
-Di ogni entità referenziata si congela il **valore**, tenendo l'id accanto solo
-come indicazione di origine.
-
-Uno snapshot che porta solo `forma_giuridica_id` **non è uno snapshot**: se
-domani cambia la descrizione di quella forma giuridica, la ristampa cambia di
-nuovo — che è esattamente ciò che lo snapshot doveva impedire.
+Di ogni cosa citata si congela il **valore**, con l'id accanto solo per dire da dove viene. Una fotografia che portasse il solo id della forma
+giuridica non sarebbe una fotografia: se domani cambia la descrizione, la ristampa cambia di nuovo.
 
 ---
 
-### La sede usa la stessa catena del cliente
+### ⭐ È una sorella, non un'estensione
 
-Non una query dedicata: `fn_resolve_indirizzo_documento` con istanza `NULL` e tipo
-`SEDELEG`.
-
-Misurato: **zero** emittenti hanno un indirizzo sul layer RUOLO — la sede si
-risolve tutta dal layer SOGGETTO. È il caso che dimostra perché la catena deve
-avere due layer e non uno.
+Poteva essere un pezzo in più della fotografia degli indirizzi. Non lo è per i **contatori**: quella conta gli indirizzi scritti, e aggiungerci
+l'intestazione farebbe mentire il numero. Il giro del lotto conta le intestazioni a parte.
 
 ---
 
-### `jsonb_strip_nulls`, e perché è una promessa
+### La sede legale usa la stessa catena del cliente
 
-Lo snapshot non contiene chiavi a `null`.
+Si cerca sul ruolo e, in mancanza, sul soggetto, con la stessa funzione degli altri indirizzi di un documento. I due livelli servono: la sede di
+un'azienda sta di norma sul soggetto.
 
-Non è pulizia estetica: è la proprietà su cui si appoggia il guard di uscita da
-DRAFT, che verifica l'intestazione con `jsonb_typeof` e **non** con `IS NULL` —
-perché uno snapshot vuoto arriva come `{}`, e un test sul solo NULL lo
-dichiarerebbe presente.
-
-Chi togliesse lo `strip_nulls` romperebbe un guard che sta in un altro file.
+Se la sede non c'è, la fotografia si scrive lo stesso, senza: a fermare la fattura è il guard di uscita dalla bozza.
 
 ---
 
-### Determinismo senza `LIMIT`
+### ⚠️ La fotografia non contiene chiavi vuote, ed è una promessa
 
-Tre `LEFT JOIN` deterministiche **per vincolo**, non per fortuna: nessun
-`LIMIT 1` a chiudere gli occhi su un possibile secondo candidato.
+Il guard di uscita dalla bozza ci si appoggia: uno snapshot senza dati arriva come un oggetto vuoto, e il guard controlla quello. Chi facesse
+scrivere le chiavi vuote romperebbe un guard che sta altrove.
+
+Anche i testi si ripuliscono: un campo di soli spazi è un campo che manca.
+
+---
+
+### Rieseguire non riscrive
+
+Se non è cambiato niente la funzione non scrive, e lo dice. Se l'anagrafica è cambiata e la fattura è ancora viva, la fotografia si riallinea.
+Su una fattura congelata la scrittura la rifiuta il guard di congelamento.
 
 ---
 
-### ♻️ Idempotenza
+### Codici errore
 
-Rieseguire non riscrive. ⚠️ Nel verificarlo non basta controllare il contatore a
-zero: si verifica **anche** che le due colonne siano rimaste quelle. Contatore e
-colonne possono mentire in modi diversi.
+* `E_PARAMETRO_INVALIDO` — id della fattura mancante o non positivo.
+* `E_FATTURA_NON_TROVATA` — la fattura non c'è, o non si vede.
+* `E_FATTURA_SATELLITE_CONGELATO` — dal guard, se la fattura è congelata e la fotografia cambierebbe.
 
 ---
+
+### Test
+
+* `db/pgtap/vendite/test-snapshot-intestazione-fattura-v1.sql` — il contenuto, le chiavi mai vuote, la sede dal soggetto, la riesecuzione, il
+  congelamento.
+
+---
+
 {% include-markdown "signature-core.md" %}

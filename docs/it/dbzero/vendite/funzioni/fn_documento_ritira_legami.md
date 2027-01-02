@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/vendite/manual/fn_documento_ritira_legami.md" %}
 # ⚙️ Funzione `fn_documento_ritira_legami`
 
 ```sql

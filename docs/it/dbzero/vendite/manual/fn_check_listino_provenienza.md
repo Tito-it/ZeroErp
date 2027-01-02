@@ -1,65 +1,75 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_check_listino_provenienza`
 
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-> • [vendite.trgfn_attivita_guard_listino_riga](/dbzero/vendite/manual/trgfn_attivita_guard_listino_riga) — il guard che la legge e solleva
+> Approfondimento tabelle:
 >
-> • [vendite.listini_righe](/dbzero/vendite/manual/listini_righe) — la riga di listino, e perché non cambia identità
+> * [vendite.commesse](/dbzero/vendite/tabelle/commesse) — la commessa, da cui si ricava l'azienda
+> * [vendite.listini_righe](/dbzero/vendite/tabelle/listini_righe) — la riga di listino, e perché non cambia identità
 >
-> • [vendite.fn_resolve_prezzo_listino_v2_esito](/dbzero/vendite/funzioni/fn_resolve_prezzo_listino_v2_esito) — il risolutore che sceglie versione e riga di listino
+> Approfondimento funzioni:
+>
+> * [vendite.fn_check_listino_provenienza_emittente](/dbzero/vendite/funzioni/fn_check_listino_provenienza_emittente) — la regola, per qualunque azienda
+> * [vendite.trgfn_attivita_guard_listino_riga](/dbzero/vendite/funzioni/trgfn_attivita_guard_listino_riga) — il guard che la legge e solleva
+> * [vendite.fn_check_contratto_provenienza](/dbzero/vendite/funzioni/fn_check_contratto_provenienza) — l'altra metà: il contratto citato per il prezzo
+>
+> Guide:
+>
+> * [Gestione commesse](/guide/gestione-commesse) — la provenienza del prezzo sulla riga di commessa
+
+---
 
 ### 🎯 Scopo Principale
 
-(rev 2026-10-16, brief `brief-db-coerenza-listino-della-riga-di-commessa`, decisioni di Tid)
+Dice se la provenienza del prezzo di una riga di **commessa**, o della sua attività fatturabile, è ammessa. Restituisce il codice del primo
+motivo per cui non lo è, oppure niente se va bene.
 
-Dice se la **provenienza del prezzo** di una riga di commessa (o della sua attività
-fatturabile) è ammessa. La provenienza è la **versione** del listino sotto cui la riga è
-registrata e la **riga di listino** che ha dato il prezzo. Restituisce il codice del **primo
-motivo** per cui non lo è, oppure `NULL` se va bene.
-
-| # | Codice | La regola |
-| --- | --- | --- |
-| 1 | `E_ATTIVITA_LISTINO_RIGA_INCOERENTE` | la riga di listino è dello stesso articolo e della stessa unità di misura della riga e, se la versione è data, di quella versione |
-| 2 | `E_ATTIVITA_LISTINO_EMITTENTE_DIVERSO` | il listino è dell'azienda che emette la commessa |
-| 3 | `E_ATTIVITA_LISTINO_VERSIONE_BOZZA` | la versione non è in bozza: mai un prezzo da una bozza |
-
-Le regole 2 e 3 guardano la versione data o, se manca, quella della riga di listino: valgono
-anche per la riga con la sola versione (il push la scrive così) e per l'attività fatturabile,
-che la versione non la porta.
-
-Una riga di listino è *il prezzo di un articolo, in un'unità di misura, dentro una versione*.
-Chi la cita non può contraddirla (regola 1). Non può citare il listino di un'altra azienda
-(regola 2): oltre a essere sbagliato, renderebbe cieco il controllo «riga di listino
-propagata», che legge le commesse con i permessi di chi modifica il listino. E non può
-prendere il prezzo da una bozza (regola 3), che si modifica ancora: il prezzo non sarebbe
-riproducibile.
+La provenienza è la **versione** di listino sotto cui la riga è registrata e la **riga di listino** che ha dato il prezzo.
 
 ---
 
-### Quando non c'è niente da giudicare
+### La regola sta altrove
 
-Né riga di listino né versione: `NULL`. È il prezzo scritto a mano, gli oneri, le rettifiche
-e il prezzo dal **kit**, che non cita una riga di listino.
+Questa funzione aggiunge una cosa sola: ricava l'azienda dalla commessa. Le tre regole (riga coerente con articolo, unità e versione; listino
+dell'azienda; versione non in bozza), i loro codici e il loro perché stanno in `vendite.fn_check_listino_provenienza_emittente`, che vale
+anche per le righe dei documenti.
 
----
+Valgono anche per la riga che ha la sola versione, come quella che viene da un kit, e per l'attività fatturabile, che cita la riga di listino
+ma non porta la versione.
 
-### Perché SECURITY DEFINER
-
-Listini e commesse hanno la sicurezza per riga (RLS) **per azienda emittente**. Letto con i
-permessi di chi scrive, il listino di un'altra azienda tornerebbe a vuoto, e la regola 2
-giudicherebbe un'assenza invece di un valore. La funzione restituisce solo un codice: non
-rivela niente del listino. `search_path` bloccato, nomi qualificati.
-
-È una *check* e non un *guard* (linee-guida-sql §5): non solleva. Solleva il guard che la
-legge.
+Né riga né versione: niente da giudicare. È il prezzo scritto a mano, l'onere, la rettifica.
 
 ---
 
-### Storia
+### ⭐ Legge oltre il perimetro di chi scrive
 
-Il 2026-10-15 la regola 1 stava in un predicato booleano, `vendite.fn_listino_riga_coerente`.
-Con le regole 2 e 3 un booleano non avrebbe più detto quale regola era violata: il
-2026-10-16 è stato sostituito da questa check e ritirato (`20261016-02`, `20261016-03`).
+Le commesse si vedono per azienda. Letta coi permessi di chi scrive, una commessa fuori perimetro sembrerebbe senza azienda. La funzione legge
+coi permessi del proprietario e restituisce solo un codice.
+
+Non solleva: è una domanda. Solleva il guard che la legge.
 
 ---
+
+### Codici errore
+
+Restituisce, senza sollevarli, i tre codici della regola: `E_ATTIVITA_LISTINO_RIGA_INCOERENTE`, `E_ATTIVITA_LISTINO_EMITTENTE_DIVERSO`,
+`E_ATTIVITA_LISTINO_VERSIONE_BOZZA`.
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-guard-listino-riga-coerente-v1.sql` — le tre regole sulla riga di commessa e sull'attività fatturabile.
+
+---
+
+### Note di migrazione
+
+* 2026-10-16 — prende il posto di un controllo che rispondeva solo sì o no: con tre regole non avrebbe detto quale era violata.
+* 2026-11-13 — le regole passano nella funzione per azienda, quando servono anche sulle righe dei documenti.
+
+---
+
 {% include-markdown "signature-core.md" %}

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `vendite.trgfn_doc_guard_chiusura_sorgente`
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
 > 👀 **Vedi anche**
 >
@@ -24,7 +24,8 @@
 
 ### 🎯 Scopo Principale
 
-**Il freno.** Rifiuta la **chiusura** di un documento che ha spinto in commessa righe già `EMESSA`. Trigger **generico**, fase `_a10_`, `BEFORE UPDATE OF` sulla colonna di stato della testata.
+Rifiuta la **chiusura** di un documento che ha mandato in commessa righe già `EMESSA`. È un freno generico, montato sul cambio di stato
+della testata.
 
 È **metà** della regola. L'altra metà — le righe `NON_EMESSA` — non la fa questo trigger: quelle
 righe sono **legami**, l'annullo che le ha davanti chiede conferma (l'avviso
@@ -80,6 +81,7 @@ divergerebbero.
 | --- | --- | --- |
 | `vendite.ordini` · `vendite.ddt` · `vendite.contratti` | ✅ | non hanno un altro gate sulla chiusura |
 | `vendite.preventivi` | ⛔ **no** | ha già il suo — `trgfn_preventivi_guard_annullamento` chiama `fn_check_preventivo_annullabile`, che **delega** alla stessa primitiva e rietichetta col suo codice. Montare anche questo farebbe uscire **due codici** per lo stesso rifiuto |
+| `vendite.offerte_commerciali` | ⛔ no | ha già la sua verifica, `script.fn_check_offerta_annullabile`: la ferma il contratto o l'ordine vivo che ne è nato |
 | `vendite.attivita_consumi` | ⛔ no | non ha una colonna di stato con vocabolario (`stato_calcolo` è un testo senza `is_abortito`) |
 
 ⚠️ **L'ordine alfabetico dei `BEFORE ROW`**: `..._a10_guard_chiusura_sorgente_upd` precede
@@ -133,12 +135,11 @@ l'uno vede normalmente le altre.
 
 ### Note di migrazione
 
-* 2026-08-26 — nasce come metà «freno» della regola del lavoro che non torna indietro
-  (brief-db-lavoro-che-non-torna-indietro, lotto L7b).
+* 2026-08-26 — nasce come metà «freno» della regola del lavoro che non torna indietro.
 * 2026-10-11 — il ritiro silenzioso delle righe `NON_EMESSA` in fascia `_z90_` si ritira: le ritira
-  il verbo di annullo, dopo l'avviso (brief-db-annullo-documento-con-legami, D-5).
+  il verbo di annullo, dopo l'avviso.
 * 2026-11-07 — la chiave passa alle colonne tipizzate del modello: prima il trigger cercava le righe
-  con l'uid del documento in testo (brief-db-sorgente-documento-e-riga).
+  con l'uid del documento in testo.
 
 ---
 

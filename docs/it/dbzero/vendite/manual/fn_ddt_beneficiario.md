@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_ddt_beneficiario`
 
-> **Ultimo aggiornamento**: 10 dicembre 2026
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
 > 👀 **Vedi anche**
 >
@@ -23,7 +23,7 @@
 
 ### 🎯 Scopo Principale
 
-**Dice per chi esce la merce di una bolla**: il suo destinatario, nel suo ruolo. Di lui sono i blocchi
+Dice per chi esce la merce di una bolla: il suo destinatario, nel suo ruolo. Di lui sono i blocchi
 di magazzino che l'uscita può attraversare, e che consuma.
 
 ---

@@ -1,148 +1,130 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_list_ordini_da_pushare`
 
-> **Ultimo aggiornamento**: 14 novembre 2026
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
 > 👀 **Vedi anche**
 >
 > Approfondimento tabelle:
 >
-> * [vendite.ordini](/dbzero/vendite/tabelle/ordini)
-> * [vendite.ordini_righe](/dbzero/vendite/tabelle/ordini_righe)
+> * [vendite.ordini](/dbzero/vendite/tabelle/ordini) — gli ordini, col momento in cui si fatturano
+> * [vendite.ordini_righe](/dbzero/vendite/tabelle/ordini_righe) — le righe da mandare
+> * [config.stati_doc_ordini](/dbzero/config/tabelle/stati_doc_ordini) — gli stati che restano fuori
 >
 > Approfondimento funzioni:
 >
-> * [vendite.fn_list_ddt_da_pushare](/dbzero/vendite/funzioni/fn_list_ddt_da_pushare) — funzione complementare per DDT
-> * [vendite.fn_get_or_create_commessa](/dbzero/vendite/funzioni/fn_get_or_create_commessa)
-> * [vendite.fn_upsert_commessa_attivita](/dbzero/vendite/funzioni/fn_upsert_commessa_attivita)
+> * [vendite.fn_list_ddt_da_pushare](/dbzero/vendite/funzioni/fn_list_ddt_da_pushare) — gli ordini che si fatturano alla consegna
+> * [script.fn_get_stato_push_segment](/dbzero/script/funzioni/fn_get_stato_push_segment) — dice se la riga è già stata mandata
+> * [vendite.fn_provenienza_prezzo_esplosa](/dbzero/vendite/funzioni/fn_provenienza_prezzo_esplosa) — la provenienza del prezzo, in colonne
+> * [vendite.fn_get_or_create_commessa](/dbzero/vendite/funzioni/fn_get_or_create_commessa) — la commessa del push
+> * [vendite.fn_upsert_commessa_attivita](/dbzero/vendite/funzioni/fn_upsert_commessa_attivita) — la madre che scrive le righe
+>
+> Guide:
+>
+> * [Gestione ordini](/guide/gestione-ordini) — quando un ordine si fattura
+> * [Gestione commesse](/guide/gestione-commesse) — il push dei documenti in commessa
 
 ---
 
 ### 🎯 Scopo Principale
 
-`vendite.fn_list_ordini_da_pushare(...)` seleziona le righe ordine
-pronte per il push verso `commesse_attivita`, restituendo un payload completo
-per l’handler di acquisizione.
-
-**Solo ordini con `fatturazione_trigger = ‘CONFERMATO’`** sono gestiti
-da questa funzione. Ordini con trigger `SPEDITO` o `CONSEGNATO` sono
-delegati a `fn_list_ddt_da_pushare`.
+Elenca le righe degli ordini di vendita pronte da mandare in commessa, con tutto ciò che serve a scrivere la riga di commessa.
 
 ---
 
-### Regole principali
+### ⭐ Ordine o bolla, mai tutti e due
 
-* **stato documento libero sull'asse spedizione**: esclusi solo lo stato
-  iniziale e quello di annullo, che il vocabolario marca (`iniziale` e
-  `is_abortito` di `config.stati_doc_ordini`; oggi `DRAFT` e `ANNULLATO`). Un ordine `PARZIALMENTE_EVASO`/`EVASO` resta eleggibile: per il
-  trigger CONFERMATO la fatturazione è ortogonale alla spedizione (fix «orfano
-  da push», piano `piano-db-fix-orfano-push-ordine-confermato.md`);
-* **`fatturazione_trigger = ‘CONFERMATO’`** (esclusione reciproca con DDT);
-* nessun filtro sul billing account: `vendite.ordini.billing_account_id` è
-  `NOT NULL` (il filtro `IS NOT NULL` è stato ritirato il 2026-10-10, D-1 di
-  `brief-db-istanza-nasce-col-ba-residui`). ⚠️ Se il BA dell'ordine tornasse
-  nullable, il filtro tornerebbe necessario;
-* include solo righe attive con quantita` e prezzo validi;
-* esclude segmenti gia` emessi in `commesse_attivita` (idempotenza batch);
-* costruisce `segment_key` deterministica con `script.fn_segment_key` (`ORDINE_VENDITA:{uid}:R:{riga_id}`);
-* forza `prezzo_bloccato = TRUE` (ordine confermato);
-* supporta filtri opzionali:
-  * `p_competenza_mese`
-  * `p_billing_account_id`
-  * `p_limit`
-  * `p_ordine_id` — vedi sezione dedicata
+Quando fatturare un ordine lo dice il suo `fatturazione_trigger`, ereditato dal billing account quando l'ordine nasce. Da quel valore
+dipende quale documento va in commessa:
+
+| Quando si fattura | Chi va in commessa | Elenco |
+| --- | --- | --- |
+| `CONFERMATO` | l'ordine | questo |
+| `SPEDITO` | la bolla, alla spedizione | `vendite.fn_list_ddt_da_pushare` |
+| `CONSEGNATO` | la bolla, alla consegna | `vendite.fn_list_ddt_da_pushare` |
+
+I due elenchi si escludono, e la stessa merce non si fattura due volte.
 
 ---
 
-### Push singolo ordine (estensione coordinata)
+### Quali righe
 
-Il parametro `p_ordine_id` (tipo `vendite.ordini.id%TYPE`, default `NULL`) consente
-di restringere il risultato a un singolo ordine.
+* **L'ordine** è in qualunque stato tranne quello iniziale e quello d'annullo, che il vocabolario marca. Un ordine già evaso, in tutto
+  o in parte, resta eleggibile: per chi si fattura alla conferma la spedizione non c'entra. Un elenco di stati ammessi lascerebbe
+  indietro l'ordine evaso prima del push.
+* **La riga** è attiva, con quantità maggiore di zero e prezzo non negativo.
+* **Non è già in commessa**: passa solo la riga che `script.fn_get_stato_push_segment` dice `LIBERA`. Una riga di commessa viva la
+  esclude, emessa o no, anche quando è il componente di un kit; una riga ritirata la libera.
 
-| Valore  | Comportamento                                                |
-|---------|--------------------------------------------------------------|
-| `NULL`  | Lista globale — comportamento batch invariato                |
-| `> 0`   | Filtra all'ordine specificato; tutti gli altri filtri in AND |
-| `<= 0`  | Guard: solleva `E_PUSH_SORGENTE_ID_INVALIDO`                 |
-
-Estensione coordinata con le altre 4 `fn_list_*_da_pushare` per uniformare
-la signature al client Python `CommesseRepository.fetch_pushable_rows` (4 args posizionali).
+I filtri facoltativi si sommano: mese, billing account, un ordine solo, un tetto al numero di righe. Un identificativo di ordine
+zero o negativo è un errore di chi chiama.
 
 ---
 
-### Esclusione reciproca con DDT
+### La corsia e il prezzo bloccato
 
-| `fatturazione_trigger` | Chi pusha | Funzione |
-|------------------------|-----------|----------|
-| `CONFERMATO` | Ordine alla conferma | `fn_list_ordini_da_pushare` |
-| `SPEDITO` | DDT alla spedizione | `fn_list_ddt_da_pushare` |
-| `CONSEGNATO` | DDT alla consegna | `fn_list_ddt_da_pushare` |
+`fatturazione_immediata` è quella dell'ordine. Fa parte della chiave della commessa: un ordine da fatturare subito va in una commessa
+diversa, e quindi in un lotto diverso. Dopo il push non si può più cambiare sul documento.
 
-Il valore di `fatturazione_trigger` e` ereditato da
-`billing_account.fatturazione_ordini` al momento dell’inserimento ordine
-(via `trgfn_ordini_normalize`).
+⚠️ `prezzo_bloccato` è sempre vero, e **non** dipende dalla corsia: il prezzo di un ordine confermato non si ricalcola. I due valori
+vanno insieme solo nell'elenco dei preventivi: copiare qui quella regola cambierebbe i prezzi in silenzio.
 
 ---
 
-### La riga-onere va in commessa come ONERE
+### La provenienza del prezzo
 
-Dal `20261103-38` (brief-db-addebito-trasporto-ordine §8.1, K-1) la riga-onere dell'ordine
-(`script.fn_natura_e_merce` falso sulla natura congelata) esce con `tipo_movimento = 'ONERE'` e con la
-causale dell'articolo nella colonna **nuova** `causale_onere_id`, in coda (NULL sulla merce). La
-sorgente è l'ordine, come per le altre righe. Il RETURNS TABLE è cambiato (DROP + CREATE).
-
-⚠️ La madre `vendite.fn_upsert_commessa_attivita` vuole `ONERE` ⇔ causale: il backend deve passare
-`causale_onere_id` (`p_causale_onere_id`), o la riga ONERE si rifiuta (`E_PARAMETRO_INVALIDO`).
+Insieme al prezzo escono le dieci colonne che dicono da dove viene: origine, versione e riga di listino, prezzo di partenza, variazione
+applicata, promozione, prezzo di contratto, categoria del cliente e classe d'utenza in quel momento. Sono quelle della riga d'ordine,
+e arrivano fino alla fattura.
 
 ---
 
-### 📦 Output (alto livello)
+### La riga-onere va in commessa come onere
 
-Restituisce per ogni riga candidata:
-* contesto documento (`ordine_id`, `ordine_uid`, `riga_id`),
-* dati commessa/competenza,
-* dati economici (`prezzo_snapshot`, `prezzo_bloccato`, `pricing_mode`),
-* provenienza (`sorgente_tipo_id`, `sorgente_chiave`, `segment_key`): `sorgente_chiave` è l'uid
-  dell'ordine in testo, e la madre `fn_upsert_commessa_attivita` la traduce con
-  `script.fn_sorgente_chiave` nella colonna del `key_selector` del tipo (`sorgente_id`, perché
-  l'ordine si riconosce dall'id); `riga_id` arriva in commessa come la riga della provenienza (`sorgente_riga`),
-* `meta` tecnico per il push.
+Una riga che non è merce (il trasporto addebitato, per esempio) esce col tipo di movimento `ONERE` e con la causale del suo articolo.
+La provenienza resta l'ordine.
+
+⚠️ La madre pretende la causale su ogni onere, e chi chiama gliela deve passare. Un articolo a cui la causale fosse stata tolta dopo la
+vendita esce come onere senza causale, e la madre lo rifiuta: meglio un rifiuto che una merce in silenzio.
 
 ---
 
-### `fatturazione_immediata`: dalla costante alla colonna
+### La chiave del documento
 
-Fino al 2026-07-27 questa funzione proiettava la **costante `FALSE`** nello slot
-`fatturazione_immediata`: il contratto della `RETURNS TABLE` era simmetrico a
-quello dei preventivi, ma il **dato** no. Conseguenza pratica: un ordine non
-poteva mai finire sulla corsia immediata.
+La chiave esce in testo, ed è l'uid dell'ordine. La madre la traduce nella colonna di provenienza giusta, che per l'ordine è l'id. La
+riga dell'ordine diventa la riga della provenienza.
 
-Dal changeset `20260727-04` il valore è letto dalla **colonna reale**
-`vendite.ordini.fatturazione_immediata` (aggiunta da `20260727-01`). Il valore proiettato qui viaggia fino a
-`fn_get_or_create_commessa`, dove è **parte della chiave di dedup**: è così che
-il flag separa fisicamente le due corsie (commesse distinte → lotti distinti →
-`GIORNALIERO` che numera da solo *vs* `MASSIVO` che si ferma a `EMESSA`).
+---
 
-⚠️ **`prezzo_bloccato` NON è stato toccato** e non va toccato: qui vale
-la costante `TRUE`, indipendente dal flag. L'accoppiamento
-`prezzo_bloccato = COALESCE(fatturazione_immediata, false)` esiste **solo** in
-`fn_list_preventivi_da_pushare`. Copiare qui quella riga cambierebbe in silenzio
-il comportamento di pricing.
+### ⚠️ Che cosa oggi non copre
 
-Presidio a valle: dopo il push il flag non è più modificabile sul documento
-([`trgfn_guard_fatturazione_immediata_immutabile`](/dbzero/vendite/funzioni/trgfn_guard_fatturazione_immediata_immutabile)).
+* **Il mese va passato come primo del mese.** La funzione lo confronta com'è: con un altro giorno l'elenco è vuoto, senza un errore
+  (CO-9).
 
-Brief: `brief-db-emissione-fattura-per-documento-sorgente` PARTE B (step B3).
+---
+
+### Codici errore
+
+* `E_PUSH_SORGENTE_ID_INVALIDO` — l'identificativo dell'ordine è zero o negativo.
+* `E_CODICE` — il tipo `ORDINE_VENDITA` manca da `config.sorgenti`, o è spento.
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-fn-list-ordini-da-pushare-v1.sql`, `-v2` e `-v3` — chi entra e chi no, l'ordine singolo, gli stati.
+* `db/pgtap/vendite/test-provenienza-prezzo-push-v1.sql` — la provenienza del prezzo.
+* `db/pgtap/vendite/test-fatturazione-immediata-simmetria-sorgenti-v1.sql` — la corsia letta dal documento.
 
 ---
 
 ### Note di migrazione
 
-* 2026-05-10 — arriva `p_ordine_id`, in coordinamento con le altre `fn_list_*_da_pushare`.
-* 2026-10-20 — la `segment_key` la compone `script.fn_segment_key` col codice del tipo, al posto
-  del prefisso `ORD:` (brief-db-grammatica-unica-documenti).
-* 2026-11-07 — `riga_id` arriva in commessa come `sorgente_riga` (brief-db-sorgente-documento-e-riga).
-* 2026-11-08 — la colonna d'uscita `sorgente_uid` diventa `sorgente_chiave`, la chiave del
-  documento in testo che la madre traduce (brief-db-sorgente-documento-e-riga).
+* 2026-07-10 — l'eleggibilità non dipende più dallo stato di spedizione: un ordine evaso prima del push restava orfano.
+* 2026-07-27 — la corsia si legge dall'ordine: prima era sempre la differita
+  (brief-db-emissione-fattura-per-documento-sorgente).
+* 2026-10-20 — la chiave del push prende il codice del tipo, al posto del prefisso `ORD:`.
+* 2026-11-03 — la riga-onere esce come onere con la sua causale (brief-db-addebito-trasporto-ordine).
+* 2026-11-08 — l'uscita `sorgente_uid` diventa `sorgente_chiave`, in testo (brief-db-sorgente-documento-e-riga).
 
 ---
 

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_escludi_documento_da_giro`
 
-> **Ultimo aggiornamento**: 26 dicembre 2026
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
 > 👀 **Vedi anche**
 >
@@ -27,17 +27,12 @@
 
 ### 🎯 Scopo Principale
 
-**Un documento rotto non deve tenere in ostaggio tutto il giro.**
+Toglie un documento in errore da un giro di fatturazione, con un motivo scritto dall'operatore, così che il lotto
+riparta con quelli che restano.
 
-Un giro di fatturazione prende in carico più documenti. Se uno è rotto, il lotto
-va in errore e si ferma: gli altri, che hanno già le loro bozze pronte, non
-vengono emessi. Prima di questa funzione l'unica azione che il database offriva
-su un lotto fermo era **annullarlo** — cioè buttare via il giro intero, bozze
-sane comprese.
-
-`vendite.fn_escludi_documento_da_giro` è il verbo che permette all'operatore di
-dire: *«questo documento esce da questo giro, per questo motivo»*. Il lotto
-riparte con quelli che restano.
+⭐ **Un documento rotto non deve tenere in ostaggio tutto il giro.** Un giro prende in carico più documenti. Se uno è
+rotto, il lotto va in errore e si ferma: gli altri, che hanno già le loro bozze pronte, non vengono emessi. Senza questo
+verbo l'unica azione su un lotto fermo sarebbe **annullarlo**, cioè buttare via il giro intero, bozze sane comprese.
 
 ---
 
@@ -70,7 +65,9 @@ contabili prima di cominciare.
    [`vendite.fn_elimina_fattura_da_lotto`](/dbzero/vendite/funzioni/fn_elimina_fattura_da_lotto)
    — la primitiva che esisteva già, con la sua semantica già decisa.
 4. **Marca il documento come uscito**, con il motivo scritto dall'operatore.
-5. **Rimette in coda i documenti trascinati**.
+5. **Lo racconta nel giornale del lotto**, con una riga informativa che porta il documento e il motivo. È un fatto voluto
+   e motivato: chi guarda la storia del lotto deve vederlo.
+6. **Rimette in coda i documenti trascinati**.
 
 ---
 

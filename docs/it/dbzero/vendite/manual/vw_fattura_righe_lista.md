@@ -1,99 +1,121 @@
 ## 📘 Documentazione Concettuale – Vista `vendite.vw_fattura_righe_lista`
 
-> **Ultimo aggiornamento**: 10 dicembre 2026
-
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-> • [vendite.vw_fattura_righe_esposte](/dbzero/vendite/views/vw_fattura_righe_esposte) — la rappresentazione del documento, che questa vista legge e non ricalcola
-> • [vendite.fn_numero_documento_fattura](/dbzero/vendite/funzioni/fn_numero_documento_fattura) — il numero parlante della fattura rettificata
+> Approfondimento tabelle:
 >
-> **Verifica:** `db/pgtap/vendite/test-vw-fattura-righe-lista-v1.sql`
+> * [vendite.fatture_righe](/dbzero/vendite/tabelle/fatture_righe) — il dettaglio
+> * [vendite.note_fatture](/dbzero/vendite/tabelle/note_fatture) — le note, anche quelle della testa di un kit
+>
+> Approfondimento viste:
+>
+> * [vendite.vw_fattura_righe_esposte](/dbzero/vendite/views/vw_fattura_righe_esposte) — la rappresentazione del documento, che questa vista legge e non ricalcola
+> * [vendite.vw_note](/dbzero/vendite/views/vw_note) — le note di ogni documento
+>
+> Approfondimento funzioni:
+>
+> * [vendite.fn_numero_documento_fattura](/dbzero/vendite/funzioni/fn_numero_documento_fattura) — il numero parlante della fattura rettificata
+> * [script.fn_riga_sezione_documento](/dbzero/script/funzioni/fn_riga_sezione_documento) — articoli prima, oneri in fondo
+>
+> Guide:
+>
+> * [Le righe del documento](/guide/righe-del-documento)
 
 ---
 
 ### 🎯 Scopo Principale
 
-(vista nata il 2026-09-28, `20260928-28`)
-
-**Le righe di una fattura come lista**: la sorgente della lista configurabile
-`vendite.fattura_righe` e dell'endpoint delle righe della fattura.
+Le **righe di una fattura come lista**: si ordinano, si paginano e si esportano, e un kit si muove intero.
 
 ---
 
 ### ⭐ Perché non basta la vista madre
 
-`vw_fattura_righe_esposte` è la rappresentazione del documento per ogni uscita
-(PDF, SDI, portale), e ha due caratteristiche che una lista non regge:
+`vendite.vw_fattura_righe_esposte` è la rappresentazione del documento per ogni uscita, e ha due caratteristiche che una lista non regge:
 
-- il **padre di un kit è sintetico**: non ha una riga propria, quindi non ha
-  una chiave. Senza chiave non si pagina, non si espande, non si esporta;
-- è **gerarchica**: i componenti esposti stanno sotto il padre grazie
-  all'ordinamento. Una lista che ordina per un'altra colonna li staccherebbe, e
-  una pagina potrebbe tagliare un kit a metà.
+* **la testa di un kit è sintetica**: non ha una riga propria, quindi non ha una chiave. Senza chiave non si pagina, non si espande, non si
+  esporta;
+* **è gerarchica**: i componenti stanno sotto la testa grazie all'ordinamento. Una lista che ordina per un'altra colonna li staccherebbe, e una
+  pagina potrebbe tagliare un kit a metà.
 
----
+Qui escono **solo le righe del primo livello**: righe normali, parti di una riga spezzata dal plafond, teste dei kit. I componenti **esposti** stanno
+**dentro** la testa, per la riga che si espande; quelli nascosti no.
 
-### La forma (decisione di Tid del 2026-09-28, D-8.3)
-
-| Colonna | Cosa |
-| --- | --- |
-| righe | **solo il primo livello**: righe normali, parti di una riga spezzata dal plafond, padri dei kit |
-| `riga_key` | `R:<id>` per le righe vere; `K:<fattura>:<md5>` per il padre di un kit, costruita su ciò che distingue un padre nella vista madre (fattura, kit, IVA, cliente di destinazione, articolo e, dal 2026-10-02, il periodo) e sul suo nome, che è uno solo per padre (lo stesso kit su due periodi sono due padri) |
-| `componenti`, `componenti_numero` | i componenti **esposti** del kit (DESCRITTIVO e VALORIZZATO; i NASCOSTO no), dentro la riga padre, per la riga di espansione. Dal 2026-10-01 ogni componente porta anche `esposizione`, `prezzo_unitario`, `sconto_percentuale` e `importo_riga`, valorizzati solo sul VALORIZZATO |
-| `importo_riga` | l'imponibile come lo espone la fattura: sul padre, la somma dei componenti **non** valorizzati; NULL se il kit è tutto valorizzato (kit senza resto). ⚠️ Dal 2026-10-01 la somma della colonna **non** dà il totale del documento: l'importo dei valorizzati sta dentro `componenti`. Il totale si legge dalla testata |
-| `riga_rettificata_*` | il legame riga-riga della nota di credito; `riga_rettificata_documento` è il numero **parlante** della fattura rettificata, non il contatore |
-
-⇒ Ordinamento e paginazione lavorano sulle righe del documento: **un kit si
-muove intero**. L'ordine del documento è `ordinamento, riga_nr, riga_key`.
-
-⚠️ **Limite ereditato, dichiarato**: due padri con lo stesso kit, IVA e
-destinatario ma articolo o descrizione diversi riceverebbero gli stessi
-componenti — come nella vista madre, che li lega sulle stesse quattro colonne.
-⚠️ Le due parti di una riga spezzata dal plafond sono righe vere: ordinando per
-importo possono separarsi (per numero di riga restano vicine).
+Nessun calcolo è rifatto: la regola del kit resta nella vista madre.
 
 ---
 
-### Regole
+### La chiave di una riga
 
-- **Nessun calcolo rifatto**: la regola del kit resta nella vista madre.
-- Il filtro per fattura scende fino alle righe (dal 2026-09-28 il CTE `kit`
-  della vista madre non è più materializzato, `20260928-43`).
-- **Nessun `ORDER BY`**; `security_invoker`: `fatture_righe` è in RLS.
-- **Il periodo** (dal 2026-10-02, `20261002-65`): `competenza_dal`, `competenza_al`
-  e `ha_periodo` in coda, dalla vista madre. Si stampa il periodo quando
-  `ha_periodo` è vero. Il periodo entra anche nella partizione dei componenti, così
-  ogni padre porta solo i componenti del suo periodo.
-- **Il periodo da mostrare** (dal 2026-10-03, `20261003-06`): `periodo_dal` e
-  `periodo_al` in coda. Sono `competenza_dal` e `competenza_al` quando
-  `ha_periodo` è vero, e restano vuoti sulle righe puntuali. Alimentano le
-  colonne di lista «Periodo dal» e «Periodo al», a video e nell'export. Con
-  `competenza_dal` come sorgente l'export avrebbe mostrato una data anche dove il
-  documento non stampa nessun periodo. La regola su quando c'è un periodo non si
-  ricopia: la vista legge `ha_periodo`.
+`riga_key` identifica ogni riga della lista. Per le righe vere è il loro id; per la testa di un kit si compone di ciò che distingue una testa
+dall'altra, cioè fattura, kit, IVA, destinatario, articolo e periodo, più il nome.
+
+⚠️ **`kit_key` non identifica la riga.** È valorizzata solo sulle teste, ed è la chiave a cui si agganciano le note del kit. Lo stesso kit su due periodi
+o due aliquote sono due teste con la stessa `kit_key`, e le note vanno su ognuna.
+
+---
+
+### ⚠️ La somma della colonna importo non è il totale
+
+Sulla testa di un kit l'importo è la somma dei componenti **non** valorizzati, ed è vuoto se sono tutti valorizzati. L'importo dei valorizzati sta
+dentro i componenti. Il totale del documento si legge dalla testata.
+
+---
+
+### L'ordine del documento
+
+Sezione del documento, ordinamento, numero di riga, chiave. La sezione mette **gli oneri in fondo**, a video e in stampa, con la stessa regola di
+preventivo, ordine e bolla. La vista non ordina da sé: lo fa chi la legge.
+
+⚠️ Le due parti di una riga spezzata dal plafond sono righe vere: ordinando per importo possono separarsi.
+
+Una riga è un **onere** quando il suo articolo è un articolo-onere (trasporto, urgenza), da qualunque strada sia arrivata. Vale anche per la
+rettifica di un onere.
+
+---
+
+### Il periodo da mostrare
+
+`periodo_dal` e `periodo_al` sono valorizzati solo quando la riga ha un periodo da stampare, e restano vuoti sulle righe puntuali. Le date di
+competenza invece ci sono sempre: mostrarle darebbe una data anche dove il documento non stampa nessun periodo. La regola su quando c'è un
+periodo è della vista madre.
+
+---
+
+### La nota di credito
+
+Una riga che corregge porta la riga e la fattura corrette, col numero **parlante** del documento e non il contatore.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+* **L'aliquota mostrata è quella del catalogo di oggi**, non quella congelata sulla riga. Dopo un cambio di aliquota, o con un'eccezione per lo stato
+  di chi emette, la percentuale può non essere quella applicata. Quella giusta sta in `vendite.fatture_righe.aliquota_iva` e sul riepilogo
+  IVA (FA-2).
+* **Il tipo di movimento è quello di una sola attività.** Una riga può aggregarne più d'una: la vista prende la prima per id, e non dice se le altre
+  sono diverse. Sulla testa di un kit è vuoto (FA-8).
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-vw-fattura-righe-lista-v1.sql` — la chiave, i componenti, la fattura rettificata.
+* `db/pgtap/vendite/test-onere-batch-e-sezione-documento-v1.sql` — gli oneri in fondo.
+* `db/pgtap/vendite/test-righe-catena-kit-v1.sql` — la chiave del kit e le sue note.
+
+---
+
+### Note di migrazione
+
+* 2026-09-28 — nasce la vista (brief-db-liste-righe-documento).
+* 2026-10-01 — i componenti portano modo, prezzo, sconto e importo: da allora la somma della colonna non è il totale.
+* 2026-10-03 — arrivano le due date del periodo da mostrare.
+* 2026-11-03 — arrivano tipo di movimento, onere e sezione del documento.
+* 2026-12-10 — arriva la chiave del kit, per le note.
 
 ---
 
 {% include-markdown "signature-core.md" %}
-
-### Oneri e sezione del documento (rev 2026-11-03)
-
-Dal `20261103-50`, in coda:
-
-| Colonna | Che cosa |
-| --- | --- |
-| `tipo_movimento` | quello delle attività fatturabili della riga (`NORMALE`, `RETTIFICA`, `ONERE`); NULL sul padre di un kit |
-| `e_onere`, `causale_onere_id` | l'articolo della riga è un articolo-onere (trasporto, urgenza…), arrivato da un documento o dalla porta oneri; vale anche per la rettifica di un onere |
-| `sezione_documento` | 1 articoli, 2 oneri. Dal 2026-12-09 viene da [script.fn_riga_sezione_documento](/dbzero/script/funzioni/fn_riga_sezione_documento), la regola di preventivo, ordine e bolla: prima era scritta qui in linea |
-
-L'**ordine del documento** è `sezione_documento, ordinamento, riga_nr, riga_key`: gli oneri in fondo,
-a video e in stampa, con la stessa regola di ordine e bolla (`vw_ordini_righe_dettaglio`,
-`vw_ddt_righe_dettaglio`).
-
-### La chiave del kit (rev 2026-12-10)
-
-Dal `20261210-29`, in coda: `kit_key`, valorizzata solo sulla testa di un kit (`KIT_PADRE`). È la chiave
-a cui si agganciano le note del kit (`nota_target_kit_key` di
-[vendite.vw_note](/dbzero/vendite/views/vw_note)). Non identifica la riga della lista, che resta
-`riga_key`: lo stesso kit su due periodi o due aliquote sono due teste con la stessa `kit_key`, e le
-note vanno su ognuna.

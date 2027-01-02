@@ -1,95 +1,103 @@
 ## 📘 Documentazione Concettuale – Vista `vendite.vw_dash_aperto_documenti`
 
-> **Ultimo aggiornamento**: 26 dicembre 2026
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
 > 👀 **Vedi anche**
 >
-[vw_dash_fatturazione_documenti](vw_dash_fatturazione_documenti.md)
-> [vw_dash_aperto_riepilogo](vw_dash_aperto_riepilogo.md)
-> [vw_dash_competenza_attivita](vw_dash_competenza_attivita.md) (Lente 1)
-> [vw_dash_backlog_documenti](vw_dash_backlog_documenti.md) (Lente 2)
+> Approfondimento viste:
+>
+> * [vendite.vw_dash_fatturazione_documenti](/dbzero/vendite/views/vw_dash_fatturazione_documenti) — i documenti di tutte le aree, da cui deriva
+> * [vendite.vw_dash_aperto_riepilogo](/dbzero/vendite/views/vw_dash_aperto_riepilogo) — le card, contate su questa vista
+> * [vendite.vw_dash_competenza_attivita](/dbzero/vendite/views/vw_dash_competenza_attivita) — la lente della competenza
+> * [vendite.vw_dash_backlog_documenti](/dbzero/vendite/views/vw_dash_backlog_documenti) — la lente del backlog
+>
+> Guide:
+>
+> * [Cruscotti fatturazione](/guide/cruscotti-fatturazione) — le tre lenti viste dall'operatore
 
 ---
+
 ### 🎯 Scopo Principale
-(latest review 08-07-2026 — v2 serbatoio pre-commessa, DL-14..18)
-Vista dettaglio della **Situazione aperta v2 — serbatoio pre-commessa**: lo
-**stock dei documenti aperti e non conclusi** delle 4 aree documento
-(PREVENTIVI, ORDINI, OFFERTE, CONTRATTI), **senza asse temporale**. Risponde a:
-*"quali documenti aperti, se conclusi, andrebbero in commessa/fatturazione ma
-non ci sono ancora arrivati, e in che fase sono?"*. Il concetto **"transitato"**
-è **eliminato** (DL-14): in una vista senza asse temporale totalizzava *dalla
-notte dei tempi* documenti già passati avanti, informazione non azionabile.
+
+I documenti aperti che non sono ancora arrivati in commessa: il serbatoio da cui nasce la fatturazione, documento per documento.
+
+Risponde a «quali documenti aperti, se conclusi, andrebbero in fattura ma non ci sono ancora arrivati, e in che fase sono?». Non ha un asse
+del tempo: fotografa adesso.
 
 ---
 
-### Semantica
+### Chi c'è: cinque aree, quattro condizioni
 
-| Aspetto | Regola |
-|---------|--------|
-| **Perimetro (DL-15 — 4 predicati)** | `area <> 'COMMESSA' AND NOT is_abortito AND is_transitato IS DISTINCT FROM true AND fase <> 'CHIUSO'`. Le COMMESSE sono coperte dalla Lente 1; gli abortiti (esito NEGATIVO) sono marcati dai resolver ed esclusi qui |
-| **I due filtri servono entrambi** | `is_transitato IS DISTINCT FROM true` toglie i **transitati-non-chiusi** (es. preventivo ACCETTATO già completamente smistato, resta IN_CORSO); `fase <> 'CHIUSO'` toglie i **chiusi-non-transitati** (es. preventivo EVASO con riga residua: POSITIVO → non abortito, non transitato). ⚠️ Un'offerta SUPERATA **non** è un chiuso-non-transitato: SUPERATA ha esito NEGATIVO → è già abortita |
-| **Contratti (DL-18)** | Giudizio sospeso (`is_transitato NULL` → aperto): compaiono DRAFT + ATTIVO; CESSATO escono con `fase<>CHIUSO`, ANNULLATO sono abortiti. Un ATTIVO figura come IN_CORSO (astrazione fase normalizzata, accettata) |
-| Valori | Da resolver: € per PREVENTIVI/ORDINI, `NULL` per OFFERTE/CONTRATTI (aree a conteggi, DL-11) |
-| Scope | `security_invoker = on` → RLS emittente delle 4 aree sul chiamante |
+Le aree sono preventivi, ordini, bolle, offerte e contratti. Un documento è nel serbatoio se:
 
-Colonne **rimosse** rispetto alla v1 (DL-14): `is_transitato`, `is_aperto`,
-`valore_transitato`, `unita_transitate` (`is_transitato` resta usato solo nel
-WHERE, dalla union). `motivo_fermo` **tenuto** come hint informativo di riga.
+* **non è una commessa**: la commessa è il traguardo, e la copre la lente della competenza;
+* **non è annullato**, rifiutato o superato: conta l'esito negativo del suo stato;
+* **non è già passato avanti** per intero. Un preventivo accettato e tutto smistato resta in corso, ma qui non c'è più;
+* **non è chiuso**. Un preventivo evaso con una riga residua non è passato avanti per intero, ma è chiuso.
+
+⚠️ Le ultime due condizioni servono entrambe: ognuna toglie documenti che l'altra lascerebbe.
 
 ---
 
-### Esempio d'uso
+### Il contratto entra ed esce
 
-```sql
--- Drill-down di una card: i preventivi aperti in fase IN_ATTESA. Il filtro
--- "aperti da oltre N giorni" è BE-side su data_riferimento (solo sulla lista).
-SELECT codice, cliente_display, stato_codice, motivo_fermo, data_riferimento
-FROM vendite.vw_dash_aperto_documenti
-WHERE area = 'PREVENTIVO' AND fase = 'IN_ATTESA';
-```
+Una **bozza** di contratto non ha un giudizio sul passaggio, e resta nel serbatoio. Un contratto **attivo** c'è solo finché ha qualcosa da
+mandare in commessa o un canone che non può partire: con tutto in commessa esce, come un ordine, e rientra quando matura il periodo
+dopo. Un contratto cessato è chiuso, e non c'è.
 
 ---
 
-### Note operative
+### Il valore
 
-* È il **perimetro unico** di card (`vw_dash_aperto_riepilogo`) e drill-down:
-  il BE non deve replicare filtri (aggiunge solo il ritardo su `data_riferimento`).
-* Ricreata con **DROP + CREATE** (`20260708-03`): rimuovere colonne da una vista
-  non è possibile con `CREATE OR REPLACE`; il riepilogo dipendente è droppato
-  prima (ordine di dipendenza, no CASCADE) e ricreato dal `20260708-04`.
-* `fase` è sempre valorizzata sulle 4 aree (join `config.stati_doc_*`).
-* Test: `db/pgtap/vendite/test-vw-dash-aperto-v1.sql`.
+È l'imponibile di preventivi, ordini e bolle. Offerte e contratti si contano e basta, e il loro valore è **vuoto**: vuol dire «non si
+misura in euro», e zero direbbe una cosa falsa.
 
----
+Fra ordine e bolla la stessa merce non si conta due volte: quando fattura la bolla, l'ordine porta solo ciò che resta da spedire.
 
+Il motivo del fermo accompagna ogni riga come informazione; qui non filtra niente.
 
 ---
 
-### 🆕 `emittente_ragione_sociale` *(R-4, 18-08-2026)*
+### ⭐ Un perimetro solo per card ed elenco
 
-Il nome dell'emittente arriva in coda alla proiezione, già risolto da
-[vw_dash_fatturazione_documenti](vw_dash_fatturazione_documenti.md).
+Le card e l'elenco che si apre da loro leggono questa vista: chi la interroga non ripete le condizioni. «Aperti da oltre tanti giorni» è un
+filtro dell'elenco, sulla data del documento, e non cambia le card.
 
-⚠️ **Andava ELENCATA.** La proiezione di questa vista è a colonne esplicite:
-non eredita niente dalla vista a monte. È il tranello che ha reso cinque i
-changeSet di R-4 invece dei tre previsti — e il modo in cui si scopre è
-guardare *cosa legge il backend*, non il grafo delle viste.
+---
 
-⚠️ **Il flag `multi_emittente` della lista NON si accende insieme alla colonna.**
-Si guadagna dopo, quando la colonna mostra un nome su dati veri (brief
-perimetro-emittente §7, decisione 3). Il controllo automatico
-`dbops.vw_liste_multi_emittente_non_certificate` deve restare a zero righe.
+### ⚠️ Le colonne sono elencate una per una
 
-* Test: `db/pgtap/vendite/test-viste-dash-emittente-v1.sql`.
+La proiezione non eredita niente dalla vista a monte. Una colonna nuova nata là, come il nome dell'azienda o il progressivo, qui va aggiunta a
+mano: se manca, a video esce vuota senza nessun errore.
 
 ---
 
 ### Per ordinare per numero
 
-La lista mescola tipi di documento diversi: si ordina per `area`, poi per (`anno`, `serie`, `progressivo`),
-poi per `codice`. Come le altre, le tre colonne vanno elencate: la proiezione non eredita dalla vista a monte.
-Le tre colonne sono vuote per preventivi, offerte e contratti, che non hanno un registro:
-fra loro ordina il codice.
+La lista mescola tipi diversi: si ordina per area, poi per anno, serie e progressivo, poi per codice. Anno, serie e progressivo sono vuoti per
+preventivi, offerte e contratti, che non hanno un registro: fra loro ordina il codice.
+
+---
+
+### Chi vede che cosa
+
+La vista gira coi privilegi di chi legge: ogni operatore vede i documenti delle sue aziende.
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-vw-dash-aperto-v1.sql` — il perimetro e le card.
+* `db/pgtap/vendite/test-vw-dash-contratti-giudizio-v1.sql` — il contratto che esce e rientra.
+* `db/pgtap/vendite/test-viste-dash-emittente-v1.sql` — il nome dell'azienda.
+
+---
+
+### Note di migrazione
+
+* 2026-07-08 — la vista smette di contare anche i documenti già passati avanti: senza un asse del tempo sommava tutta la storia.
+* 2026-07-18 — entrano le bolle.
+* 2026-10-31 — il contratto attivo si giudica: prima restava sempre nel serbatoio.
 
 ---
 

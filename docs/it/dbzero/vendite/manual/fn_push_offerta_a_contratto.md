@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_push_offerta_a_contratto`
 
-> **Ultimo aggiornamento**: 17 dicembre 2026
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
 > 👀 **Vedi anche**
 >
@@ -8,12 +8,11 @@
 >
 > * [vendite.offerte_commerciali](/dbzero/vendite/tabelle/offerte_commerciali) — l'offerta accettata, il documento d'origine
 > * [vendite.offerte_commerciali_eccezioni](/dbzero/vendite/tabelle/offerte_commerciali_eccezioni) — le eccezioni, che diventano righe del contratto
-> * [vendite.offerte_commerciali_eccezioni_componenti](/dbzero/vendite/tabelle/offerte_commerciali_eccezioni_componenti) — i componenti delle eccezioni
-> * [vendite.offerte_commerciali_utilities](/dbzero/vendite/tabelle/offerte_commerciali_utilities) — le utility negoziate
-> * [vendite.contratti](/dbzero/vendite/tabelle/contratti) — il contratto generato, con la provenienza dall'offerta
+> * [vendite.contratti](/dbzero/vendite/tabelle/contratti) — il contratto generato
 > * [vendite.contratti_righe](/dbzero/vendite/tabelle/contratti_righe) — le righe, con la provenienza dall'eccezione
 > * [vendite.contratti_righe_componenti](/dbzero/vendite/tabelle/contratti_righe_componenti) — i componenti copiati
-> * [vendite.contratti_utilities](/dbzero/vendite/tabelle/contratti_utilities) — le utility del contratto
+> * [vendite.contratti_utilities](/dbzero/vendite/tabelle/contratti_utilities) — la scheda di fornitura del contratto
+> * [vendite.contratti_indirizzi](/dbzero/vendite/tabelle/contratti_indirizzi) — gli indirizzi del contratto
 > * [config.sorgenti](/dbzero/config/tabelle/sorgenti) — il catalogo dei tipi di documento d'origine
 > * [pratiche.pratiche_sorgenti](/dbzero/pratiche/tabelle/pratiche_sorgenti) — l'aggancio facoltativo alla pratica
 >
@@ -24,131 +23,88 @@
 > * [vendite.fn_genera_ordine_da_offerta](/dbzero/vendite/funzioni/fn_genera_ordine_da_offerta) — il verbo gemello, che genera l'ordine
 > * [vendite.fn_contratto_sovrapposto](/dbzero/vendite/funzioni/fn_contratto_sovrapposto) — il rilevamento della sovrapposizione
 > * [vendite.fn_chiudi_contratto_per_successione](/dbzero/vendite/funzioni/fn_chiudi_contratto_per_successione) — la chiusura per successione
-> * [vendite.trgfn_contratti_snapshot_precontrattuali](/dbzero/vendite/funzioni/trgfn_contratti_snapshot_precontrattuali) — il trigger che crea le utility dai precontrattuali
-> * [vendite.fn_crea_revisione_offerta](/dbzero/vendite/funzioni/fn_crea_revisione_offerta) — la revisione dell'offerta
+> * [vendite.trgfn_contratti_snapshot_precontrattuali](/dbzero/vendite/funzioni/trgfn_contratti_snapshot_precontrattuali) — la scheda di fornitura dall'anagrafica
 > * [script.fn_available_actions_offerta](/dbzero/script/funzioni/fn_available_actions_offerta) — le azioni disponibili sull'offerta
 >
 > Guide:
 >
+> * [Gestione offerte commerciali](/guide/gestione-offerte-commerciali) — il passaggio a contratto nel ciclo dell'offerta
 > * [Sorgente polimorfa](/guide/sorgente-polimorfa) — il modello della provenienza
 
 ---
 
 ### 🎯 Scopo Principale
 
-`vendite.fn_push_offerta_a_contratto` genera un **contratto in bozza** (DRAFT) da un'offerta commerciale **accettata**, copiando eccezioni, componenti e utility, e scrive sul contratto e sulle sue righe la provenienza dall'offerta.
+Genera un contratto in bozza da un'offerta commerciale accettata, con le sue eccezioni, i componenti, gli indirizzi e la scheda di fornitura, e ne restituisce l'id.
 
-Il push è **idempotente per costruzione**: una seconda invocazione sulla stessa offerta,
-finché il contratto generato è vivo, fallisce con un errore semantico senza creare duplicati.
-
-È anche **consumatore del meccanismo generico di successione dei contratti**: se per la
-stessa combinazione (billing account, istanza utility, utility, ambito, periodo) esiste già un
-contratto attivo sovrapposto, il push non lascia trapelare l'errore grezzo del vincolo di
-esclusione, ma lo gestisce in modo esplicito (vedi «Successione su sovrapposizione»). La logica
-di rilevamento e chiusura vive nelle funzioni di dominio `fn_contratto_sovrapposto` e
-`fn_chiudi_contratto_per_successione`; il push aggiunge solo lock, instradamento e rete di
-sicurezza.
+Se per la stessa fornitura c'è già un contratto che si sovrappone, si ferma e lo dice; con la conferma dell'operatore accorcia prima quello. È tutto in una
+transazione.
 
 ---
 
 ### Un'offerta genera al più un documento vivo
 
-* **Stato ammesso**: solo un'offerta in uno stato di accettazione (`ACCETTATA`, colonna
-  `accettazione` del vocabolario). Ogni altro stato produce `E_OFFERTA_PUSH_STATO_NON_AMMESSO`.
-* **Contratto e ordine sono alternativi**: un'offerta genera al più **un** documento vivo, o un
-  contratto o un ordine. Il push legge i documenti vivi dell'offerta da
-  `vendite.fn_offerta_documenti_vivi`, la sede unica del controllo, e si ferma con
-  `E_OFFERTA_CONTRATTO_GIA_GENERATO` se c'è già un contratto, con
-  `E_OFFERTA_ORDINE_GIA_GENERATO` se c'è già un ordine; l'errore porta il bersaglio, il
-  documento già generato.
-* **Un documento annullato non consuma l'offerta**: conserva la provenienza, ma non conta fra i
-  vivi; dopo l'annullo l'offerta può generare un nuovo documento.
-* **La rete strutturale**: gli indici unici `uq_contratti_sorgente_offerta` (su
-  `vendite.contratti`) e `uq_ordini_v_sorgente_offerta` (su `vendite.ordini`) rendono
-  impossibile un secondo documento vivo dello **stesso** tipo dalla stessa offerta. Non esiste
-  un vincolo strutturale incrociato fra contratti e ordini: la gara fra i due tipi la chiudono i
-  verbi, non un indice. Il controllo speculare lato ordine vive nel verbo gemello
-  `vendite.fn_genera_ordine_da_offerta`, ed è lo specchio, in scrittura, delle azioni
-  disponibili sull'offerta (`script.fn_available_actions_offerta`).
-* ⭐ **I due verbi si mettono in fila sull'offerta**: tutti e due la bloccano prima di cercarne i
-  documenti vivi. Se due operatori generano insieme un contratto e un ordine (o due contratti)
-  dalla stessa offerta, il secondo aspetta il primo, vede il documento già nato e riceve l'errore
-  di dominio. Anche un cambio di stato dell'offerta aspetta che il push finisca.
+* **Solo da un'offerta accettata**: ogni altro stato è rifiutato (`E_OFFERTA_PUSH_STATO_NON_AMMESSO`).
+* **Contratto e ordine sono alternativi.** Se l'offerta ha già un contratto o un ordine vivo il verbo si ferma, e l'errore porta **il documento già generato**, non
+  l'offerta: è lì che l'operatore deve andare.
+* **Un documento annullato non consuma l'offerta**: conserva la provenienza, ma non conta. Dopo l'annullo l'offerta può generarne un altro.
+* **La rete**: due indici unici rendono impossibile un secondo documento vivo dello stesso tipo. Un vincolo che incroci contratti e ordini non c'è: quella gara la
+  chiudono i due verbi.
+* ⭐ **I due verbi si mettono in fila sull'offerta**: la bloccano prima di cercarne i documenti vivi. Se due operatori generano insieme un contratto e un ordine, il
+  secondo aspetta, vede il documento del primo e riceve l'errore di dominio.
 
 ---
 
 ### La provenienza: sul contratto e su ogni riga
 
-* **Il contratto** dichiara di nascere dall'offerta: tipo `OFFERTA_COMMERCIALE` e la chiave
-  dell'offerta, nella colonna che il tipo vuole (l'offerta si riconosce per uid). La coppia di
-  colonne la dà `script.fn_sorgente_provenienza`, letta una volta per testata e righe: il push
-  non la compone da sé.
-* **Ogni riga del contratto** porta la stessa provenienza, e in più la riga d'origine: l'eccezione
-  dell'offerta da cui è stata copiata.
-* La provenienza è l'unico legame fra contratto e offerta: è lei che il controllo dei documenti
-  vivi, la lineage e le liste leggono.
+Il contratto dichiara di nascere dall'offerta: il tipo `OFFERTA_COMMERCIALE` e la chiave che quel tipo vuole. Ogni riga porta la stessa provenienza e in più
+**l'eccezione** da cui è stata copiata. È l'unico legame fra i due documenti: lo leggono il controllo dei documenti vivi, la genealogia e le liste.
 
 ---
 
-### Che cosa copia
+### Che cosa passa al contratto
 
-* **Testata**: billing account, istanza utility, utility, listino, la scelta dei prezzi bloccati e, solo se
-  sono bloccati, la versione firmata, variazione
-  globale, validità (dalla validità dell'offerta), `meta`, ed emittente fiscale 1:1
-  dall'offerta. Il trigger di default dell'emittente salta (il campo è già valorizzato) e il
-  guard di coerenza fra billing account ed emittente lo valida.
-* **Eccezioni → righe del contratto**, una per eccezione nell'ordine dell'id, ognuna coi suoi
-  **componenti**. Lo stato di approvazione del prezzo e la pratica di approvazione viaggiano
-  **1:1**, sulle righe e sui componenti: l'approvazione ottenuta in offerta arriva al contratto
-  senza riapprovazione. La copia una eccezione alla volta tiene il legame fra eccezione e riga
-  senza dover correlare due insiemi.
-* **Utility**: il trigger dei precontrattuali, all'inserimento del contratto, può aver già creato
-  le utility del contratto; il push le **sovrascrive** coi dati negoziati dell'offerta, che hanno
-  precedenza sul precontrattuale generico.
-* **Indirizzi**: quelli ammessi per il contratto.
-* **Il contratto nasce in bozza**: il passaggio ad attivo avviene separatamente.
-* **Aggancio alla pratica** (facoltativo): se si passa una pratica, il contratto generato entra
-  fra le sorgenti della pratica come `CONTRATTO` con ruolo `COLLEGATO`. La registrazione
-  dell'evento nel giornale della pratica è del livello applicativo.
+* **Testata**: cliente, fornitura, azienda, listino, variazione globale, regole del canone (anticipato o normale, mese di partenza), `meta`. La validità
+  dell'offerta diventa il periodo del contratto.
+* **Prezzi bloccati**: la scelta passa sempre; la versione di listino che il cliente ha firmato solo se i prezzi sono bloccati. Altrimenti il contratto segue il
+  listino.
+* **Eccezioni**: una riga ciascuna, anche quelle spente, ognuna coi suoi componenti, anche spenti. Prezzi, quantità e provenienza del prezzo restano uguali.
+* **Approvazioni del prezzo**: stato e pratica passano com'erano, sulle righe e sui componenti. Ciò che è stato approvato in offerta non si riapprova.
+* **Scheda di fornitura**: il contratto appena nato ne ha già una dall'anagrafica; quella dell'offerta la sovrascrive, perché sono i dati negoziati.
+* **Indirizzi**: quelli dei tipi che il contratto ammette.
+* **La pratica**, se chi chiama la indica: il contratto entra fra i documenti collegati. L'evento sul giornale della pratica lo registra l'applicazione.
+
+**Non passano** le note, né di testata né di riga. Data, numero, categoria del cliente e valuta li decide il contratto, come per ogni contratto nuovo.
 
 ---
 
-### Successione su sovrapposizione
+### La successione: il contratto in corso si accorcia
 
-Dopo i controlli e prima di inserire il contratto, il push:
+Prima di scrivere il contratto, il verbo prende un lucchetto sulla combinazione di billing account, istanza, utility e ambito, così due operatori non lavorano
+insieme sulla stessa fornitura, e cerca un contratto vincolante (né bozza né annullato) che si sovrapponga alla validità dell'offerta.
 
-1. **Serializza sulla combinazione** — un lock transazionale su una chiave derivata da billing
-   account, istanza utility, utility e ambito, nello spazio di nomi di questo lock: due operatori non possono creare contratti
-   sovrapposti nello stesso istante, senza bloccare l'intera tabella.
-2. **Rileva** la sovrapposizione con `fn_contratto_sovrapposto`, sull'ambito `COMMODITY`.
-   ⚠️ Il push non valorizza l'ambito, quindi il nuovo contratto prende il default
-   `COMMODITY`: se un giorno lo valorizzasse, va allineato anche il rilevamento.
-3. **Instrada**:
-   * **nessuna sovrapposizione**: crea il contratto;
-   * **sovrapposizione senza conferma** (`p_chiudi_contratto_esistente` falso, il default):
-     solleva `E_CONTRATTO_OVERLAP_ESISTENTE` col numero del contratto in conflitto, e non crea
-     niente. È il caso che il frontend usa per mostrare il conflitto e chiedere conferma;
-   * **sovrapposizione con conferma**: chiude il vecchio contratto per successione (lo accorcia
-     al giorno prima della nuova validità), poi crea il nuovo.
-4. **Rete di sicurezza** — se il vincolo di esclusione scattasse comunque (gara sfuggita al
-   lock, sovrapposizioni multiple), l'errore grezzo è ritradotto in
-   `E_CONTRATTO_OVERLAP_ESISTENTE`: il client non vede mai l'errore del vincolo.
+* **Nessuno**: si crea il contratto.
+* **Uno, senza conferma**: `E_CONTRATTO_OVERLAP_ESISTENTE` col suo numero, e non si scrive niente. È il caso con cui il frontend mostra il conflitto e chiede.
+* **Uno, con la conferma**: quel contratto si accorcia al giorno prima dell'inizio del nuovo, poi si crea il nuovo. Non si annulla e resta attivo: lo cesserà la chiusura
+  per scadenze quando la data arriva.
 
-> La successione **accorcia** il contratto preesistente, non lo annulla, e non ne cambia lo
-> stato: la cessazione da attivo a cessato la fa il job notturno `chiusura_scadenze_daily`.
+⚠️ La ricerca usa l'ambito `COMMODITY`, lo stesso che il contratto prende per default perché il verbo non lo scrive. Le due cose vanno cambiate insieme.
 
-```text
-fn_push_offerta_a_contratto
-  ├─ controlli: stato di accettazione, documenti vivi dell'offerta
-  ├─ lock sulla combinazione → rilevamento sovrapposizione → instradamento
-  │    └─ [con conferma] chiusura per successione del vecchio contratto
-  ├─ contratto DRAFT con la provenienza dall'offerta
-  │    ├─ default emittente (salta), guard emittente/billing account, numerazione, normalizzazione
-  │    └─ dopo l'inserimento: utility dai precontrattuali
-  ├─ per ogni eccezione: riga con la provenienza dall'eccezione, poi i suoi componenti
-  ├─ utility dell'offerta, sopra quelle dei precontrattuali
-  └─ [con pratica] aggancio del contratto alla pratica
-```
+---
+
+### ⚠️ Che cosa oggi non copre
+
+* **La valuta non passa.** Il contratto la ricalcola da capo: se l'offerta ne aveva una diversa dal default, gli importi restano e la moneta cambia, senza un errore
+  (OC-1).
+* **Il contratto in corso si accorcia subito**, per far nascere una bozza. Una bozza però può sovrapporsi, e non ne avrebbe bisogno fino all'attivazione. Se poi la
+  bozza si annulla, il contratto accorciato resta accorciato, e niente lo segnala (OC-5).
+* **Se l'offerta copre due contratti**, la conferma ne accorcia uno solo: l'altro si scopre all'attivazione. La traduzione dell'errore del vincolo, che il verbo
+  tiene come rete, non scatta mai, perché una bozza non entra nel vincolo (OC-9).
+* **La data della chiusura non si confronta con oggi** e non si chiede l'azione che la cessazione chiede: un'offerta con l'inizio nel passato accorcia un contratto
+  attivo all'indietro (OC-6).
+* **Un listino cambiato dopo l'emissione può fermare il passaggio** col pulsante acceso. L'azione si accende giudicando le righe sulla versione congelata
+  nell'offerta; senza prezzi bloccati il contratto le giudica su quella di oggi, e può rifiutare un'aggiunta ormai a listino o un'eccezione su un articolo uscito (OC-7).
+* **Due messaggi mostrano l'id** dell'offerta invece del suo codice: «ha già generato il contratto» e «ha già generato un ordine» (OC-10).
 
 ---
 
@@ -156,44 +112,41 @@ fn_push_offerta_a_contratto
 
 | Codice | Quando |
 | --- | --- |
-| `E_PARAMETRO_INVALIDO` | l'offerta non è indicata o l'id non è positivo |
+| `E_PARAMETRO_INVALIDO` | l'offerta non è indicata |
 | `E_OFFERTA_NON_TROVATA` | l'offerta non c'è, o è fuori perimetro |
-| `E_OFFERTA_PUSH_STATO_NON_AMMESSO` | l'offerta non è in uno stato di accettazione |
+| `E_OFFERTA_PUSH_STATO_NON_AMMESSO` | l'offerta non è accettata |
 | `E_OFFERTA_CONTRATTO_GIA_GENERATO` | l'offerta ha già un contratto vivo |
 | `E_OFFERTA_ORDINE_GIA_GENERATO` | l'offerta ha già un ordine vivo |
-| `E_CONTRATTO_OVERLAP_ESISTENTE` | c'è un contratto attivo sovrapposto e non si è chiesta la successione, oppure un conflitto residuo intercettato dalla rete di sicurezza |
-| `E_CONFIG_MANCANTE` | manca lo stato DRAFT dei contratti, o un tipo atteso in `config.sorgenti` |
+| `E_CONTRATTO_OVERLAP_ESISTENTE` | c'è un contratto vincolante sovrapposto e non si è confermata la successione |
+| `E_CONTRATTO_SUCCESSIONE_DATA_INVALIDA` | il contratto da accorciare comincia insieme al nuovo, o dopo |
+| `E_SORG_CONF` | il tipo di documento non è nel catalogo delle sorgenti |
+
+Passano col loro codice anche i rifiuti delle regole del contratto e delle sue righe.
 
 ---
 
 ### Test
 
-* `db/pgtap/vendite/offerte_commerciali/test_fn_push_offerta_a_contratto.sql` — il contratto in bozza, la doppia
-  invocazione, gli stati non ammessi, l'offerta che ha già un ordine.
-* `db/pgtap/vendite/offerte_commerciali/test_fn_push_offerta_successione.sql` — la sovrapposizione, con e senza
-  conferma.
-* `db/pgtap/vendite/offerte_commerciali/test-push-offerta-lucchetti-v1.sql` — il push e il verbo gemello bloccano
-  l'offerta prima di cercarne i documenti; il lock della combinazione si prende prima di cercare il contratto
-  sovrapposto.
+* `db/pgtap/vendite/offerte_commerciali/test_fn_push_offerta_a_contratto.sql` — il contratto in bozza, la doppia invocazione, gli stati non ammessi, l'offerta che
+  ha già un ordine.
+* `db/pgtap/vendite/offerte_commerciali/test_fn_push_offerta_successione.sql` — la sovrapposizione, con e senza conferma.
+* `db/pgtap/vendite/offerte_commerciali/test-push-offerta-lucchetti-v1.sql` — i due verbi bloccano l'offerta prima di cercarne i documenti, e il lucchetto sulla
+  combinazione viene prima della ricerca.
+* `db/pgtap/vendite/test-contratto-prezzi-bloccati-v1.sql` — la versione firmata.
+* `db/pgtap/vendite/test-provenienza-prezzo-copie-v1.sql` — la provenienza del prezzo.
 
 ---
 
 ### Note di migrazione
 
-* 2026-05-26 — la copia include i componenti delle eccezioni e l'emittente fiscale 1:1.
-* 2026-05-31 — il push diventa consumatore della successione dei contratti su sovrapposizione.
-* 2026-06-01 — lo stato di approvazione del prezzo viaggia 1:1 anche sulle righe.
-* 2026-06-08 — mutua esclusività fra contratto e ordine generati dalla stessa offerta.
-* 2026-10-11 — il controllo conta solo i documenti vivi: un annullato non consuma l'offerta.
-* 2026-11-06 — ritirata la colonna `vendite.contratti.offerta_id` con la sua unicità: la
-  provenienza del contratto sta in `sorgente_*` (chiave dal tipo, via
-  `script.fn_sorgente_provenienza`), l'unicità è `uq_contratti_sorgente_offerta` sui soli
-  contratti vivi, e le righe del contratto dichiarano l'eccezione d'origine
+* 2026-05-31 — arriva la successione dei contratti. Allora anche le bozze entravano nel vincolo di sovrapposizione, da cui sono uscite poco dopo.
+* 2026-06-08 — contratto e ordine dalla stessa offerta si escludono.
+* 2026-10-11 — contano solo i documenti vivi: un annullato non consuma l'offerta.
+* 2026-11-06 — la provenienza prende il posto della colonna `offerta_id` del contratto, e le righe dichiarano l'eccezione d'origine
   (brief-db-sorgente-documento-e-riga).
-* 2026-12-15 — il push blocca l'offerta, come il verbo gemello. Prima la leggeva senza bloccarla: un push e una
-  generazione d'ordine insieme lasciavano un contratto e un ordine vivi dalla stessa offerta
-  (`brief-db-revisione-anagrafiche-fix`).
-* 2026-12-17 — la versione passa al contratto solo a prezzi bloccati (brief-db-listino-versione-chiusa-dalle-date).
+* 2026-12-15 — il verbo blocca l'offerta. Prima la leggeva soltanto, e un push e una generazione d'ordine insieme potevano lasciare due documenti vivi
+  (brief-db-revisione-anagrafiche-fix).
+* 2026-12-17 — la versione di listino passa solo a prezzi bloccati (brief-db-listino-versione-chiusa-dalle-date).
 
 ---
 

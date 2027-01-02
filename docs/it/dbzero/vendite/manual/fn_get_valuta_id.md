@@ -1,47 +1,52 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_get_valuta_id`
 
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
-**Approfondimento tabelle:**
+> Approfondimento tabelle:
 >
-• [anagrafiche.billing_account](/dbzero/anagrafiche/tabelle/billing_account)  
-> • [config.utilities](/dbzero/config/tabelle/utilities)  
-> • [anagrafiche.gestori](/dbzero/anagrafiche/tabelle/gestori)  
-> • [config.valute](/dbzero/config/tabelle/valute)  
+> * [anagrafiche.billing_account](/dbzero/anagrafiche/tabelle/billing_account) — la valuta del conto
+> * [anagrafiche.emittenti_fiscali](/dbzero/anagrafiche/tabelle/emittenti_fiscali) — la valuta dell'azienda
+> * [anagrafiche.gestori](/dbzero/anagrafiche/tabelle/gestori) — la valuta del gestore
+> * [config.valute](/dbzero/config/tabelle/valute) — il catalogo
 >
-**Approfondimento funzioni:**
+> Approfondimento funzioni:
 >
-• [vendite.trgfn_attivita_fatturabili_normalize](/dbzero/vendite/funzioni/trgfn_attivita_fatturabili_normalize)  
->
+> * [vendite.trgfn_attivita_fatturabili_normalize](/dbzero/vendite/funzioni/trgfn_attivita_fatturabili_normalize) — la usa quando l'attività non dice la valuta
+
+---
+
 ### 🎯 Scopo Principale
-(latest review 26-01-2026)
-La funzione **`vendite.fn_get_valuta_id`** risolve la valuta con fallback
-al **gestore** quando non esistono valori specifici su BA/utility.
+
+Dice in quale valuta nasce un documento o un'attività di vendita quando nessuno l'ha indicata.
 
 ---
 
-### Parametri di input
+### La catena: conto, azienda, gestore
 
-| Parametro                       | Tipo                                                   | Descrizione                           |
-| ------------------------------- | ------------------------------------------------------ | ------------------------------------- |
-| `p_billing_account_id`          | `anagrafiche.billing_account.id%TYPE`                  | Billing account (opzionale).          |
-| `p_emittente_soggetto_ruolo_id` | `anagrafiche.emittenti_fiscali.soggetto_ruolo_id%TYPE` | Emittente di riferimento (opzionale). |
+Risponde il primo che ha una valuta:
 
----
+1. il **billing account**;
+2. l'**azienda** che emette;
+3. il **gestore**, che è uno solo.
 
-### Regola applicata
-
-1. Se il BA ha una valuta configurata usa quella.
-2. Altrimenti usa la valuta dell'**emittente** indicato.
-3. In fallback usa la valuta del **gestore** attivo.
-4. Se ancora NULL → errore bloccante.
+Conto e azienda sono facoltativi: senza, o se non esistono, o se non hanno una valuta, si passa al livello dopo **senza errore**. Solo
+quando nemmeno il gestore ha una valuta la funzione solleva: è una configurazione mancante, e una valuta inventata finirebbe su un
+documento fiscale.
 
 ---
 
-### Note operative
+### Codici errore
 
-* Funzione pensata per l’alimentazione di `attivita_fatturabili` e per calcoli pre‑fattura.
-* Al momento il fallback effettivo e` il **gestore**; BA/utility sono opzionali.
+* `E_CONFIG_MANCANTE` — nessuno dei tre livelli ha una valuta.
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-fn-get-valuta-id-v1.sql` — ogni livello, la precedenza, e i conti o le aziende che non esistono.
+* `db/pgtap/vendite/test-trgfn-documenti-default-valuta.sql` — la valuta proposta alla nascita dei documenti.
 
 ---
 

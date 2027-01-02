@@ -1,6 +1,6 @@
-## 📘 Documentazione Concettuale – Funzione `vendite.trgfn_ddt_guard_destinatario`
+## 📘 Documentazione Concettuale – Trigger function `vendite.trgfn_ddt_guard_destinatario`
 
-> **Ultimo aggiornamento**: 26 dicembre 2026
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
 > 👀 **Vedi anche**
 >

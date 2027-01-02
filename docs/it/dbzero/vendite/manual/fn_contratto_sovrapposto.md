@@ -1,113 +1,70 @@
-## 📘 Documentazione Concettuale – Funzione `vendite.fn_contratto_sovrapposto(...)`
+## 📘 Documentazione Concettuale – Funzione `vendite.fn_contratto_sovrapposto`
 
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
 > 👀 **Vedi anche**
 >
 > Approfondimento tabelle:
-> [vendite.contratti](/dbzero/vendite/tabelle/contratti)
 >
-> Funzioni correlate:
-> [vendite.fn_chiudi_contratto_per_successione](/dbzero/vendite/funzioni/fn_chiudi_contratto_per_successione)
-> [vendite.fn_push_offerta_a_contratto](/dbzero/vendite/funzioni/fn_push_offerta_a_contratto)
+> * [vendite.contratti](/dbzero/vendite/tabelle/contratti) — i contratti e il vincolo di sovrapposizione
 >
-> Contesto di sviluppo:
-> [Brief DB — successione contratti su overlap](/dev/work-done/2026/brief-db-offerta-push-successione-contratto-overlap)
+> Approfondimento funzioni:
+>
+> * [script.fn_check_contratto_sovrapposto](/dbzero/script/funzioni/fn_check_contratto_sovrapposto) — lo stesso giudizio come motivo, per il pulsante «Attiva» e per il guard
+> * [vendite.fn_push_offerta_a_contratto](/dbzero/vendite/funzioni/fn_push_offerta_a_contratto) — la usa prima di creare il contratto
+> * [vendite.fn_chiudi_contratto_per_successione](/dbzero/vendite/funzioni/fn_chiudi_contratto_per_successione) — accorcia il contratto trovato
+>
+> Guide:
+>
+> * [Gestione contratti](/guide/gestione-contratti) — la successione fra contratti
 
 ---
 
 ### 🎯 Scopo Principale
 
-`vendite.fn_contratto_sovrapposto(...)` risponde a una sola domanda, **senza
-modificare nulla**: *«per questo cliente/utility e in questo periodo esiste già
-un contratto attivo?»*. È il **rilevamento** del meccanismo generico di
-successione contratti (il "chiudi il vecchio e apri il nuovo").
+Risponde a una domanda: per questa fornitura, in questo periodo, c'è già un contratto vincolante? Restituisce il suo id, oppure niente se il periodo è libero.
 
-Restituisce l'`id` del contratto che si sovrappone, oppure `NULL` se la finestra
-è libera. Essendo di **sola lettura** (`STABLE`), può essere usata anche dal
-backend come *pre-check* per mostrare il conflitto all'utente **prima** di
-tentare la creazione del nuovo contratto (anteprima FE), senza rischiare l'errore
-grezzo del database.
-
-È un meccanismo **di dominio contratti**, non legato all'offerta. I consumatori
-sono due: il push offerta→contratto, e l'attivazione del contratto attraverso
-[`script.fn_check_contratto_sovrapposto`](/dbzero/script/funzioni/fn_check_contratto_sovrapposto),
-che la leggono sia il pulsante «Attiva» sia il guard di transizione.
-
-⚠️ «Attivo» qui sopra vuol dire **vincolante**: conta anche un contratto
-**cessato**, perché il criterio è `partecipa_overlap_snapshot` (né bozza né
-annullato), lo stesso del vincolo di esclusione.
+Legge soltanto e non solleva mai: che cosa fare del conflitto lo decide chi chiama. Serve al passaggio dall'offerta, all'attivazione e all'anteprima che mostra il conflitto
+all'operatore prima di provarci. Non sa niente di offerte: è una regola del contratto.
 
 ---
 
-### Come decide
+### Vincolante: né bozza né annullato
 
-Il contratto è considerato "in conflitto" quando coincidono **tutti** gli
-attributi della chiave del vincolo di esclusione `ex_contratti_no_overlap` e i
-periodi si sovrappongono:
+Il contratto trovato ha lo stesso billing account, la stessa istanza, la stessa utility e lo stesso ambito, e un periodo che si sovrappone. Conta solo se è **vincolante**: una bozza e un
+annullato non contano, uno **cessato sì**, per il periodo in cui è valso.
 
-- stesso `billing_account_id`, `istanza_utility_id`, `utility_id`, `ambito`;
-- contratto **non abortito** (`NOT is_abortito_snapshot`): i contratti annullati
-  non contano, esattamente come per il vincolo di esclusione;
-- le due finestre temporali si sovrappongono (operatore `&&`).
-
-**Finestra del nuovo contratto** — costruita internamente con la **stessa
-formula** della colonna generata `contratti.validita`:
-
-```sql
-daterange(COALESCE(p_valido_dal, '-infinity'), COALESCE(p_valido_al, 'infinity'), '[]')
-```
-
-Il `COALESCE` simmetrico è essenziale (linee-guida-sql §7b): garantisce che il
-confronto `&&` lavori su rappresentazioni interne identiche anche quando
-`valido_al` è `NULL` (contratto perpetuo), evitando falsi negativi.
-
-**Quale contratto restituisce** — il vincolo di esclusione garantisce che i
-contratti non abortiti **esistenti** non si sovrappongano tra loro, ma una
-finestra candidata ampia può sovrapporne più d'uno. In quel caso la funzione
-restituisce l'**incumbent**: prima il contratto la cui validità *contiene* la
-data di decorrenza del nuovo, poi il più recente (`ORDER BY ... LIMIT 1`).
-Eventuali conflitti residui sono comunque intercettati dal *backstop* del
-consumatore (vedi `fn_push_offerta_a_contratto`).
+È lo stesso criterio del vincolo di esclusione della tabella, letto dalla stessa colonna. Se divergessero, la funzione direbbe libero un periodo che il vincolo rifiuta.
 
 ---
 
-### Parametri
+### Un contratto senza fine
 
-| Parametro              | Tipo      | Note                                                                 |
-| ---------------------- | --------- | -------------------------------------------------------------------- |
-| `p_billing_account_id` | `bigint`  | Dichiarato `bigint` (non `integer`) per accettare via *widening* sia i chiamanti `contratti` (integer) sia `offerte_commerciali` (bigint). |
-| `p_istanza_utility_id` | `bigint`  | Come sopra.                                                          |
-| `p_utility_id`         | `integer` | Coincide con il tipo in entrambe le tabelle.                         |
-| `p_ambito`             | `varchar` | Tipicamente `'COMMODITY'` (default di `contratti.ambito`).           |
-| `p_valido_dal`         | `date`    | Data inizio della finestra candidata.                               |
-| `p_valido_al`          | `date`    | Data fine; `NULL` = contratto perpetuo.                             |
+Il periodo cercato si costruisce come quello scritto sui contratti: ultimo giorno compreso, e senza una fine vale per sempre. Le due forme devono restare uguali, o un contratto aperto
+sfuggirebbe al confronto.
 
 ---
 
-### 📦 Output
+### Quale, se sono più d'uno
 
-| Campo            | Tipo     | Descrizione                                                       |
-| ---------------- | -------- | ----------------------------------------------------------------- |
-| `RETURNS bigint` | bigint   | `id` del contratto sovrapposto (incumbent), oppure `NULL`.        |
+Due contratti vincolanti non si sovrappongono fra loro, ma un periodo ampio può coprirne più d'uno. La funzione ne dice **uno solo**: prima quello in corso il giorno in cui comincerebbe il
+nuovo, poi quello cominciato per ultimo.
 
----
-
-### Codici errore
-
-Nessuno: la funzione **non solleva mai** errori. È un puro rilevamento. La
-gestione del conflitto (errore parlante o successione) spetta al chiamante.
+⚠️ Chi risolve il conflitto trovato non ha quindi la garanzia che non ce ne sia un altro: il secondo emerge alla domanda successiva, di norma all'attivazione (OC-9).
 
 ---
 
-### Esempio d'uso
+### Test
 
-```sql
--- C'è già un contratto attivo per questa quintupla nel 2026?
-SELECT vendite.fn_contratto_sovrapposto(
-    173, 197, 5, 'COMMODITY', DATE '2026-05-26', NULL
-);
--- 4821  -> esiste il contratto 4821 sovrapposto
--- NULL  -> finestra libera, si può creare senza successione
-```
+* `db/pgtap/vendite/contratti/test_fn_successione_contratti.sql` — periodo libero, sovrapposto, contratti che non contano.
+* `db/pgtap/vendite/test-contratto-attiva-spento-se-sovrapposto-v1.sql` — lo stesso giudizio nel guard e nel pulsante.
+
+---
+
+### Note di migrazione
+
+* 2026-05-31 — nasce con la successione dei contratti (brief-db-offerta-push-successione-contratto-overlap).
+* 2026-06-02 — le bozze smettono di contare, come nel vincolo (brief-db-contratti-overlap-draft-scope).
 
 ---
 

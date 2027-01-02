@@ -1,26 +1,51 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_get_lotto_task_last_run`
+
+> **Ultimo aggiornamento**: 2 gennaio 2027
+>
+> 👀 **Vedi anche**
+>
+> Approfondimento tabelle:
+>
+> * [vendite.fatturazione_lotti_task_runs](/dbzero/vendite/tabelle/fatturazione_lotti_task_runs) — le corse dei task
+>
+> Approfondimento funzioni:
+>
+> * [vendite.fn_resolve_lotto_task_execution_mode](/dbzero/vendite/funzioni/fn_resolve_lotto_task_execution_mode) — legge la stessa ultima corsa, e ne ricava che cosa fare
+> * [vendite.fn_list_lotto_task_runs](/dbzero/vendite/funzioni/fn_list_lotto_task_runs) — l'elenco di tutte le corse
+
+---
+
 ### 🎯 Scopo Principale
-Restituisce l'ultimo task run disponibile per lotto/step/task.
+
+Restituisce l'ultima corsa di un task, per un lotto e uno stato del documento: esito, tentativo, tempi, errore e metadati.
 
 ---
 
-### Regole principali
+### Quale corsa è l'ultima
 
-* `p_lotto_id` obbligatorio (`> 0`)
-* `p_task_code` obbligatorio
-* filtro su `stato_doc_fiscale_id` con confronto `IS NOT DISTINCT FROM`
-* ordinamento per tentativo/id decrescente
+Quella col tentativo più alto; a parità, la riga più recente. Uno stato del documento vuoto si confronta come un valore: trova le
+corse senza stato. Se il task non è mai partito non torna nessuna riga.
+
+Non guarda se la corsa è attiva, e nemmeno lo fa chi decide se rifare il task: conta l'esito.
 
 ---
 
-### Output
+### ⚠️ Che cosa oggi non copre
 
-Ultima riga runtime con:
-* stato task
-* tentativo
-* timestamp start/end
-* eventuale errore
-* metadati run
+* Nessun oggetto del database né il backend la chiama: la prova solo un test. Chi decide che cosa fare di un task fa la stessa
+  lettura per conto suo (LO-21).
+
+---
+
+### Codici errore
+
+* `E_PARAMETRO_INVALIDO` — manca il lotto o il codice del task.
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-fatturazione-pipeline-task-runtime.sql` — l'ultima corsa dopo un errore.
 
 ---
 

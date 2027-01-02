@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/vendite/manual/fn_seme_secchio_progressivo.md" %}
 # ⚙️ Funzione `fn_seme_secchio_progressivo`
 
 ```sql

@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/vendite/manual/vw_fatture_lista.md" %}
 # 🔍 View `vw_fatture_lista`
 
 > 📝 **Descrizione**

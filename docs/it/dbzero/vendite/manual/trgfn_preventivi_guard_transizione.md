@@ -1,146 +1,130 @@
-## 📘 Documentazione Concettuale – Funzione `vendite.trgfn_preventivi_guard_transizione()`
+## 📘 Documentazione Concettuale – Trigger function `vendite.trgfn_preventivi_guard_transizione`
 
-> **Ultimo aggiornamento**: 4 dicembre 2026
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
 > 👀 **Vedi anche**
 >
-Approfondimento tabelle:
-> • [vendite.preventivi](/dbzero/vendite/tabelle/preventivi)
-> • [config.stati_doc_preventivi](/dbzero/config/tabelle/stati_doc_preventivi)
-> • [config.transizioni_stati_preventivi](/dbzero/config/tabelle/transizioni_stati_preventivi)
+> Approfondimento tabelle:
 >
-Approfondimento funzioni:
-> • [vendite.trgfn_preventivi_guard_annullamento](/dbzero/vendite/funzioni/trgfn_preventivi_guard_annullamento)
-> • [vendite.fn_cambia_stato_preventivo](/dbzero/vendite/funzioni/fn_cambia_stato_preventivo)
+> * [vendite.preventivi](/dbzero/vendite/tabelle/preventivi) — la tabella su cui è montato
+> * [config.transizioni_stati_preventivi](/dbzero/config/tabelle/transizioni_stati_preventivi) — la matrice dei passaggi
+> * [config.stati_doc_preventivi](/dbzero/config/tabelle/stati_doc_preventivi) — quale stato è l'emissione, quale l'accettazione
 >
-Pattern correlato (domini gemelli):
-> • [vendite.trgfn_ordini_guard_transizione](/dbzero/vendite/funzioni/trgfn_ordini_guard_transizione)
+> Approfondimento funzioni:
+>
+> * [script.fn_check_preventivo_emettibile](/dbzero/script/funzioni/fn_check_preventivo_emettibile) — i motivi che impediscono di emettere
+> * [script.fn_check_preventivo_accettabile](/dbzero/script/funzioni/fn_check_preventivo_accettabile) — i motivi che impediscono di accettare
+> * [vendite.trgfn_preventivi_guard_annullamento](/dbzero/vendite/funzioni/trgfn_preventivi_guard_annullamento) — l'annullo, che parla prima
+> * [vendite.fn_cambia_stato_preventivo](/dbzero/vendite/funzioni/fn_cambia_stato_preventivo) — il verbo di stato
+> * [vendite.trgfn_ordini_guard_transizione](/dbzero/vendite/funzioni/trgfn_ordini_guard_transizione) — il gemello dell'ordine
+>
+> Guide:
+>
+> * [Gestione preventivi](/guide/gestione-preventivi) — stati e passaggi
+> * [Il modello del documento di vendita](/guide/modello-documento-di-vendita) — emissione e passaggi, comuni ai documenti
 
 ---
+
 ### 🎯 Scopo Principale
 
-**Enforcement DB-first del grafo transizioni del preventivo.** Una transizione
-`OLD.stato → NEW.stato` è ammessa solo se presente e **attiva** in
-`config.transizioni_stati_preventivi`.
+Giudica ogni cambio di stato di un preventivo: il passaggio deve essere nella matrice, e verso l'emissione e l'accettazione devono valere le
+loro condizioni.
 
-Il grafo non è hardcodato: viene letto dalla matrice, la **stessa** che alimenta
-`fn_available_actions_preventivo`. Da qui la proprietà che conta davvero — la UI non può
-proporre ciò che il database rifiuta, né il contrario. Un solo dato, due consumatori.
-
-Porta il preventivo in linea con ordine, DDT, commessa, reso, contratto e offerta, che
-avevano già il loro guard di transizione.
+Vale per ogni strada: un verbo, un processo, qualunque altro scrittore.
 
 ---
 
-### Aggancio
+### Il passaggio deve essere nella matrice
 
-Trigger `trg_preventivi_a10_guard_transizione_upd` — fase `_a10_`,
-`BEFORE UPDATE OF stato_doc_preventivo_id` su `vendite.preventivi`, `FOR EACH ROW`.
-
-Intercetta **ogni** chiamante — la porta `fn_cambia_stato_preventivo`, gli handler
-applicativi, un `UPDATE` diretto: nessuna strada può forzare una transizione illegale.
+La coppia stato di partenza e stato di arrivo deve esserci in `config.transizioni_stati_preventivi`, attiva. Il grafo non è scritto nella
+funzione: è la **stessa** matrice da cui la capability propone i pulsanti. Così l'interfaccia non può proporre ciò che il database rifiuta,
+né il contrario.
 
 ---
 
-### Regole applicate
+### Per emettere
 
-Ogni regola legge il **significato** della destinazione dal vocabolario
-`config.stati_doc_preventivi` (le colonne `emissione` e `accettazione`), mai il codice: i
-`codice_interno` dei due stati servono solo al contesto dell'errore.
-
-1. **No-op** se `stato_doc_preventivo_id` non è distinto dal precedente (`UPDATE` su altre
-   colonne dello stesso set).
-2. **Regola 1** — la coppia `(stato_da, stato_a)` deve esistere in
-   `config.transizioni_stati_preventivi` con `attivo IS TRUE`.
-3. **Regola 2** — verso lo **stato di emissione** (`script.fn_stato_emissione_id`): almeno una
-   riga attiva (conta la presenza: un totale zero si emette), poi il primo motivo di
-   [script.fn_check_preventivo_emettibile](/dbzero/script/funzioni/fn_check_preventivo_emettibile):
-   la validità finita, una riga con un prezzo senza aliquota, gli indirizzi, i **prezzi non
-   autorizzati**.
-4. **Regola 3** — verso lo **stato di accettazione** (`script.fn_stato_accettazione_id`): il
-   primo motivo di
-   [script.fn_check_preventivo_accettabile](/dbzero/script/funzioni/fn_check_preventivo_accettabile)
-   con `NEW.validita_al`: la validità finita (senza aspettare il job delle scadenze), poi i
-   prezzi non autorizzati. Un preventivo con un prezzo che nessuno ha autorizzato non diventa
-   un impegno. La data entra da `NEW` perché il trigger è `BEFORE ROW`.
-
-⭐ Le regole 2 e 3 stanno sulla **destinazione**, non su una coppia cablata: una strada nuova
-verso lo stato di emissione o di accettazione nasce già coperta, e spostare la marca nel
-vocabolario sposta la regola con lei. La capability
-`fn_available_actions_preventivo` legge le **stesse** funzioni, sulla **stessa** marca, per
-spegnere «Emetti» e «Accetta»: il pulsante e il guard non possono dissentire. «Annulla» non
-le legge: resta sempre acceso.
+* almeno una riga attiva. Conta la presenza: un preventivo a totale zero si emette;
+* nessuna riga con un prezzo e senza aliquota IVA;
+* nessun prezzo in attesa o rifiutato, su righe e componenti attivi;
+* gli indirizzi sono del cliente del preventivo;
+* la validità non è già finita.
 
 ---
 
-### ⭐ Il trigger del prezzo che non c'è più (ritirato il 2026-09-24)
+### Per accettare
 
-Fino al 2026-09-24 il prezzo in approvazione lo guardava un trigger suo,
-`trg_preventivi_a10_guard_transizione_approvazione_upd`
-(`vendite.trgfn_preventivi_guard_transizione_approvazione`, nato con lo Sprint E dei
-listini v5, §14.6). È stato **riassorbito dalla Regola 3** (`20260924-24`), perché era una
-seconda copia di una regola che ora sta in un posto solo — e una copia diversa:
-
-| | Trigger a10 (ritirato) | Oggi |
-| --- | --- | --- |
-| Prezzo **rifiutato** | passava | blocca (D-1) |
-| Emissione con un prezzo in attesa | passava | blocca (D-2) |
-| Righe e componenti **disattivati** | contavano | non contano |
-| Codice | `E_PREVENTIVO_RIGHE_PRICING_PENDENTI` (ritirato) | `E_DOC_PREZZO_PENDENTE` / `E_DOC_PREZZO_RIFIUTATO` |
-
-L'idea di fondo non è cambiata: un preventivo accettato è un impegno verso il cliente, e non
-si prende con un prezzo che nessuno ha autorizzato. Cambia che vale anche per l'emissione,
-anche per il rifiuto, e che la stessa regola vale per tutti i documenti di vendita.
+* la validità non è finita, anche se il giro notturno delle scadenze non è ancora passato;
+* nessun prezzo in attesa o rifiutato. Un preventivo accettato è un impegno verso il cliente, e non si prende con un prezzo che nessuno ha
+  autorizzato.
 
 ---
 
-### ⚠️ Che cosa **non** fa, per scelta
+### ⭐ Le condizioni stanno sulla destinazione
 
-* **Non valuta l'ammissibilità dell'annullamento.** Quella ha il suo guard dedicato,
-  `trgfn_preventivi_guard_annullamento`. Qui si verifica che la strada *esista*, non che sia
-  *percorribile*.
+Emissione e accettazione si riconoscono dalla marca nel vocabolario, non dal codice dello stato né da una coppia di stati. Una strada nuova
+verso quello stato nasce già coperta, e spostare la marca sposta la regola con lei.
+
+I motivi li elencano le stesse funzioni che spengono «Emetti» e «Accetta» nella capability: pulsante e guard non possono dissentire.
+L'annullo non chiede niente di tutto questo: un preventivo con un prezzo rifiutato si può sempre annullare.
 
 ---
 
-### ⚠️ Chi parla per primo: l'ordine alfabetico decide l'errore
+### ⚠️ Che cosa non fa, per scelta
 
-Su `vendite.preventivi` convivono due guard `BEFORE UPDATE` legati allo stato, e i trigger
-`BEFORE ROW` scattano in **ordine alfabetico**:
+Non dice se l'annullo si può fare: verifica solo che la strada **esista**. Che sia percorribile lo dice
+`vendite.trgfn_preventivi_guard_annullamento`.
 
-1. `trg_preventivi_a10_guard_annullamento_upd`
-2. `trg_preventivi_a10_guard_transizione_upd` ← **questo, per ultimo**
+---
 
-(Fino al 2026-09-24 in mezzo c'era anche `trg_preventivi_a10_guard_transizione_approvazione_upd`,
-ritirato: sopra.)
+### ⚠️ Chi parla per primo
 
-Conseguenza pratica: se si tenta di annullare un preventivo che ha già figli a valle **e** la
-transizione verso lo stato di annullo non fosse in matrice, l'errore che arriva all'utente è quello
-dell'**annullabilità**, non `E_PREV_TRANSIZIONE_NON_AMMESSA`. Questo guard non viene neppure
-raggiunto.
+I trigger della tabella scattano in ordine di nome: prima il guard dell'annullo, poi questo. Un annullo vietato si ferma là, e qui non
+arriva. Un test che aspetta l'errore della transizione va costruito su un caso che l'altro guard lascia passare.
 
-Da tenere presente scrivendo i pgTAP: un test che si aspetta il codice della transizione va
-costruito su un caso che l'altro guard lascia passare.
+---
+
+### ⚠️ Che cosa oggi non copre
+
+* **Non guarda se la revisione è superata.** Un preventivo emesso si accetta anche quando dello stesso numero esiste già una revisione più
+  recente e viva (PR-4).
+* **Una riga con quantità negativa e senza aliquota non ferma l'emissione.** Il controllo dell'aliquota guarda le stesse righe del riepilogo
+  IVA, cioè quelle con quantità maggiore di zero (PR-1).
 
 ---
 
 ### Codici errore
 
 | Codice | Quando |
-|--------|--------|
-| `E_PREV_TRANSIZIONE_NON_AMMESSA` | Coppia `(stato_da, stato_a)` assente o non attiva in `config.transizioni_stati_preventivi` |
-| `E_PREV_NESSUNA_RIGA_ATTIVA` | Regola 2: verso lo stato di emissione, nessuna riga attiva |
-| `E_PREV_EMISSIONE_VALIDITA_SCADUTA` | Regola 2: verso lo stato di emissione, la validità è finita |
-| `E_PREV_RIGA_IVA_MANCANTE` | Regola 2: una riga con un prezzo senza aliquota |
-| `E_PREV_VALIDITA_SCADUTA` | Regola 3: verso lo stato di accettazione, la validità è finita |
-| `E_DOC_PREZZO_PENDENTE` | Regole 2 e 3: prezzi in attesa di approvazione |
-| `E_DOC_PREZZO_RIFIUTATO` | Regole 2 e 3: prezzi rifiutati dal responsabile |
+| --- | --- |
+| `E_PREV_TRANSIZIONE_NON_AMMESSA` | il passaggio non è nella matrice, o è spento |
+| `E_PREV_NESSUNA_RIGA_ATTIVA` | si emette senza righe attive |
+| `E_PREV_RIGA_IVA_MANCANTE` | si emette con una riga che ha un prezzo e non ha l'aliquota |
+| `E_PREV_EMISSIONE_VALIDITA_SCADUTA` | si emette con la validità già finita |
+| `E_PREV_VALIDITA_SCADUTA` | si accetta con la validità finita |
+| `E_DOC_PREZZO_PENDENTE` | si emette o si accetta con un prezzo in attesa |
+| `E_DOC_PREZZO_RIFIUTATO` | si emette o si accetta con un prezzo rifiutato |
 
-I motivi della Regola 2 arrivano da `fn_check_preventivo_emettibile`, che compone anche
-`script.fn_check_indirizzi_documento_cliente`: l'elenco completo è nella sua pagina.
+Il motivo sugli indirizzi è nella pagina di `script.fn_check_indirizzi_documento_cliente`. Se i motivi sono più d'uno la frase dice il
+primo, e l'elenco intero sta nel contesto dell'errore.
 
-Sollevato via `script.fn_log_and_raise_error` con il `tx_id` a `NULL` (il log prende la transazione
-in corso); il context riporta
-`preventivo_id`, `numero`, `stato_da` e `stato_a` in codici interni leggibili.
+---
+
+### Test
+
+* `db/pgtap/vendite/test-preventivi-guard-transizione-v1.sql` — la matrice, e la regola sulle righe che sta nel guard.
+* `db/pgtap/vendite/test-preventivi-guard-emissione-iva.sql` — la riga senza aliquota.
+* `db/pgtap/vendite/test-preventivo-scadenza-v1.sql` — la validità finita.
+* `db/pgtap/script/test-fn-check-prezzi-autorizzati-v1.sql`, `db/pgtap/vendite/test-preventivi-approvazione-prezzo.sql` — i prezzi.
+* `db/pgtap/vendite/test-preventivo-stati-dal-vocabolario-v1.sql` — la marca spostata nel vocabolario.
+
+---
+
+### Note di migrazione
+
+* 2026-09-24 — assorbe il trigger che guardava i prezzi da approvare, ritirato col suo codice `E_PREVENTIVO_RIGHE_PRICING_PENDENTI`. Quello
+  fermava solo l'accettazione, lasciava passare il prezzo rifiutato e contava anche righe e componenti spenti.
+* 2026-10-25 — la regola «almeno una riga attiva» entra qui: prima stava nel verbo, e una scrittura diretta la aggirava.
 
 ---
 
