@@ -2,12 +2,13 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2027-01-02
 
-**Riparte: Tid, col collaudo a video (riga 6), e la sessione DB con una richiesta sola (riga 5-bis), che non aspetta
-più niente: D-F23 è decisa il 2027-01-02, (b).** Il giro BE/FE
+**Riparte: il team BE/FE, col pulsante sul lotto (riga 5-ter); Tid col collaudo a video (riga 6).** R-F5 è
+**applicata e committata** il 2027-01-02 (§10.8): `/verifica-db` passata, pgTAP verdi come applicazione, doc
+rigenerata. Il giro BE/FE
 è **scritto e provato** il 2027-01-01 (§10.7): le rotte del cliente, il terzo lavoro del processo delle mail, la
 cache, le due pagine «Fatture» con la voce nella barra, «Dichiara inviata» sulla fattura, la doc e la guida d'uso.
-**Manca un pezzo solo:** il pulsante «Dichiara inviate» sul **lotto**. La rotta c'è ed è provata; il pulsante aspetta
-che il database dica quando proporlo (§10.7, R-F5). Il giro BE/FE è **committato** il 2027-01-02 (`20e72661d`, su
+**Manca un pezzo solo:** il pulsante «Dichiara inviate» sul **lotto**. La rotta c'è ed è provata; il database ora
+dice quando proporlo e sceglie lui le fatture (§10.8), e la richiesta al BE/FE è scritta lì. Il giro BE/FE è **committato** il 2027-01-02 (`20e72661d`, su
 `dev/backend-tid`), con «Mostra altre» col ricordo della posizione e «Torna su».
 Il giro DB è chiuso e applicato dal 2027-01-01 (§10.5); il piano in vigore è quello del §10.3.
 
@@ -21,16 +22,16 @@ Il giro DB è chiuso e applicato dal 2027-01-01 (§10.5); il piano in vigore è 
 | 3-ter | sessione DB | Il giro DB, seconda metà: le letture (R-F2) e la mail su richiesta (R-F4) | §10.5 | fatto, applicato il 2027-01-01 |
 | 4 | Tid | `/verifica-db` in una sessione nuova, l'apply (migrate e ci_apply), i pgTAP come applicazione, la doc rigenerata, il commit | §10.5 | fatto il 2027-01-01 |
 | 5 | team BE/FE | Le rotte e le pagine | §8, §10.7 | fatto il 2027-01-01, tranne il pulsante sul lotto |
-| 5-bis | Tid, poi sessione DB | R-F5: il lotto dice se si può dichiarare inviato, e che cosa fa con le fatture già inviate | §10.7 | **tocca alla sessione DB**: D-F23 decisa il 2027-01-02, (b) |
-| 5-ter | team BE/FE | Il pulsante «Dichiara inviate» sul lotto | §10.7 | la riga 5-bis |
+| 5-bis | Tid, poi sessione DB | R-F5: il lotto dice se si può dichiarare inviato, e che cosa fa con le fatture già inviate | §10.8 | fatto: applicata e committata il 2027-01-02 (`/verifica-db` passata, pgTAP verdi come applicazione, doc rigenerata) |
+| 5-ter | team BE/FE | Il pulsante «Dichiara inviate» sul lotto, e la rotta sul verbo nuovo | §10.8, «Richiesta al team BE/FE» | **tocca a loro**: il DB è applicato |
 | 6 | Tid | Il collaudo a video (non aspetta il lotto) | §10.7, «Per il collaudo» | **tocca a lui**; fatto il 2027-01-02 per gli elenchi («Mostra altre» col ricordo, «Torna su») |
 | 7 | chi chiude | Guide, guida d'uso, archiviazione in `work-done/` | §9 | 1 … 6 |
 
-**Decisioni aperte di Tid:** D-F22, trovata nel giro DB, che non ferma niente (§10.5, «Da decidere»). Chiuse:
+**Decisioni aperte di Tid:** le scelte L-1 … L-4 di R-F5, fatte scrivendo e da confermare (§10.8); D-F22, trovata nel giro DB, che non ferma niente (§10.5, «Da decidere»). Chiuse:
 D-F7 … D-F21, D-F23 (il lotto: (b), 2027-01-02), P-1, S-1 … S-6, e le scelte B-1 … B-7 del giro BE/FE, confermate
 come sono il 2027-01-02 (§10.7).
 **Committato** il 2027-01-02 (`20e72661d`): tutto il giro BE/FE (§10.7 elenca i file), questo brief,
-`.codex/PROJECT_CONTEXT.md`. Da committare restano le sole righe di stato scritte dopo.
+`.codex/PROJECT_CONTEXT.md`. Poi, lo stesso giorno, il giro DB di R-F5 (§10.8 elenca i file), con la doc rigenerata e questo brief.
 
 ## 0. Il piano da percorrere
 
@@ -1004,9 +1005,156 @@ La suite intera non è stata lanciata: si lancia alla chiusura del brief.
   suo tetto (50.000) tronca con un avviso nel log. Su «tutte o nessuna» un elenco troncato dichiarerebbe una parte
   del lotto senza dirlo. La scelta delle fatture del lotto va nel database, con la risposta a D-F23.
 
-**Resta da fare:** R-F5 (sessione DB, con la regola (b) di D-F23), poi il pulsante sul lotto; il collaudo a video (fatto il
+**Resta da fare:** il pulsante sul lotto (R-F5 è applicata e committata il 2027-01-02, §10.8); il collaudo a video (fatto il
 2027-01-02 per gli elenchi: «Mostra altre» col ricordo della posizione e «Torna su»); alla
 chiusura la suite intera, i rimandi del §9 e l'archiviazione.
+
+### 10.8 R-F5: il lotto dichiarato inviato — giro DB, 2027-01-02
+
+**Stato: applicato e committato il 2027-01-02.** Scritto, provato sullo scratch e passato da `/verifica-db` lo stesso giorno.
+
+#### Piano a spunta
+
+- [x] 2027-01-02 — la check del lotto, il verbo del lotto, la capability del lotto con l'azione nuova
+- [x] 2027-01-02 — il codice nuovo nei due CSV, il pgTAP, il conteggio del rubinetto (112 → 113)
+- [x] 2027-01-02 — la prova sullo scratch: andata, rosso col mutante, ritorno, vicini e presidi
+- [x] 2027-01-02 — la guida `fatturazione` e la pagina manuale di `fn_available_actions_lotto`
+- [x] 2027-01-02 — `/verifica-db` in una sessione nuova: nessun difetto nei changeSet, tre correzioni a test e pagine (più sotto)
+- [x] 2027-01-02 — Tid: l'apply di `20261230-41`, `-42`, `-43` coi due CSV (`EXECUTED` su dbdev, `EXECUTE` sul verbo a `zeroerp_app`)
+- [x] 2027-01-02 — Tid: i pgTAP verdi come applicazione, la doc auto-generata rigenerata (due pagine nuove, la capability aggiornata)
+- [x] 2027-01-02 — il commit
+- [ ] team BE/FE — la richiesta qui sotto (riga 5-ter)
+
+#### Che cosa è scritto
+
+| File | Che cosa fa |
+| --- | --- |
+| `20_code/script/20261230-41-create-fn-check-lotto-dichiarabile-inviato-mctit.yaml` | `script.fn_check_lotto_dichiarabile_inviato(lotto_id)`: rende `[]` oppure **un** motivo. Se una fattura del lotto ha un motivo diverso da «già inviata», rende quel motivo com'è (la prima per id). Se non resta nessuna fattura dichiarabile (lotto vuoto, o tutte già inviate), rende `NIENTE_DA_DICHIARARE` |
+| `20_code/vendite/20261230-42-create-fn-dichiara-lotto-inviato-mctit.yaml` | `vendite.fn_dichiara_lotto_inviato(lotto_id)`: permesso `dichiara_fatture_inviate`, lotto nel perimetro dell'operatore, lucchetto sulle fatture del lotto, poi **chiama la check** e solleva il suo motivo; dichiara le fatture dichiarabili passando per `vendite.fn_dichiara_fatture_inviate`. Non scrive `fatture_sdi` di suo |
+| `20_code/script/20261230-43-update-fn-available-actions-lotto-dichiara-inviate-mctit.yaml` | `script.fn_available_actions_lotto` rende anche `dichiara_inviate`, a chi ha il permesso, con `enabled` e `reasons` della check. `can_change_state` non la conta: non è un passaggio di stato |
+| `80_data/sql/config/codici_errore.csv`, `messaggi_errore.csv` | `E_LOTTO_NIENTE_DA_DICHIARARE_INVIATO` (`CONFLITTO_STATO`), messaggio italiano con id 1844 |
+| `db/pgtap/vendite/test-dichiara-lotto-inviato-v1.sql` | 19 asserzioni: forma, permesso, lotto nullo e inesistente, fattura senza numero, invio in corso (tutte o nessuna), lotto misto (dichiara le due dichiarabili, non tocca la già inviata), lotto tutto inviato, lotto vuoto, altra azienda, presidio sul sorgente |
+| `db/pgtap/script/test-rubinetto-primo-motivo-v1.sql` | il conteggio dei chiamanti del rubinetto, 112 → 113 |
+
+La regola è quella di D-F23 (b): **le già inviate si saltano, ogni altro motivo ferma tutto, e senza niente da
+dichiarare il lotto lo dice**. Verbo e capability leggono la stessa check: il pulsante acceso e il verbo che
+riesce sono la stessa risposta.
+
+#### Scelte fatte scrivendo, da confermare
+
+| # | Scelta | Perché | L'alternativa |
+| --- | --- | --- | --- |
+| L-1 | Un codice nuovo, `E_LOTTO_NIENTE_DA_DICHIARARE_INVIATO`, per il lotto vuoto e per il lotto già tutto inviato | Sono la stessa risposta per chi guarda: non c'è niente da fare. `E_FATTURA_GIA_INVIATA` parla di una fattura e porta il suo numero | Due codici distinti, vuoto e tutto inviato |
+| L-2 | La check solleva `E_LOTTO_NON_TROVATO` su un lotto che non c'è, invece di renderlo come motivo | Un lotto che non c'è non ha un pulsante da spegnere: è una chiamata sbagliata, come nelle check sorelle del lotto | Un motivo in più nell'elenco |
+| L-3 | L'azione è resa in **ogni stato** del lotto a chi ha il permesso; la spegne solo la check | Lo stato del lotto non dice niente sull'invio delle sue fatture: lo dicono le fatture. Un lotto in bozza ha fatture senza numero, e la check lo dice col motivo giusto | Una matrice stato → azione, come per i passaggi |
+| L-4 | Nessun lucchetto sulla riga del lotto: il verbo blocca le **fatture**, in ordine di id | Il verbo scrive sulle fatture, non sul lotto; l'ordine per id è quello del verbo della fattura, quindi i due non si incrociano | Bloccare anche il lotto |
+
+#### Limiti dichiarati
+
+- **Il costo cresce col lotto.** La check del lotto chiama la check della fattura una volta per fattura, due passate
+  nel caso peggiore; il verbo la rilegge per scegliere che cosa dichiarare. La capability la paga a ogni apertura
+  del dettaglio. La via d'uscita, se serve, è un nucleo a insieme condiviso dalle due check: non è scritto.
+- La prova è fatta sullo scratch, **da proprietario**: non vede ciò che vede l'applicazione. I pgTAP come
+  applicazione li lancia Tid.
+- Il rubinetto dei codici contro un database e `check_license.py` sui file nuovi **non sono stati lanciati**
+  (il secondo guarda l'indice di git, vuoto).
+- Le pagine `manual/` delle due funzioni nuove **non sono scritte**, come per le sorelle della fattura
+  (`fn_check_fattura_dichiarabile_inviata`, `fn_dichiara_fatture_inviate`): la regola sta nel COMMENT e nella guida.
+
+#### Prove — 2027-01-02, scratch, in ROLLBACK
+
+- Il test nuovo: 19 su 19 con l'estratto; senza, si interrompe (atteso). Con lo `search_path` del runner: 19 su 19.
+- **Rosso col mutante**: tolta dalla check l'esclusione di «già inviata», il test si ferma al lotto misto.
+- **Ritorno**: i tre rollback in ordine inverso tolgono le due funzioni e riportano la capability di prima
+  (`test-available-actions-lotto-v1` 17 su 17).
+- Vicini e presidi, senza e con l'estratto: venti file, tutti verdi con l'estratto. Due note: il rubinetto è rosso
+  **senza** l'estratto (il conteggio 113 è del giro), e `test-sec-functions-owner-riservato-v1` ha 5 rossi
+  **di prima**, uguali senza e con (lanciato da proprietario).
+- Cancelli: `guardrail_forme_changeset`, `guardrail_run_on_change`, `guardrail_precondition_seed`,
+  `guardrail_pgtap_testo_catalogo`: verdi. CSV: numero dei campi giusto su ogni riga, nessun doppione; l'id 1844 è
+  libero sullo scratch e su dbdev.
+
+#### Guide
+
+| Guida | Esito |
+| --- | --- |
+| `fatturazione` | **indietro, aggiornata**: «Dichiarare inviata una fattura» ora dice che cosa fa il lotto |
+| `gestione-dei-pagamenti`, `integrazione-ai`, `pgtap-come-si-scrive-un-test` | nominano solo `fatturazione_lotti`, che non cambia: **non rilette** |
+| `modello-documento-di-vendita`, «L'emissione», la forma della fattura | **indietro, aggiornata** dalla `/verifica-db`: fra i pulsanti del lotto e della fattura mancava «dichiara inviata», che non è un passaggio di stato |
+| `architettura-permessi-e-autorizzazioni` §2.3, l'azione `dichiara_fatture_inviate` | **coerente**: l'azione è la stessa per la fattura e per il lotto |
+| `Messaggi-di-Errore-e-Generazione-Log` | **coerente**: codice nuovo nei due CSV, motivo sollevato dal rubinetto |
+| `linee-guida-sql` §12.4 | **indietro, aggiornata** dalla `/verifica-db`: la check nuova fra quelle da cui il lotto prende i `reasons` |
+| le altre che `scripts/guide_coinvolte.py` trova sui file del giro (18 guide, 3 note di dominio) | nominano solo building block che il giro usa e non cambia (`fn_log_and_raise_error`, `fn_scope_ef_via`, `fn_utente_di_sessione`, `config.messaggi_errore`, `vendite.fatture`): **non rilette** |
+| `dbzero/script/manual/fn_available_actions_lotto.md` | aggiornata: l'azione nuova, che non è un passaggio |
+
+#### `/verifica-db` — 2027-01-02
+
+Sessione nuova, sui file non committati. I tre changeSet non sono applicati su dbdev (letto dal `databasechangelog`).
+
+**Nei changeSet e nei CSV: nessun difetto.** Il corpo di `fn_available_actions_lotto` è quello della doc
+auto-generata più il solo blocco nuovo; le proprietà fuori dal corpo sono ripetute; le `preConditions` guardano
+funzioni nate prima; verbo e capability leggono la stessa check e lo stesso permesso; i due CSV hanno i campi
+giusti, nessun doppione, l'id 1844 è libero su dbdev.
+
+**Corretto**
+
+| Classe | Dove | Che cosa |
+| --- | --- | --- |
+| C | `db/pgtap/vendite/test-dichiara-lotto-inviato-v1.sql`, caso 11 | Che `can_change_state` non conti «dichiara inviate» era scritto nel COMMENT e nella pagina manuale, e nessun test lo asseriva. Ora il caso 11 lo chiede sul lotto definitivo, che non ha passaggi manuali: azione accesa, `can_change_state` falso |
+| C | `docs/it/guide/modello-documento-di-vendita.md` | Guida indietro (tabella qui sopra) |
+| C | `docs/it/linee-guida-sql.md` §12.4 | La check nuova nell'elenco delle check del lotto |
+
+**Prova, scratch, in ROLLBACK, da proprietario** (`-41`, `-42`, `-43` e il seed simulato dai due CSV): il test
+nuovo 19 su 19 dopo la correzione; `test-available-actions-lotto-v1` 17, `test-dichiara-fatture-inviate-v1` 17,
+`test-fattura-lotto-al-modello-v1` 22, rubinetto 7 con l'estratto (6 senza: il 113 è del giro); i presidi
+`test-definer-senza-public-v1`, `test-security-definer-search-path-v1`, `test-verbi-permesso-v1`,
+`test-app-definer-dichiarate-v1` uguali senza e con.
+
+**Non vale la pena** (classe D, non si ripropone)
+
+- Il lotto con una fattura di un'altra azienda, che solo il SUPER_ADMIN può comporre: all'operatore la capability
+  dice «fattura non trovata» anche quando quella fattura è già inviata e il verbo la salterebbe. Il pulsante è
+  spento dove il verbo passerebbe; il verso opposto non c'è, perché il verbo delle fatture chiede il perimetro
+  fattura per fattura.
+- Una passata sola nella check al posto di due: nel caso comune (nessuna fattura ferma) la seconda si ferma alla
+  prima fattura dichiarabile, e il guadagno è una chiamata.
+
+#### Richiesta al team BE/FE (riga 5-ter)
+
+Il DB cambia per primo; finché il BE non passa al verbo nuovo, la rotta di oggi continua a funzionare com'è.
+
+**Backend**
+
+1. `backend/apps/vendite/db/dichiara_inviata_repository.py`: un metodo nuovo che chiama
+   `vendite.fn_dichiara_lotto_inviato(lotto_id)`. Rende le stesse tre colonne del verbo della fattura
+   (`fattura_id`, `fattura_sdi_id`, `tentativo_num`), **solo per le fatture dichiarate ora**: le già inviate non
+   ci sono.
+2. `backend/apps/vendite/services/dichiara_inviata_service.py`, `dichiara_lotto`: chiama il metodo nuovo. Si
+   ritirano la lettura `pipeline.list_fatture_by_lotto` (col suo tetto di 50.000) e il 400 `E_VENDITE_VALIDATION`
+   sul lotto vuoto: il lotto vuoto ora lo dice il DB, con `E_LOTTO_NIENTE_DA_DICHIARARE_INVIATO`. Il controllo
+   `lotto_visibile` può restare o andarsene: il verbo rende `E_LOTTO_NON_TROVATO` per il lotto inesistente e per
+   quello di un'altra azienda.
+3. La policy di `E_LOTTO_NIENTE_DA_DICHIARARE_INVIATO` (409, conflitto di stato), là dove stanno quelle dei codici
+   del verbo della fattura, col suo messaggio di ripiego.
+4. `backend/apps/vendite/api/views_dichiara_inviata.py`: la risposta della rotta del lotto. Oggi conta le fatture
+   passate; ora conta quelle **rese** dal verbo.
+5. Test: `tests/api/test_dichiara_inviata_api.py`, `tests/db/test_dichiara_inviata_db.py` (lotto misto, lotto
+   tutto inviato, lotto vuoto, motivo che ferma). Da rileggere `tests/db/test_lotto_azioni_permesse_db.py` e
+   `tests/services/test_lotto_capabilities_service.py`: se fissano l'elenco delle azioni del lotto, ora c'è
+   `dichiara_inviate` per chi ha il permesso.
+6. `docs/it/backend/vendite/manual/api_dichiara_inviata.md`: la rotta del lotto, con la regola e il codice nuovo.
+
+**Frontend**
+
+7. `frontend/src/locales/it.json` e `en.json`, due chiavi: `vendite.lotti.azione_dichiara_inviate` (l'etichetta)
+   e `vendite.lotti.azione_reason.niente_da_dichiarare_inviato`. Finché mancano, `check_i18n_keys.py` è rosso.
+   Gli altri motivi arrivano con le chiavi `vendite.fatture.dichiara_inviata_reason.*`, che ci sono già.
+8. `frontend/src/vendite/composables/useLottoAzioni.js`: la voce `dichiara_inviate` in `VERBI`, che chiama
+   `POST /vendite/lotti/<id>/dichiara-inviate/`; e il suo spec.
+9. Nel dettaglio del lotto l'azione arriva dalla capability, con `enabled` e `reasons`: spenta col motivo, mai
+   nascosta a chi ha il permesso. Nel menu di riga dell'elenco vale il modello che c'è: la voce si propone per
+   plausibilità (il permesso) e il verdetto arriva al click, dalla capability del dettaglio.
+10. Il messaggio dopo la riuscita dice **quante** fatture sono state dichiarate: può essere meno del lotto.
 
 ---
 {% include-markdown "signature-core.md" %}

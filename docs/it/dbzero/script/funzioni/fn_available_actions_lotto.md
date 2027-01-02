@@ -29,6 +29,9 @@ AS $function$
 --     cui le funzioni di mutazione rifiutano;
 --   - la ristampa non e' un passaggio: si aggiunge dove
 --     script.fn_lotto_ristampabile dice di si';
+--   - «dichiara inviate» non e' un passaggio: si aggiunge a chi ha
+--     l'azione dichiara_fatture_inviate, spenta coi motivi di
+--     script.fn_check_lotto_dichiarabile_inviato;
 --   - ⛔ avanzamento e rilancio degli step non sono qui: il loro
 --     verdetto vive nel runner del backend.
 DECLARE
@@ -41,6 +44,7 @@ DECLARE
     v_can_change   boolean := false;
     v_mot_annulla  jsonb;
     v_mot_riporta  jsonb;
+    v_mot_dichiara jsonb;
 BEGIN
     -- Stato corrente + tipo. LEFT JOIN: un lotto senza stato deve
     -- restare una riga (e non avere azioni), non sparire.
@@ -131,6 +135,28 @@ BEGIN
         );
     END IF;
 
+    -- Dichiara inviate: azione applicativa, non transizione — non cambia
+    -- lo stato del lotto. Permesso => nascondi: senza l'azione di processo
+    -- non compare, e la check non si calcola. Stato => spegni col motivo:
+    -- la stessa check con cui vendite.fn_dichiara_lotto_inviato rifiuta.
+    IF script.fn_check_azione_processo(
+           script.fn_utente_di_sessione('script.fn_available_actions_lotto'),
+           'dichiara_fatture_inviate') THEN
+        v_mot_dichiara := script.fn_check_lotto_dichiarabile_inviato(p_lotto_id);
+        v_actions := v_actions || jsonb_build_array(
+            jsonb_build_object(
+                'key',              'dichiara_inviate',
+                'target_state',     NULL,
+                'target_state_descrizione', NULL,
+                'label_key',        'vendite.lotti.azione_dichiara_inviate',
+                'requires_confirm', true,
+                'outlined',         true,
+                'enabled',          jsonb_array_length(v_mot_dichiara) = 0,
+                'reasons',          v_mot_dichiara
+            )
+        );
+    END IF;
+
     RETURN jsonb_build_object(
         'available_actions', v_actions,
         'can_change_state',  v_can_change,
@@ -141,7 +167,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.fn_available_actions_lotto(p_lotto_id bigint)
-IS 'Capability del lotto di fatturazione per il dettaglio dell''API: available_actions, can_change_state, stato_codice, tipo_lotto; NULL se il lotto non si legge. Le azioni di stato sono i passaggi manuali della matrice config.stati_doc_fiscale_transizioni che l''utente della sessione puo'' fare (script.fn_doc_azioni_permesse): senza il permesso l''azione si nasconde. La presenza di un''azione non vuol dire eseguibile: chi legge guarda enabled e mostra reasons. I motivi si scelgono dal significato della destinazione: verso lo stato d''annullo (is_abortito) quelli di script.fn_check_lotto_annullabile, verso lo stato iniziale quelli di script.fn_check_lotto_riportabile_a_draft, le stesse check con cui le funzioni di mutazione rifiutano. La ristampa non e'' un passaggio, stampare e'' leggere: si aggiunge negli stati di script.fn_lotto_ristampabile. can_change_state conta le sole transizioni accese. target_state_descrizione e'' la forma leggibile della destinazione, NULL sulla ristampa. Non espone l''avanzamento ne'' il rilancio degli step: quel verdetto vive nel runner del backend.';
+IS 'Capability del lotto di fatturazione per il dettaglio dell''API: available_actions, can_change_state, stato_codice, tipo_lotto; NULL se il lotto non si legge. Le azioni di stato sono i passaggi manuali della matrice config.stati_doc_fiscale_transizioni che l''utente della sessione puo'' fare (script.fn_doc_azioni_permesse): senza il permesso l''azione si nasconde. La presenza di un''azione non vuol dire eseguibile: chi legge guarda enabled e mostra reasons. I motivi si scelgono dal significato della destinazione: verso lo stato d''annullo (is_abortito) quelli di script.fn_check_lotto_annullabile, verso lo stato iniziale quelli di script.fn_check_lotto_riportabile_a_draft, le stesse check con cui le funzioni di mutazione rifiutano. La ristampa non e'' un passaggio, stampare e'' leggere: si aggiunge negli stati di script.fn_lotto_ristampabile. Nemmeno «dichiara inviate» (chiave dichiara_inviate) e'' un passaggio: si aggiunge a chi ha l''azione di processo dichiara_fatture_inviate (script.fn_check_azione_processo), e senza l''azione si nasconde; e'' spenta coi motivi di script.fn_check_lotto_dichiarabile_inviato, la stessa check con cui vendite.fn_dichiara_lotto_inviato rifiuta. can_change_state conta le sole transizioni accese. target_state_descrizione e'' la forma leggibile della destinazione, NULL sulla ristampa e su «dichiara inviate». Non espone l''avanzamento ne'' il rilancio degli step: quel verdetto vive nel runner del backend.';
 ```
 
 </div>
