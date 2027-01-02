@@ -7,6 +7,8 @@
 //
 // Indice test:
 //   1) il periodo parte dalla prima pagina e va al backend; «Mostra altri» lo tiene
+//   1-bis) al ritorno dal dettaglio l'elenco riprende da dov'era: periodo e
+//      righe (`useMostraAltre`)
 //   2) una risposta partita col periodo di prima non torna a video
 //   3) il PDF: spento col suo motivo finche' il dettaglio non dice che c'e'
 //   4) le forniture: la consegna abituale scelta torna dal backend; a negozio
@@ -23,7 +25,9 @@ const api = vi.hoisted(() => ({
   scegliConsegnaAbituale: vi.fn(), listIndirizziConsegna: vi.fn(),
 }))
 vi.mock('../api', () => api)
-vi.mock('vue-router', () => ({ useRoute: () => ({ params: { ordineId: 9 }, meta: {} }), useRouter: () => ({}) }))
+vi.mock('vue-router', () => ({
+  useRoute: () => ({ params: { ordineId: 9 }, meta: {} }), useRouter: () => ({}), onBeforeRouteLeave: vi.fn(),
+}))
 const download = vi.hoisted(() => vi.fn())
 vi.mock('../../../core/composables/useFileDownload', async () => {
   const { ref } = await import('vue')
@@ -61,18 +65,29 @@ describe('area clienti: ordini e forniture', () => {
       .mockResolvedValueOnce(ordini([8], 2))
     const w = monta(OrdiniView, {}, stubs)
     await flushPromises()
-    expect(api.listOrdini).toHaveBeenLastCalledWith({ data_da: null, data_a: null, limit: 20, offset: 0 })
+    expect(api.listOrdini).toHaveBeenLastCalledWith({ data_da: null, data_a: null, limit: 10, offset: 0 })
     expect(w.findAll('.ordine-voce')).toHaveLength(2)
 
     w.findComponent(FiltroPeriodo).props('periodo').setDa(new Date(2026, 11, 1))
     await flushPromises()
-    expect(api.listOrdini).toHaveBeenLastCalledWith({ data_da: '2026-12-01', data_a: null, limit: 20, offset: 0 })
+    expect(api.listOrdini).toHaveBeenLastCalledWith({ data_da: '2026-12-01', data_a: null, limit: 10, offset: 0 })
     expect(w.findAll('.ordine-voce').map((v) => v.text())).toEqual([expect.stringContaining('ORD-7')])
 
     await w.find('button.negozio-btn').trigger('click')
     await flushPromises()
-    expect(api.listOrdini).toHaveBeenLastCalledWith({ data_da: '2026-12-01', data_a: null, limit: 20, offset: 1 })
+    expect(api.listOrdini).toHaveBeenLastCalledWith({ data_da: '2026-12-01', data_a: null, limit: 10, offset: 1 })
     expect(w.findAll('.ordine-voce')).toHaveLength(2)
+  })
+
+  it('1-bis) al ritorno dal dettaglio: il periodo e le righe di prima', async () => {
+    history.replaceState({ mostraAltre: { ordini: { righe: 40, filtri: { data_da: '2026-12-01', data_a: null } } } }, '')
+    api.listOrdini.mockResolvedValue(ordini([1, 2], 57))
+    const w = monta(OrdiniView, {}, stubs)
+    await flushPromises()
+    history.replaceState(null, '')
+    expect(api.listOrdini).toHaveBeenCalledTimes(1)
+    expect(api.listOrdini).toHaveBeenLastCalledWith({ data_da: '2026-12-01', data_a: null, limit: 40, offset: 0 })
+    expect(w.findComponent(FiltroPeriodo).props('periodo').da.value).toEqual(new Date(2026, 11, 1))
   })
 
   it('2) la risposta del periodo di prima si butta; senza ordini nel periodo lo dice', async () => {

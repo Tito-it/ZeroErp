@@ -11,8 +11,11 @@
 //   2-bis) dal profilo al catalogo, ma non per il fornitore, che non ce l'ha
 //   3) chi arriva dal catalogo ci torna coi suoi filtri; chi arriva da un'altra
 //      pagina torna al catalogo e basta
+//   4) chi arriva proprio da quella pagina ci TORNA nella cronologia (la voce di
+//      prima tiene righe e altezza dell'elenco); da altrove, e col clic che apre
+//      un'altra scheda, naviga il link
 // ------------------------------------------------------------
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { RouterLinkStub } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { routeLocationKey, routerKey } from 'vue-router'
@@ -58,5 +61,24 @@ describe('TornaIndietro', () => {
   it('3) il catalogo ritrova i suoi filtri', () => {
     expect(montaSu('/portale/articoli/a', '/portale?search=valvola').props('to')).toBe('/portale?search=valvola')
     expect(montaSu('/portale/articoli/a', '/portale/carrello').props('to')).toBe('/portale')
+  })
+
+  it('4) da quella pagina si torna nella cronologia; da altrove naviga il link', async () => {
+    const indietro = vi.spyOn(router, 'back').mockImplementation(() => {})
+    const clic = async (link, opzioni) => {
+      const evento = new MouseEvent('click', { bubbles: true, cancelable: true, ...opzioni })
+      link.find('a').element.dispatchEvent(evento)
+      return evento.defaultPrevented
+    }
+    // Dall'elenco delle fatture al dettaglio, e ritorno.
+    expect(await clic(montaSu('/portale/fatture/9', '/portale/fatture'))).toBe(true)
+    expect(indietro).toHaveBeenCalledTimes(1)
+    // Aperto in un'altra scheda resta un link.
+    await clic(montaSu('/portale/fatture/9', '/portale/fatture'), { ctrlKey: true })
+    // Arrivato da altrove (una mail, il carrello): non c'e' una voce a cui tornare.
+    await clic(montaSu('/portale/fatture/9', '/portale/carrello'))
+    await clic(montaSu('/portale/fatture/9'))
+    expect(indietro).toHaveBeenCalledTimes(1)
+    indietro.mockRestore()
   })
 })

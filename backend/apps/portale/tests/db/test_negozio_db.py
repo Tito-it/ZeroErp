@@ -8,9 +8,7 @@
 #       (`dbops.fn_pgtap_crea_mondo_negozio`). Le regole del negozio le provano
 #       i pgTAP `shop/test-negozio-*`: qui si prova cio' che loro non vedono,
 #       cioe' firme, tipi, status e forma della risposta.
-#       ⚠️ Il cliente del mondo e' una societa', che senza secondo fattore il
-#       cancello degli obblighi ferma prima della view: il cancello ha i suoi
-#       test, e qui si toglie.
+#       Il mondo, la sessione e le chiamate stanno in `_base.py`.
 # ------------------------------------------------------------
 
 """Indice test (opt-in `ZEROERP_TEST_DB_E2E=1`).
@@ -35,95 +33,32 @@
 from __future__ import annotations
 
 import hashlib
-import tempfile
-import unittest
 from datetime import timedelta
 from io import BytesIO
-from pathlib import Path
 from typing import Any
-from unittest.mock import patch
 from uuid import uuid4
 
-from django.contrib.auth.models import User
 from django.db import connection, transaction
 from PIL import Image
-from rest_framework.test import APIClient
 
-from apps.core.api.multi_veste_token_serializer import emetti_refresh_veste
-from apps.core.db._helpers import row_to_dict
-from apps.core.services.storage.filesystem import build_filesystem_storage
-from apps.core.tests.db_e2e import (
-    apri_contesto_su,
-    apri_transazione_annullata,
-    richiedi_db_provvisto,
-)
+from apps.core.tests.db_e2e import apri_contesto_su
+from apps.portale.tests.db._base import MondoNegozioDbTest
 
 _BASE = "/api/v1/portale/negozio"
 
 
-class NegozioDbTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls) -> None:
-        richiedi_db_provvisto()
+class NegozioDbTests(MondoNegozioDbTest):
+    servizi_con_storage = ("apps.portale.services.negozio_service",)
+    etichetta_mondo = "negozio be"
 
     def setUp(self) -> None:
-        apri_transazione_annullata(self)
-        cancello = patch("apps.core.api.jwt_audit_authentication.verifica_obblighi", return_value=None)
-        cancello.start()
-        self.addCleanup(cancello.stop)
-        with connection.cursor() as cur:
-            cur.execute("SELECT * FROM dbops.fn_pgtap_crea_mondo_negozio(%s)", ["negozio be"])
-            mondo = row_to_dict(cur)
-        assert mondo is not None
-        self.mondo = mondo
-        self.cliente = f"{_BASE}/clienti/{mondo['cliente_id']}"
-        utente = User.objects.get(id=mondo["cliente_auth_user_id"])
-        access = emetti_refresh_veste(
-            utente, {"id": mondo["cliente_identita_id"], "ruolo_applicativo": "CLIENTE"},
-        ).access_token
-        self.http = APIClient()
-        self.http.credentials(HTTP_AUTHORIZATION=f"Bearer {access}")
-        # Lo storage dei file che il cliente scarica: una cartella del test.
-        cartella = tempfile.TemporaryDirectory()
-        self.addCleanup(cartella.cleanup)
-        self.storage = build_filesystem_storage(root=Path(cartella.name), prefix="documenti")
-        deposito = patch("apps.portale.services.negozio_service.get_storage", return_value=self.storage)
-        deposito.start()
-        self.addCleanup(deposito.stop)
-
-    # Scopo: un gesto dell'operatore del mondo sul DB, fuori dalle rotte. La
-    #        chiamata HTTP successiva riapre il contesto del cliente.
-    def _da_operatore(self, sql: str, params: list[Any]) -> Any:
-        with connection.cursor() as cur:
-            apri_contesto_su(cur, self.mondo["operatore_auth_user_id"])
-            cur.execute(sql, params)
-            return cur.fetchone()
+        super().setUp()
+        self.cliente = f"{_BASE}/clienti/{self.mondo['cliente_id']}"
 
     def _ordine_confermato(self) -> dict[str, Any]:
         self._metti("articolo_s_id", 2)
         carrello = self._scegli_consegna()
         return self._ok("post", f"{self.cliente}/carrello/conferma/", self._visto(carrello))
-
-    # Scopo: una chiamata che deve riuscire; ne rende il `data`.
-    def _ok(self, metodo: str, url: str, corpo: dict[str, Any] | None = None) -> Any:
-        risposta = self._chiama(metodo, url, corpo)
-        self.assertEqual(risposta.status_code, 200, risposta.content)
-        return risposta.json()["data"]
-
-    def _chiama(self, metodo: str, url: str, corpo: dict[str, Any] | None = None):
-        extra = {"HTTP_IDEMPOTENCY_KEY": f"test-{uuid4()}"} if metodo == "post" else {}
-        return getattr(self.http, metodo)(url, corpo, format="json" if corpo is not None else None, **extra)
-
-    # Scopo: una chiamata che il negozio rifiuta con quello status e quel codice.
-    # ⚠️ In un savepoint suo: l'errore del DB interrompe la transazione che lo
-    #    contiene, e qui e' quella di tutto il test.
-    def _rifiuto(self, status: int, codice: str, metodo: str, url: str, corpo=None) -> dict[str, Any]:
-        with transaction.atomic():
-            risposta = self._chiama(metodo, url, corpo)
-            transaction.set_rollback(True)
-        errore = risposta.json()["error"]
-        self.assertEqual((risposta.status_code, errore["code"]), (status, codice), risposta.content)
-        return errore
 
     def _metti(self, articolo: str, quantita: Any) -> dict[str, Any]:
         return self._ok("put", f"{self.cliente}/carrello/articoli/{self.mondo[articolo]}/", {"quantita": quantita})
@@ -294,7 +229,6 @@ class NegozioDbTests(unittest.TestCase):
         )
         self._rifiuto(409, "E_SHOP_PDF_NON_DISPONIBILE", "get", pdf)
         self._rifiuto(404, "E_ORD_NOT_FOUND", "get", f"{_BASE}/ordini/999999999/pdf/")
-        self._rifiuto(404, "E_FATTURA_NON_TROVATA", "get", "/api/v1/portale/fatture/999999999/pdf/")
 
         # La stampa dell'ordine, come la lascia il processo delle mail.
         file_id = self._da_operatore(

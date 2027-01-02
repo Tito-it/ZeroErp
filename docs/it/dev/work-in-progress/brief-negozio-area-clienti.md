@@ -2391,7 +2391,8 @@ Sullo scratch `zeroerp_ruoli`, in rollback (`scripts/prova_changeset.py`, col se
 - [x] (2027-01-01) Il rubinetto contro dbdev: 212 codici presidiati, zero accumuli
 - [x] La doc auto-generata rigenerata (`vendite/funzioni/fn_fatture_legami`; Tid, 2027-01-01)
 - [x] Il commit: nel messaggio la ragione della riga di baseline di `E_FATTURA_NON_TROVATA` (§22.3; 2027-01-01)
-- [ ] Il §22.5 al team BE/FE
+- [ ] Il §22.5 al team BE/FE: il punto 1 (la chiave `config.tipi_entita.carrello_negozio` nei due locales) è fatto il
+      2027-01-01, col giro BE/FE delle fatture; resta il punto 2, da guardare a video
 
 ---
 {% include-markdown "signature-core.md" %}

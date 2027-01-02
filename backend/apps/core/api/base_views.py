@@ -335,6 +335,19 @@ class PortaleAPIView(_ApiViewBase):
     permission_classes = [PortaleBasePermission]
     skip_area_check = True
 
+    # Scopo: nessuna risposta dell'area clienti resta nella cache del browser
+    #        (A-4 di analisi-modello-area-clienti §11.2): portano documenti del
+    #        cliente, e il computer puo' non essere suo.
+    # ⚠️ Un rifiuto sollevato dal service non passa di qui (lo compone
+    #    `ApiExceptionMiddleware`): porta un messaggio, non un documento.
+    # ⭐ Chi dichiara la sua cache la tiene: le miniature rispondono con
+    #    l'`ETag` e `private, no-cache` (`risposta_miniatura`).
+    def finalize_response(self, request, response, *args, **kwargs):
+        response = super().finalize_response(request, response, *args, **kwargs)
+        if not response.has_header("Cache-Control"):
+            response["Cache-Control"] = "private, no-store"
+        return response
+
 
 class ShopAPIView(_ApiViewBase):
     """Base per view del negozio online (`/api/shop/*`).

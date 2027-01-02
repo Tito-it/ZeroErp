@@ -9,6 +9,8 @@
 //   1) la scheda aspetta il carrello: parte dalla quantita' della riga anche se
 //      il carrello arriva dopo l'articolo
 //   2) una ricerca che non riesce non lascia a video gli articoli di prima
+//   2-bis) al ritorno dalla scheda il catalogo ritrova le righe di prima, solo
+//      se i filtri dell'indirizzo sono quelli (`useMostraAltre`)
 //   3) gli indirizzi che non arrivano si richiedono, e la scelta va a chi ospita
 //   4) la consegna gia' scelta si legge; a negozio chiuso non si cambia
 //   5) la scheda mostra l'immagine principale intera, e lascia scegliere le altre
@@ -24,7 +26,9 @@ const api = vi.hoisted(() => ({
 }))
 vi.mock('../api', () => api)
 const route = reactive({ query: {}, meta: {} })
-vi.mock('vue-router', () => ({ useRoute: () => route, useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }))
+vi.mock('vue-router', () => ({
+  useRoute: () => route, useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), onBeforeRouteLeave: vi.fn(),
+}))
 vi.mock('../../../core/composables/useNotify', () => ({
   useNotify: () => ({ success: vi.fn(), error: vi.fn(), errorConAzioni: vi.fn(), systemError: vi.fn() }),
 }))
@@ -77,6 +81,24 @@ describe('negozio: le letture dei componenti', () => {
     await flushPromises()
     expect(w.findAll('.card')).toHaveLength(0)
     expect(w.text()).toContain('portale.negozio.errore_titolo')
+  })
+
+  it('2-bis) al ritorno dalla scheda il catalogo ritrova le righe di prima, coi filtri dell\'indirizzo', async () => {
+    api.listCategorie.mockResolvedValue(risposta({ results: [] }))
+    api.listArticoli.mockResolvedValue(risposta({ count: 90, results: [{ articolo_id: 'a' }] }))
+    route.query = { q: 'tubo' }
+    history.replaceState({ mostraAltre: { catalogo: { righe: 48, filtri: { search: 'tubo' } } } }, '')
+    monta(CatalogoGriglia, {}, stubs)
+    await flushPromises()
+    expect(api.listArticoli).toHaveBeenLastCalledWith(7, { search: 'tubo', categoria_id: undefined, limit: 48, offset: 0 })
+    // Un indirizzo con un'altra ricerca non eredita quelle righe.
+    api.listArticoli.mockClear()
+    route.query = { q: 'valvola' }
+    history.replaceState({ mostraAltre: { catalogo: { righe: 48, filtri: { search: 'tubo' } } } }, '')
+    monta(CatalogoGriglia, {}, stubs)
+    await flushPromises()
+    history.replaceState(null, '')
+    expect(api.listArticoli).toHaveBeenLastCalledWith(7, { search: 'valvola', categoria_id: undefined, limit: 12, offset: 0 })
   })
 
   it('3) gli indirizzi si richiedono', async () => {

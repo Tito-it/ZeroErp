@@ -84,6 +84,11 @@ class FatturaDettaglioServiceTests(TestCase):
         self.correzioni_repo = patcher.start().return_value
         self.addCleanup(patcher.stop)
         self.correzioni_repo.situazione.return_value = {"aperta": None, "motivi": []}
+        patcher = patch(
+            "apps.vendite.services.vendite_service.DichiaraInviataRepository", autospec=True)
+        self.dichiara_repo = patcher.start().return_value
+        self.addCleanup(patcher.stop)
+        self.dichiara_repo.situazione.return_value = {"motivi": []}
 
     def _repo(self, mock_repo_cls, *, testata=_TESTATA):
         repo = mock_repo_cls.return_value
@@ -185,7 +190,7 @@ class FatturaDettaglioServiceTests(TestCase):
             set(result.keys()),
             {"fattura", "righe", "riepilogo_iva", "scadenze", "contatori",
              "rettifiche", "errore_vivo", "origini", "uscita_dal_lotto",
-             "correzione"},
+             "correzione", "dichiara_inviata"},
         )
         # Le origini come le consegna il lettore, nel suo ordine (BE-1).
         self.assertEqual(result["origini"], _ORIGINI)

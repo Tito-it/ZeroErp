@@ -445,6 +445,7 @@
       "catalogo": "Catalogue",
       "ordini": "Orders",
       "carrello": "Cart",
+      "fatture": "Invoices",
       "profile": "Profile"
     },
     "shop": {
@@ -917,7 +918,8 @@
       "cambia_soggetto": "{nome}: change subject",
       "benvenuto_nome": "Welcome, {nome}",
       "cambia_fornitura": "{nome}: change supply",
-      "torna_a": "Back to: {pagina}"
+      "torna_a": "Back to: {pagina}",
+      "torna_su": "Back to top"
     },
     "negozio": {
       "errore_titolo": "Something went wrong",
@@ -1053,6 +1055,73 @@
         "inserito_da": "Entered by {nome}",
         "inserito_dall_azienda": "Entered by the company"
       }
+    },
+    "fatture": {
+      "titolo": "Invoices",
+      "testo": "For all your supplies, most recent first.",
+      "periodo": "Period",
+      "filtro": {
+        "titolo": "Which invoices",
+        "TUTTE": "All",
+        "DA_PAGARE": "To pay",
+        "SCADUTE": "Overdue"
+      },
+      "totali": {
+        "da_pagare": "Left to pay",
+        "scaduto": "of which overdue",
+        "situazione": "As of {data}. The most recent payments may not be recorded yet.",
+        "niente_titolo": "You have nothing to pay",
+        "niente_testo": "Your invoices are always listed below, with their PDF."
+      },
+      "stato_pagamento": {
+        "DA_PAGARE": "To pay",
+        "SCADUTA": "Overdue",
+        "PAGATA": "Paid",
+        "A_CREDITO": "In credit"
+      },
+      "restano": "{importo} left",
+      "scadenza": "Due {data}",
+      "di_cui_scaduti": "of which {importo} overdue",
+      "a_credito": "In your favour",
+      "pagamenti_in_ritardo": "Payments appear once we record them: if you have just paid, it may take a few days.",
+      "mostra_altre": "Show more ({n} of {totale})",
+      "vedi_tutte": "See all invoices",
+      "vuoto_titolo": "You have no invoices yet",
+      "vuoto_testo": "Here you find the invoices for all your supplies, once they are sent to you.",
+      "vuoto_filtri_titolo": "No invoices match these filters",
+      "vuoto_filtri_testo": "Change the filters, or clear them to see all invoices.",
+      "scarica_pdf": "Download the PDF",
+      "mail": {
+        "chiedi": "Email me the invoice"
+      },
+      "mail_stato": {
+        "INVIATA": "We emailed it to you (requested on {data}).",
+        "FALLITA": "We could not send it (requested on {data}). You can try again.",
+        "IN_CORSO": "Requested on {data}: sending in progress.",
+        "NESSUNA": ""
+      },
+      "mail_reason": {
+        "senza_pdf": "The PDF of this invoice is not available yet: we cannot email it.",
+        "senza_contatto": "We have no email address to send it to: ask the company to register one.",
+        "gia_richiesta": "You already requested it by email: sending is in progress."
+      },
+      "rate": "Instalments",
+      "rata_di": "Instalment {n} of {totale}",
+      "rata_n": "instalment {n}",
+      "gia_pagati": "{importo} already paid",
+      "pagamenti": "Payments received",
+      "altri_regolamenti": "Other settled amounts",
+      "regolamento": {
+        "FONDO": "from a fund",
+        "COMPENSAZIONE": "offset",
+        "ALTRO": "other settlement"
+      },
+      "fornitura": "Supply",
+      "modalita_pagamento": "Payment method",
+      "imponibile": "Taxable amount",
+      "iva_aliquota": "VAT {aliquota}%",
+      "iva_natura": "VAT ({natura})",
+      "totale_documento": "Total"
     },
     "accesso_portale_title": "Portal access",
     "accesso_portale_help": "Send the client/supplier a portal account activation link via email. The recipient will set their own password on first access.",
@@ -3926,6 +3995,19 @@
         "esiste_successiva": "Invoice {0} cannot be corrected: the customer already has the later invoice {1}. A credit note is needed.",
         "fondo_contabilizzato": "Invoice {0} cannot be corrected: {1} fund(s) it receives have already been posted to accounting.",
         "legami_fermano": "Cannot correct: the invoice has links that prevent it ({1})."
+      },
+      "dichiara_inviata": {
+        "azione": "Declare as sent",
+        "conferma": "You declare that this invoice has left the company. From now on its number is no longer released, it cannot be corrected or recovered, and the customer can read it in the customer area. This cannot be undone: a mistake is closed with a credit note. Proceed?",
+        "fatto": "Invoice declared as sent."
+      },
+      "dichiara_inviata_reason": {
+        "fattura_non_trovata": "Cannot declare as sent: the invoice cannot be found or read (id {0}).",
+        "fattura_senza_numero": "This invoice has no number yet: it cannot be declared as sent.",
+        "fattura_in_correzione": "Invoice {0} is being corrected: it cannot be declared as sent.",
+        "fattura_gia_inviata": "Invoice {0} is already sent.",
+        "fattura_scartata": "Invoice {0} was rejected: it must be corrected before declaring it as sent.",
+        "invio_in_corso": "Invoice {0} has a submission in progress (status “{1}”): it cannot be declared as sent now."
       },
       "recupero_avviso": {
         "pdf_uscito": "The PDF of {0} invoice(s) has already left the system (downloaded or sent by email): a number held by a customer cannot be reused. If no customer still has a copy, declare it below; otherwise these numbers cannot be recovered.",
@@ -7073,6 +7155,7 @@
       "articolo": "Item",
       "promo_articolo": "Item promotion",
       "articolo_vendibile": "Item on sale",
+      "carrello_negozio": "Shop cart",
       "attivita": "Billable activity",
       "attivita_consumi": "Consumption activity",
       "reso_vendita": "Sales return",

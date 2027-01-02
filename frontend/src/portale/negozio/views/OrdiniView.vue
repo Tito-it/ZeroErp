@@ -12,13 +12,11 @@
 //    pagina e conta: qui non si filtra niente.
 // ⭐ L'ordine scritto dall'azienda porta il segno «Inserito da»; quello
 //    confermato nel negozio e' la norma e non porta niente (R-15).
-import { onMounted, reactive, ref, toRef } from 'vue'
+import { onMounted, reactive, toRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import FiltriLista from '../../../core/components/FiltriLista.vue'
 import FiltroPeriodo from '../../../core/components/FiltroPeriodo.vue'
-import { useApiHandler } from '../../../core/composables/useApiHandler'
 import { useContrattoFiltriLocali } from '../../../core/composables/useContrattoFiltriLocali'
-import { useFetchVersion } from '../../../core/composables/useFetchVersion'
 import { useStoreFilterBindings } from '../../../core/composables/useStoreFilterBindings'
 import { NAV_ICONS } from '../../../core/navigation'
 import { STATUS_ICONS } from '../../../core/constants'
@@ -27,17 +25,14 @@ import { displayGiornoEsteso } from '../../../core/utils/date'
 import { formatCurrency } from '../../../core/utils/format'
 import { listOrdini } from '../api'
 import { nomeFornitura } from '../formato'
+import { useMostraAltre } from '../../useMostraAltre'
 import OrdineInseritoDa from '../components/OrdineInseritoDa.vue'
 import StatoVuoto from '../components/StatoVuoto.vue'
 import TornaIndietro from '../components/TornaIndietro.vue'
 
-const ORDINI_PER_VOLTA = 20
+const ORDINI_PER_VOLTA = 10
 
 const { t, locale } = useI18n()
-const { execute, loading } = useApiHandler()
-const ordini = ref([])
-// null = non ancora letti, o lettura non riuscita.
-const totale = ref(null)
 
 // Il periodo, nella forma che il backend legge (`YYYY-MM-DD`).
 const filtri = reactive({ data_da: null, data_a: null })
@@ -45,27 +40,19 @@ const { segno, azzeraFiltri } = useContrattoFiltriLocali({
   data_da: { rif: toRef(filtri, 'data_da'), default: null },
   data_a: { rif: toRef(filtri, 'data_a'), default: null },
 })
-const versione = useFetchVersion()
+
+// L'elenco a finestre: «Mostra altri» accoda, e al ritorno dal dettaglio si
+// ritrovano periodo, righe e altezza (`useMostraAltre`).
+const { righe: ordini, totale, loading, carica, ricarica, avvia } = useMostraAltre({
+  chiave: 'ordini',
+  perVolta: ORDINI_PER_VOLTA,
+  leggi: (params) => listOrdini(params),
+  filtri: () => ({ ...filtri }),
+  riprendi: (ricordati) => Object.assign(filtri, ricordati),
+})
 
 const giorno = (d) => displayGiornoEsteso(d, intlLocale(locale.value), { day: 'numeric', month: 'long', year: 'numeric' })
 
-// Scopo: legge la pagina dopo quelle a video; `daCapo` riparte dalla prima.
-// ⚠️ Una risposta partita col periodo di prima si butta.
-async function carica({ daCapo = false } = {}) {
-  const giro = versione.tag()
-  const dati = await execute(() => listOrdini({
-    ...filtri, limit: ORDINI_PER_VOLTA, offset: daCapo ? 0 : ordini.value.length,
-  }))
-  if (!versione.isCurrent(giro)) return
-  if (dati === null) {
-    if (daCapo) { ordini.value = []; totale.value = null }
-    return
-  }
-  ordini.value = daCapo ? dati.results : [...ordini.value, ...dati.results]
-  totale.value = dati.count
-}
-
-const ricarica = () => carica({ daCapo: true })
 const { bindPeriodo } = useStoreFilterBindings({ filters: filtri }, ricarica)
 const periodo = bindPeriodo()
 
@@ -74,7 +61,7 @@ function pulisci() {
   ricarica()
 }
 
-onMounted(ricarica)
+onMounted(avvia)
 </script>
 
 <template>

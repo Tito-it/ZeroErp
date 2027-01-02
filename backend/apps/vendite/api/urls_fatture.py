@@ -32,6 +32,7 @@ from apps.vendite.api.views_correzione_fattura import (
     ApiFatturaCorrezioneApri,
     ApiFatturaCorrezioneChiudi,
 )
+from apps.vendite.api.views_dichiara_inviata import ApiFatturaDichiaraInviata
 from apps.vendite.api.lineage_views import ApiFatturaPassaggi
 from apps.vendite.api.note_views import ApiFatturaNoteDetail, ApiFatturaNoteList
 
@@ -99,6 +100,11 @@ urlpatterns = [
          name="vendite-fattura-correzione-apri"),
     path("<int:fattura_id>/correzione/chiudi/", ApiFatturaCorrezioneChiudi.as_view(),
          name="vendite-fattura-correzione-chiudi"),
+    # «Dichiara inviata»: la fattura e' uscita dall'azienda per una strada che
+    # il programma non vede. Se si puo' lo dice il dettaglio
+    # (`dichiara_inviata`). Il gemello sul lotto sta con le rotte dei lotti.
+    path("<int:fattura_id>/dichiara-inviata/", ApiFatturaDichiaraInviata.as_view(),
+         name="vendite-fattura-dichiara-inviata"),
     # Dettaglio di consultazione (drawer fattura): testata + righe + riepilogo
     # IVA + scadenze in un round-trip. ULTIMA della lista: `<int:fattura_id>/`
     # è il pattern più generico e deve cedere il passo a `note/` e `documenti/`.

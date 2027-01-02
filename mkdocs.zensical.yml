@@ -96,6 +96,7 @@ nav:
                   - Licenza: it/LICENSE-AGPL3.md
         - Usare ZeroErp:
                   - UI: it/uso/interfaccia.md
+                  - Area clienti, fatture: it/uso/area-clienti-fatture.md
         - Architettura:
                   - it/architettura.md
                   - Database:

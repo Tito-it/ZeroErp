@@ -8,8 +8,8 @@ abituale di una fornitura.
 
 ## Contesto
 
-Le rotte stanno sotto `/api/v1/portale/negozio/` (il PDF di una fattura sotto `/api/v1/portale/fatture/`), tutte su
-`PortaleAPIView`: JWT con una veste dell'area clienti. Le regole
+Le rotte stanno sotto `/api/v1/portale/negozio/`, tutte su `PortaleAPIView`: JWT con una veste dell'area clienti. Le
+fatture del cliente, col loro PDF, hanno la loro pagina: [le fatture dell'area clienti](api_fatture.md). Le regole
 del negozio (chi vede che cosa, il prezzo, gli stati di una riga, i motivi che fermano la conferma) stanno nel database
 e le racconta la guida [Il negozio dell'area clienti](/guide/negozio-area-clienti): qui c'è solo come si chiamano.
 
@@ -60,16 +60,16 @@ di qualche centesimo da `totale_con_iva`, che resta il numero da mostrare come t
 | `GET /api/v1/portale/negozio/clienti/{cliente_id}/immagini/{immagine_id}/miniatura/` | `shop.fn_immagine` | la miniatura PNG, per la griglia e il carrello |
 | `GET /api/v1/portale/negozio/clienti/{cliente_id}/immagini/{immagine_id}/` | `shop.fn_immagine` | il file conservato, per la scheda |
 | `GET /api/v1/portale/negozio/ordini/{ordine_id}/pdf/` | `shop.fn_ordine_pdf` | il PDF dell'ordine, da scaricare |
-| `GET /api/v1/portale/fatture/{fattura_id}/pdf/` | `shop.fn_fattura_pdf` | il PDF della fattura, dopo l'invio allo SDI |
 
 - Il database dà la chiave del file **solo** per un'immagine di un articolo che il cliente vede, e per un documento dei
   suoi clienti: il resto risponde 404, uguale per «non c'è» e «non è tuo». ⛔ Per un'immagine non si chiama
   `shop.fn_articolo`: calcolerebbe i prezzi a ogni miniatura.
 - Le immagini rispondono con `ETag` e `Cache-Control: private, no-cache`: il browser le riusa ma le rivalida, e il
   permesso si ricontrolla ogni volta, **prima** di confrontare l'`ETag`.
-- ⛔ **Le rotte dei PDF non producono la stampa.** Se non c'è ancora rispondono 409 `E_SHOP_PDF_NON_DISPONIBILE`; per
-  l'ordine il dettaglio lo dice prima (`pdf_disponibile`), e il pulsante resta spento col suo motivo. Le liste delle
-  fatture del cliente arrivano col lavoro delle fatture dell'area clienti.
+- ⛔ **La rotta del PDF non produce la stampa.** Se non c'è ancora risponde 409 `E_SHOP_PDF_NON_DISPONIBILE`; il
+  dettaglio dell'ordine lo dice prima (`pdf_disponibile`), e il pulsante resta spento col suo motivo.
+- Ogni altra risposta dell'area clienti porta `Cache-Control: private, no-store` (`PortaleAPIView`): non resta nel
+  browser.
 
 ⚠️ **I numeri arrivano in due forme.** Negli elenchi un importo è una stringa decimale (`"95.00"`), negli oggetti
 composti (scheda, carrello, ordine) un numero JSON. Chi li mostra li formatta, non li confronta.
@@ -104,8 +104,9 @@ dettaglio; la consegna abituale rende la fornitura riletta, nella forma di `forn
 
 ## Il processo delle mail — `invia_conferme_negozio`
 
-Due mail partono da sole: la conferma di un ordine, con la stampa allegata, e l'avviso che una richiesta di prezzo ha una
-risposta o un rifiuto. Le prepara il command `invia_conferme_negozio`, svegliato ogni due minuti
+Tre mail partono da sole: la conferma di un ordine, con la stampa allegata, l'avviso che una richiesta di prezzo ha una
+risposta o un rifiuto, e la fattura che il cliente ha chiesto dall'area clienti
+([le fatture dell'area clienti](api_fatture.md)). Le prepara il command `invia_conferme_negozio`, svegliato ogni due minuti
 (`zeroerp-conferme-negozio`), un'azienda alla volta con l'identità del suo utente tecnico.
 
 ```text
@@ -114,7 +115,11 @@ python manage.py invia_conferme_negozio [--limit 50]
 
 1. `shop.fn_invio_lavoro` dice che cosa c'è da mandare: non c'è una coda.
 2. Per una conferma serve la stampa: si usa l'ultima dell'ordine se si può ancora spedire, altrimenti se ne genera una.
-3. La bozza nasce e si lega alla riga in una transazione; si conferma e si segna partita in un'altra. ⭐ Se il giro cade fra
+   ⛔ Per una **fattura** la stampa non si produce mai: si allega quella che il lavoro indica
+   (`documento_generato_id`), la stessa che il cliente scaricherebbe. Se non può più uscire è un tentativo non riuscito.
+3. La bozza di conferma e fattura nasce dalla stampa (`config.fn_email_bozza_da_documento`): azienda, controparte,
+   allegati e destinatario li mette il verbo, e il backend il destinatario non lo passa. La bozza nasce e si lega alla
+   riga in una transazione; si conferma e si segna partita in un'altra. ⭐ Se il giro cade fra
    le due, quello dopo riparte dalla stessa bozza: il cliente riceve una mail sola.
 4. ⛔ **Il processo non spedisce**: conferma la bozza, e la spedisce `send_pending_emails` passato il tempo riservato
    (`email_invio_attesa_minuti`).
@@ -123,7 +128,8 @@ Un errore resta della sua mail: conta un tentativo, con la frase che l'operatore
 la mail è «fallita». Senza un contatto predefinito con un indirizzo non si stampa niente. La **corsa** chiude rossa solo
 per un'azienda il cui giro non è partito, o che non ha un utente tecnico.
 
-I testi sono i template `NEGOZIO_CONFERMA_ORDINE`, `NEGOZIO_PREZZO_RISPOSTA` e `NEGOZIO_PREZZO_RIFIUTO`.
+I testi sono i template `NEGOZIO_CONFERMA_ORDINE`, `NEGOZIO_PREZZO_RISPOSTA`, `NEGOZIO_PREZZO_RIFIUTO` e
+`PORTALE_FATTURA_RICHIESTA` (variabili `fattura_numero`, `fattura_data`, `azienda`).
 
 ## Errori
 
@@ -132,7 +138,7 @@ forma giusta, o una quantità che la riga non può contenere (oltre 999.999.999.
 
 | Status | Codici |
 | --- | --- |
-| 404 | `E_CLIENTE_NON_TROVATO`, `E_SHOP_ARTICOLO_NON_TROVATO`, `E_SHOP_RIGA_NON_TROVATA`, `E_SHOP_CARRELLO_NON_TROVATO`, `E_ORD_NOT_FOUND`, `E_FATTURA_NON_TROVATA`, `E_ARTICOLO_IMMAGINE_NON_TROVATA` |
+| 404 | `E_CLIENTE_NON_TROVATO`, `E_SHOP_ARTICOLO_NON_TROVATO`, `E_SHOP_RIGA_NON_TROVATA`, `E_SHOP_CARRELLO_NON_TROVATO`, `E_ORD_NOT_FOUND`, `E_ARTICOLO_IMMAGINE_NON_TROVATA` |
 | 400 | `E_SHOP_UOM_NON_AMMESSA`, `E_SHOP_INDIRIZZO_NON_AMMESSO`, e le regole della quantità (`E_QTA_…`) |
 | 409 | `E_SHOP_NEGOZIO_CHIUSO`, `E_SHOP_RIGA_FERMA`, `E_SHOP_PREZZO_NON_RICHIEDIBILE`, `E_SHOP_PDF_NON_DISPONIBILE`, i due della conferma qui sopra, e i motivi che il carrello elenca già in `motivi` |
 

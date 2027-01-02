@@ -76,7 +76,7 @@ describe('area clienti: il layout', () => {
   })
 
   it('1) le voci sono quelle della veste', async () => {
-    expect(chiavi('CLIENTE')).toEqual(['catalogo', 'ordini', 'carrello', 'profile'])
+    expect(chiavi('CLIENTE')).toEqual(['catalogo', 'ordini', 'carrello', 'fatture', 'profile'])
     expect(chiavi('FORNITORE_PORTALE')).toEqual(['profile'])
     const w = await montaArea('FORNITORE_PORTALE', 390)
     expect(w.findComponent(AreaClientiNav).exists()).toBe(false)

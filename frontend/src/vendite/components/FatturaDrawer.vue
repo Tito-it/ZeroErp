@@ -81,6 +81,7 @@ import { formatCurrency, formatNumber, formatQuantita } from '../../core/utils/f
 import { statoDocFiscaleSeverity } from '../../core/utils/severity'
 import { exportRigheLista, getFatturaDettaglio } from '../api/fatture'
 import { useCorrezioneFattura } from '../composables/useCorrezioneFattura'
+import { useDichiaraInviata } from '../composables/useDichiaraInviata'
 import { useFatturaRigheStore } from '../stores/fatturaRighe'
 import GiornaleEntitaTab from '../_shared/giornale/GiornaleEntitaTab.vue'
 import { useFatturaGiornaleStore } from '../stores/giornaleEntita'
@@ -424,8 +425,20 @@ const {
   },
 })
 
+// «Dichiara inviata»: l'altro verbo sulla fattura. Dopo, la fattura e' fra
+// quelle che il cliente legge, e correzione e recupero sono fermi.
+const { azioni: azioniDichiaraInviata } = useDichiaraInviata({
+  dettaglio,
+  getId: () => props.fatturaId,
+  onCambiata: (id) => {
+    emitDataChanged(TAB_ENTITIES.FATTURA, id)
+    emit('changed')
+  },
+})
+
 const drawerActions = computed(() => [
   ...azioniCorrezione.value,
+  ...azioniDichiaraInviata.value,
   {
     key: 'anteprima',
     kind: 'manage',
