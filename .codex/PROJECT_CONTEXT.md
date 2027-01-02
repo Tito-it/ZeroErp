@@ -239,7 +239,7 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
   2026-12-31 (§10.5): il perimetro del cliente su fatture e ordini, il verbo «dichiara
   inviata», la valuta della fattura obbligatoria (`20261230-28` … `-33`). Il 2027-01-01 Tid ha confermato il contratto
   (§10.6) e la seconda metà è scritta e provata sullo scratch: le tre letture, la mail su richiesta, la postura,
-  il destinatario della bozza del processo (`20261230-34` … `-38`). Il giro DB è applicato e committato il 2027-01-01 (`/verifica-db` passata, pgTAP verdi come applicazione): tocca al giro BE/FE (§8, 12 … 18).
+  il destinatario della bozza del processo (`20261230-34` … `-38`). Il giro DB è applicato e committato il 2027-01-01 (`/verifica-db` passata, pgTAP verdi come applicazione). Il giro BE/FE è scritto e provato lo stesso giorno (§10.7): rotte del cliente, terzo lavoro del processo delle mail, le pagine «Fatture», «Dichiara inviata» sulla fattura, doc e guida d'uso. Restano il collaudo a video, il pulsante «Dichiara inviate» sul lotto, che aspetta una richiesta al DB (R-F5; D-F23 decisa il 2027-01-02: il lotto dichiara le fatture ancora dichiarabili e salta le già inviate). Le scelte B-1 … B-7 sono confermate.
 - 📝 **Il negozio dell'area clienti: catalogo col prezzo del cliente, carrello, ordine, import**
   (`work-in-progress/analisi-negozio-area-clienti.md`, Tid 2026-12-27; scorporata lo stesso giorno dal §10
   dell'analisi dell'area clienti): verificato e deciso nelle linee (sei decisioni, otto problemi del software),

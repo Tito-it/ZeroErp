@@ -7,32 +7,28 @@
 // Note: ⭐ Ricerca e categoria stanno nell'indirizzo (`?q=&categoria=`): dalla
 //       scheda di un articolo si torna dov'era. Gli articoli si aggiungono in
 //       fondo («Mostra altri»), a pagine: il prezzo si calcola sulle sole righe
-//       chieste, e per prezzo non si ordina.
+//       chieste, e per prezzo non si ordina. Al ritorno dalla scheda si
+//       ritrovano anche le righe e l'altezza (`useMostraAltre`).
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { useApiHandler } from '../../../core/composables/useApiHandler'
 import { useDebouncedAction } from '../../../core/composables/useDebouncedAction'
-import { useFetchVersion } from '../../../core/composables/useFetchVersion'
 import { MANAGE_ICONS, STATUS_ICONS } from '../../../core/constants'
 import { listArticoli, listCategorie } from '../api'
 import { useNegozioStore } from '../store'
+import { useMostraAltre } from '../../useMostraAltre'
 import ArticoloCard from './ArticoloCard.vue'
 import StatoVuoto from './StatoVuoto.vue'
 
-const ARTICOLI_PER_VOLTA = 24
+const ARTICOLI_PER_VOLTA = 12
 
 const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const negozio = useNegozioStore()
-const elenco = useApiHandler()
 const perCategorie = useApiHandler()
-const versione = useFetchVersion()
 
-const articoli = ref([])
-const totale = ref(null)
-const fallito = ref(false)
 const categorie = ref([])
 
 const ricerca = computed(() => String(route.query.q ?? ''))
@@ -52,33 +48,22 @@ function azzera() {
   filtra({ q: '', categoria: null })
 }
 
-async function carica({ daCapo }) {
-  const tag = versione.tag()
-  fallito.value = false
-  const dati = await elenco.execute(() => listArticoli(negozio.clienteId, {
-    search: ricerca.value || undefined,
-    categoria_id: categoriaId.value ?? undefined,
-    limit: ARTICOLI_PER_VOLTA,
-    offset: daCapo ? 0 : articoli.value.length,
-  }))
-  if (!versione.isCurrent(tag)) return
-  if (dati === null) {
-    fallito.value = true
-    // Gli articoli del filtro di prima sembrerebbero la risposta a quello nuovo.
-    if (daCapo) articoli.value = []
-    return
-  }
-  articoli.value = daCapo ? dati.results : [...articoli.value, ...dati.results]
-  totale.value = dati.count
-}
+// ⭐ I filtri sono quelli dell'indirizzo: al ritorno li ha gia' rimessi il router.
+const { righe: articoli, totale, fallito, loading, carica, ricarica, avvia } = useMostraAltre({
+  chiave: 'catalogo',
+  perVolta: ARTICOLI_PER_VOLTA,
+  leggi: (params) => listArticoli(negozio.clienteId, params),
+  filtri: () => ({ search: ricerca.value || undefined, categoria_id: categoriaId.value ?? undefined }),
+})
 
 onMounted(async () => {
   categorie.value = (await perCategorie.execute(() => listCategorie(negozio.clienteId)))?.results ?? []
 })
 watch([ricerca, categoriaId], () => {
   if (ricerca.value !== digitato.value.trim()) digitato.value = ricerca.value
-  carica({ daCapo: true })
-}, { immediate: true })
+  ricarica()
+})
+avvia()
 </script>
 
 <template>
@@ -101,7 +86,7 @@ watch([ricerca, categoriaId], () => {
     </label>
 
     <div class="catalogo-corpo">
-      <nav v-if="categorie.length" class="catalogo-categorie" :aria-label="t('portale.negozio.catalogo.categorie')">
+      <nav v-if="categorie.length" class="catalogo-categorie negozio-scelte" :aria-label="t('portale.negozio.catalogo.categorie')">
         <button type="button" :aria-pressed="!categoriaId" @click="filtra({ categoria: null })">
           {{ t('portale.negozio.catalogo.tutti') }}
         </button>
@@ -118,7 +103,7 @@ watch([ricerca, categoriaId], () => {
 
       <div class="catalogo-articoli">
         <StatoVuoto v-if="fallito && !articoli.length" :icona="STATUS_ICONS.ERRORE" :titolo="t('portale.negozio.errore_titolo')">
-          <button type="button" class="negozio-btn" @click="carica({ daCapo: true })">{{ t('portale.negozio.riprova') }}</button>
+          <button type="button" class="negozio-btn" @click="ricarica">{{ t('portale.negozio.riprova') }}</button>
         </StatoVuoto>
         <div v-else-if="totale === null" class="app-loading"><i :class="STATUS_ICONS.CARICAMENTO" /></div>
         <StatoVuoto
@@ -137,15 +122,15 @@ watch([ricerca, categoriaId], () => {
           </button>
         </StatoVuoto>
         <template v-else>
-          <ul class="negozio-elenco catalogo-griglia" :aria-busy="elenco.loading.value">
+          <ul class="negozio-elenco catalogo-griglia" :aria-busy="loading">
             <ArticoloCard v-for="a in articoli" :key="a.articolo_id" :articolo="a" />
           </ul>
           <button
             v-if="articoli.length < totale"
             type="button"
             class="negozio-btn catalogo-altri"
-            :disabled="elenco.loading.value"
-            @click="carica({ daCapo: false })"
+            :disabled="loading"
+            @click="carica()"
           >
             {{ t('portale.negozio.catalogo.mostra_altri', { n: articoli.length, totale }) }}
           </button>
@@ -187,33 +172,6 @@ watch([ricerca, categoriaId], () => {
   display: flex;
   flex-direction: column;
   gap: 0.875rem;
-}
-
-.catalogo-categorie {
-  display: flex;
-  gap: 0.5rem;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.catalogo-categorie button {
-  flex: none;
-  height: var(--app-clienti-tocco);
-  padding: 0 1rem;
-  font: inherit;
-  font-size: 0.875rem;
-  color: var(--app-clienti-text);
-  background: var(--app-clienti-surface);
-  border: 1px solid var(--app-clienti-border);
-  border-radius: calc(var(--app-clienti-tocco) / 2);
-  cursor: pointer;
-}
-
-.catalogo-categorie button[aria-pressed='true'] {
-  font-weight: 600;
-  color: var(--app-clienti-ink-contrast);
-  background: var(--app-clienti-ink);
-  border-color: var(--app-clienti-ink);
 }
 
 .catalogo-articoli {

@@ -88,6 +88,7 @@ service `get_fattura_dettaglio` (`apps.vendite.services.vendite_service`).
     "errore_vivo": null,
     "uscita_dal_lotto": null,
     "correzione": { "aperta": null, "motivi": [] },
+    "dichiara_inviata": { "motivi": [] },
     "contatori": { "note": 3 }
   },
   "meta": { "request_id": "…" }
@@ -106,6 +107,9 @@ separa `totale_doc` più i fondi (`fondi_tot`, la somma di quelli attivi) da `to
 `correzione` dice se la fattura si può correggere tenendo numero e data: `aperta` è la correzione in corso
 (`id`, `lotto_id`, `motivo`, `aperta_il`, `aperta_da`) o `null`, `motivi` è la risposta di
 `script.fn_check_fattura_correggibile` (`[]` = si può). I due verbi: [correzione](api_correzione_fattura.md).
+
+`dichiara_inviata` dice se la fattura si può dichiarare inviata: `motivi` è ciò che la ferma, da
+`script.fn_check_fattura_dichiarabile_inviata` (`[]` = si può). Il verbo: [dichiara inviata](api_dichiara_inviata.md).
 
 ### Ordine di lettura: la testata è l'unico cancello
 

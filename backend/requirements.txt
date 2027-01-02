@@ -16,7 +16,7 @@ asgiref==3.14.0
     # via
     #   -r ../requirements.in
     #   django
-attrs==26.1.0
+attrs==26.2.0
     # via
     #   jsonschema
     #   referencing
@@ -96,7 +96,7 @@ psycopg==3.3.11
     # via -r ../requirements.in
 psycopg-binary==3.3.11
     # via -r ../requirements.in
-pycparser==3.12
+pycparser==3.13
     # via cffi
 pydantic==2.14.4
     # via

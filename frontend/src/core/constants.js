@@ -617,6 +617,9 @@ export const MANAGE_ICONS = {
   // semplice "X". Distinto da CANCEL (close-without-saving generico) e da
   // NAV_ICONS.BACK (header sidebar "Torna alla Home").
   BACK: 'pi pi-arrow-left',
+  // Torna in cima alla pagina (`TornaSu`, area clienti). ⛔ Non `SPOSTA_SU`,
+  // che sposta una riga di un posto.
+  TORNA_SU: 'pi pi-arrow-up',
   PLAY: 'pi pi-play',
   PUBLISH: 'pi pi-check-circle',
   // Inviare: il verbo `emetti` dei documenti (D-1 di Tid, 2026-09-27) e

@@ -2,7 +2,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  * Copyright (C) 2026 Tid (Michele Carlo Titini)
  * Scopo: i pezzi che le pagine del negozio hanno in comune: pagina, testata,
- *        scheda, pulsanti, coppie etichetta-valore. Lo importa il layout
+ *        scheda, pulsanti, scelte a chip, coppie etichetta-valore. Lo importa il layout
  *        dell'area clienti. Colori e misure: i token `--app-clienti-*`.
  * ------------------------------------------------------------ */
 .negozio-pagina {
@@ -138,4 +138,34 @@
   color: var(--app-clienti-text);
   background: var(--app-clienti-accent-tenue);
   border-radius: 12px;
+}
+
+/* Una scelta fra poche, a chip, in riga: le categorie del catalogo, i filtri
+   delle fatture. Quella attiva e' `aria-pressed`. Su schermo stretto la riga
+   scorre. */
+.negozio-scelte {
+  display: flex;
+  gap: 0.5rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.negozio-scelte button {
+  flex: none;
+  height: var(--app-clienti-tocco);
+  padding: 0 1rem;
+  font: inherit;
+  font-size: 0.875rem;
+  color: var(--app-clienti-text);
+  background: var(--app-clienti-surface);
+  border: 1px solid var(--app-clienti-border);
+  border-radius: calc(var(--app-clienti-tocco) / 2);
+  cursor: pointer;
+}
+
+.negozio-scelte button[aria-pressed='true'] {
+  font-weight: 600;
+  color: var(--app-clienti-ink-contrast);
+  background: var(--app-clienti-ink);
+  border-color: var(--app-clienti-ink);
 }

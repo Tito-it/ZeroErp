@@ -27,6 +27,8 @@
    la legge l'operatore dell'azienda, che non l'ha scritta; chi spedisce risponde li'
 8. test_l_azienda_senza_indirizzo — la bozza non nasce: un tentativo non riuscito, col
    codice, e il giro non cade
+9. test_la_fattura_chiesta_dal_cliente — parte con la stampa che il cliente scaricherebbe,
+   senza produrne una; poi il lavoro e' vuoto e la riga dice «inviata» o «in corso»
 """
 
 from __future__ import annotations
@@ -325,3 +327,44 @@ class NegozioInvioDbTests(unittest.TestCase):
         )
         self.assertEqual((carrello["conferma_stato"], carrello["conferma_tentativi"]), ("DA_FARE", 1))
         self.assertIn("E_EMAIL_AZIENDA_SENZA_INDIRIZZO", carrello["conferma_ultimo_errore"])
+
+    # La fattura chiesta dall'area clienti (brief-area-clienti-fatture-e-saldi
+    # §8 punto 15): il terzo lavoro dello stesso processo.
+    def test_la_fattura_chiesta_dal_cliente(self) -> None:
+        self._posta_del_cliente()
+        self._operatore()
+        fattura = self._uno(
+            "SELECT f.fattura_id AS id FROM dbops.fn_pgtap_crea_fattura('mail be', 'EMESSA', %s) f",
+            self.mondo["billing_account_id"],
+        )["id"]
+        numero = self._uno("SELECT dbops.fn_pgtap_fattura_inviata(%s) AS numero", fattura)["numero"]
+        stampa = self._uno(
+            "SELECT documento_generato_id AS id "
+            "FROM dbops.fn_pgtap_crea_stampa('FATTURA', %s, NULL, %s, 'FATTURA_VENDITA')",
+            fattura, self.mondo["emittente_fiscale_id"],
+        )["id"]
+        self._cliente()
+        richiesta = self._json("SELECT shop.fn_fattura_chiedi_mail(%s) AS v", fattura)
+        self.assertEqual(richiesta["mail_stato"], "IN_CORSO")
+
+        self._processo()
+        (lavoro,) = self._righe("SELECT * FROM shop.fn_invio_lavoro(10)")
+        self.assertEqual(
+            (lavoro["tipo"], lavoro["fattura_id"], lavoro["documento_generato_id"], lavoro["destinatario"]),
+            ("FATTURA", fattura, stampa, _POSTA),
+        )
+        with patch.object(DocumentGenerationService, "genera_documento", autospec=True) as genera:
+            self.assertEqual(self._giro(), {"lette": 1, "partite": 1})
+        genera.assert_not_called()
+
+        (mail,) = self._registro()
+        self.assertEqual((mail["destinatario"], mail["stato"], mail["allegati"]), (_POSTA, "PENDING", 1))
+        self.assertEqual((mail["soggetto_ruolo_id"], mail["ambito"]), (self.mondo["cliente_soggetto_ruolo_id"], "AZIENDA"))
+        self.assertIn(str(numero), mail["oggetto"] + mail["corpo_inviato_testo"])
+        self.assertNotIn("{{", mail["oggetto"] + mail["corpo_inviato_testo"])
+        self.assertEqual(self._giro(), {})
+        # La richiesta e' partita: per il cliente non e' piu' da chiedere, finche'
+        # la posta non ne scrive l'esito.
+        self._cliente()
+        dopo = self._json("SELECT shop.fn_fattura(%s) AS v", fattura)
+        self.assertEqual((dopo["mail_stato"], dopo["mail_richiedibile"]), ("IN_CORSO", False))

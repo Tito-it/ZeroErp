@@ -445,6 +445,7 @@
       "catalogo": "Catalogo",
       "ordini": "Ordini",
       "carrello": "Carrello",
+      "fatture": "Fatture",
       "profile": "Profilo"
     },
     "shop": {
@@ -917,7 +918,8 @@
       "cambia_soggetto": "{nome}: cambia soggetto",
       "benvenuto_nome": "Benvenuto, {nome}",
       "cambia_fornitura": "{nome}: cambia fornitura",
-      "torna_a": "Torna a: {pagina}"
+      "torna_a": "Torna a: {pagina}",
+      "torna_su": "Torna in cima alla pagina"
     },
     "negozio": {
       "errore_titolo": "Qualcosa non ha funzionato",
@@ -1053,6 +1055,73 @@
         "inserito_da": "Inserito da {nome}",
         "inserito_dall_azienda": "Inserito dall'azienda"
       }
+    },
+    "fatture": {
+      "titolo": "Fatture",
+      "testo": "Di tutte le tue forniture, dalla più recente.",
+      "periodo": "Periodo",
+      "filtro": {
+        "titolo": "Quali fatture",
+        "TUTTE": "Tutte",
+        "DA_PAGARE": "Da pagare",
+        "SCADUTE": "Scadute"
+      },
+      "totali": {
+        "da_pagare": "Resta da pagare",
+        "scaduto": "di cui scaduti",
+        "situazione": "Situazione al {data}. I pagamenti più recenti potrebbero non essere ancora registrati.",
+        "niente_titolo": "Non hai niente da pagare",
+        "niente_testo": "Le tue fatture le trovi sempre qui sotto, col loro PDF."
+      },
+      "stato_pagamento": {
+        "DA_PAGARE": "Da pagare",
+        "SCADUTA": "Scaduta",
+        "PAGATA": "Pagata",
+        "A_CREDITO": "A credito"
+      },
+      "restano": "Restano {importo}",
+      "scadenza": "Scadenza {data}",
+      "di_cui_scaduti": "di cui {importo} scaduti",
+      "a_credito": "A tuo credito",
+      "pagamenti_in_ritardo": "I pagamenti compaiono quando li registriamo: se hai appena pagato, possono volerci alcuni giorni.",
+      "mostra_altre": "Mostra altre ({n} di {totale})",
+      "vedi_tutte": "Vedi tutte le fatture",
+      "vuoto_titolo": "Non hai ancora fatture",
+      "vuoto_testo": "Qui trovi le fatture di tutte le tue forniture, da quando ti vengono inviate.",
+      "vuoto_filtri_titolo": "Nessuna fattura con questi filtri",
+      "vuoto_filtri_testo": "Cambia i filtri, oppure toglili per vederle tutte.",
+      "scarica_pdf": "Scarica il PDF",
+      "mail": {
+        "chiedi": "Mandami la fattura per email"
+      },
+      "mail_stato": {
+        "INVIATA": "Te l'abbiamo inviata per email (richiesta del {data}).",
+        "FALLITA": "Non siamo riusciti a inviarla (richiesta del {data}). Puoi riprovare.",
+        "IN_CORSO": "Richiesta del {data}: invio in corso.",
+        "NESSUNA": ""
+      },
+      "mail_reason": {
+        "senza_pdf": "Il PDF di questa fattura non è ancora disponibile: non possiamo mandarla per email.",
+        "senza_contatto": "Non abbiamo un indirizzo email a cui mandartela: chiedi all'azienda di registrarne uno.",
+        "gia_richiesta": "L'hai già chiesta per email: l'invio è in corso."
+      },
+      "rate": "Rate",
+      "rata_di": "Rata {n} di {totale}",
+      "rata_n": "rata {n}",
+      "gia_pagati": "Già pagati {importo}",
+      "pagamenti": "Pagamenti ricevuti",
+      "altri_regolamenti": "Altri importi regolati",
+      "regolamento": {
+        "FONDO": "da un fondo",
+        "COMPENSAZIONE": "compensazione",
+        "ALTRO": "altro regolamento"
+      },
+      "fornitura": "Fornitura",
+      "modalita_pagamento": "Modalità di pagamento",
+      "imponibile": "Imponibile",
+      "iva_aliquota": "IVA {aliquota}%",
+      "iva_natura": "IVA ({natura})",
+      "totale_documento": "Totale"
     },
     "accesso_portale_title": "Accesso portale",
     "accesso_portale_help": "Invia al cliente/fornitore un link di attivazione account portale via email. Il destinatario sceglierà autonomamente la password al primo accesso.",
@@ -3926,6 +3995,19 @@
         "esiste_successiva": "La fattura {0} non si può correggere: il cliente ha già la fattura successiva {1}. Serve una nota di credito.",
         "fondo_contabilizzato": "La fattura {0} non si può correggere: {1} fondo/i che riceve sono già passati in contabilità.",
         "legami_fermano": "Non si può correggere: la fattura ha legami che lo impediscono ({1})."
+      },
+      "dichiara_inviata": {
+        "azione": "Dichiara inviata",
+        "conferma": "Dichiari che questa fattura è uscita dall'azienda. Da qui il suo numero non si libera più, non si corregge né si recupera, e il cliente la legge nell'area clienti. Non si torna indietro: un errore si chiude con una nota di credito. Procedere?",
+        "fatto": "Fattura dichiarata inviata."
+      },
+      "dichiara_inviata_reason": {
+        "fattura_non_trovata": "Non si può dichiarare inviata: la fattura non si trova o non si legge (id {0}).",
+        "fattura_senza_numero": "Questa fattura non ha ancora un numero: non si può dichiarare inviata.",
+        "fattura_in_correzione": "La fattura {0} è in correzione: non si può dichiarare inviata.",
+        "fattura_gia_inviata": "La fattura {0} risulta già inviata.",
+        "fattura_scartata": "La fattura {0} è stata scartata: va corretta prima di dichiararla inviata.",
+        "invio_in_corso": "La fattura {0} ha un invio in corso (stato «{1}»): non si può dichiarare inviata adesso."
       },
       "recupero_avviso": {
         "pdf_uscito": "Il PDF di {0} fattura/e è già uscito dal sistema (scaricato o spedito per mail): un numero in mano a un cliente non si può riusare. Se nessun cliente ne ha più una copia, dichiaralo qui sotto; altrimenti questi numeri non si recuperano.",
@@ -7073,6 +7155,7 @@
       "articolo": "Articolo",
       "promo_articolo": "Promo articolo",
       "articolo_vendibile": "Articolo in vendita",
+      "carrello_negozio": "Carrello del negozio",
       "attivita": "Attività fatturabile",
       "attivita_consumi": "Attività a consumo",
       "reso_vendita": "Reso di vendita",

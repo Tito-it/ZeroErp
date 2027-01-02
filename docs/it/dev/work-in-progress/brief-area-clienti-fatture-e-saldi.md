@@ -1,14 +1,15 @@
 # Brief — L'area clienti: le fatture e che cosa resta da pagare
 
-## ⏭️ Chi riparte — aggiornato al 2027-01-01
+## ⏭️ Chi riparte — aggiornato al 2027-01-02
 
-**Riparte: il team BE/FE, col giro del §8 (punti 12 … 18).** Il giro DB è **chiuso e applicato** il 2027-01-01
-(§10.5): il perimetro, il verbo «dichiara inviata», la valuta obbligatoria, le tre letture, la
-mail su richiesta, postura, registri, guide e pagine `manual/`, e il destinatario della bozza (D-F21). Undici
-changeSet, `20261230-28` … `-38`. `/verifica-db` è passata, Tid ha applicato (migrate e ci_apply), i pgTAP come
-applicazione sono verdi, la doc è rigenerata, il lavoro è committato. Il 2027-01-01 Tid ha confermato le sei scelte
-del §10.6 (S-1 … S-6).
-Il piano in vigore è quello del §10.3 (un giro DB, un giro BE/FE): sostituisce l'ordine del §0 e del §6.6.
+**Riparte: Tid, col collaudo a video (riga 6), e la sessione DB con una richiesta sola (riga 5-bis), che non aspetta
+più niente: D-F23 è decisa il 2027-01-02, (b).** Il giro BE/FE
+è **scritto e provato** il 2027-01-01 (§10.7): le rotte del cliente, il terzo lavoro del processo delle mail, la
+cache, le due pagine «Fatture» con la voce nella barra, «Dichiara inviata» sulla fattura, la doc e la guida d'uso.
+**Manca un pezzo solo:** il pulsante «Dichiara inviate» sul **lotto**. La rotta c'è ed è provata; il pulsante aspetta
+che il database dica quando proporlo (§10.7, R-F5). Il giro BE/FE è **committato** il 2027-01-02 (`20e72661d`, su
+`dev/backend-tid`), con «Mostra altre» col ricordo della posizione e «Torna su».
+Il giro DB è chiuso e applicato dal 2027-01-01 (§10.5); il piano in vigore è quello del §10.3.
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
@@ -19,15 +20,17 @@ Il piano in vigore è quello del §10.3 (un giro DB, un giro BE/FE): sostituisce
 | 3-bis | Tid | Il contratto delle letture e della mail: confermato il 2027-01-01 | §10.6 | fatto |
 | 3-ter | sessione DB | Il giro DB, seconda metà: le letture (R-F2) e la mail su richiesta (R-F4) | §10.5 | fatto, applicato il 2027-01-01 |
 | 4 | Tid | `/verifica-db` in una sessione nuova, l'apply (migrate e ci_apply), i pgTAP come applicazione, la doc rigenerata, il commit | §10.5 | fatto il 2027-01-01 |
-| 5 | team BE/FE | Le rotte e le pagine | §8 | **tocca a loro** |
-| 6 | Tid | Il collaudo a video | — | la riga 5 |
+| 5 | team BE/FE | Le rotte e le pagine | §8, §10.7 | fatto il 2027-01-01, tranne il pulsante sul lotto |
+| 5-bis | Tid, poi sessione DB | R-F5: il lotto dice se si può dichiarare inviato, e che cosa fa con le fatture già inviate | §10.7 | **tocca alla sessione DB**: D-F23 decisa il 2027-01-02, (b) |
+| 5-ter | team BE/FE | Il pulsante «Dichiara inviate» sul lotto | §10.7 | la riga 5-bis |
+| 6 | Tid | Il collaudo a video (non aspetta il lotto) | §10.7, «Per il collaudo» | **tocca a lui**; fatto il 2027-01-02 per gli elenchi («Mostra altre» col ricordo, «Torna su») |
 | 7 | chi chiude | Guide, guida d'uso, archiviazione in `work-done/` | §9 | 1 … 6 |
 
-**Decisioni aperte di Tid:** D-F22, trovata scrivendo; non ferma l'apply (§10.5, «Da decidere»). D-F21 è decisa e
-fatta il 2027-01-01. Chiuse:
-D-F7 … D-F20 e P-1 il 2026-12-31, S-1 … S-6 il 2027-01-01.
-**Da committare:** questo brief, e i rimandi corretti in `analisi-modello-area-clienti.md`,
-`brief-incassi-riconciliazione-rate-promemoria.md` e `.codex/PROJECT_CONTEXT.md`.
+**Decisioni aperte di Tid:** D-F22, trovata nel giro DB, che non ferma niente (§10.5, «Da decidere»). Chiuse:
+D-F7 … D-F21, D-F23 (il lotto: (b), 2027-01-02), P-1, S-1 … S-6, e le scelte B-1 … B-7 del giro BE/FE, confermate
+come sono il 2027-01-02 (§10.7).
+**Committato** il 2027-01-02 (`20e72661d`): tutto il giro BE/FE (§10.7 elenca i file), questo brief,
+`.codex/PROJECT_CONTEXT.md`. Da committare restano le sole righe di stato scritte dopo.
 
 ## 0. Il piano da percorrere
 
@@ -48,13 +51,15 @@ D-F7 … D-F20 e P-1 il 2026-12-31, S-1 … S-6 il 2027-01-01.
   - [x] `/verifica-db` — 2027-01-01 (§10.5, in fondo)
   - [x] Apply, pgTAP come applicazione, doc rigenerata, commit — 2027-01-01
 - **Fase 2 — BE/FE** (§8)
-  - [ ] Le rotte: totali, elenco, dettaglio, richiesta della mail
-  - [ ] Il processo delle mail: il terzo lavoro
-  - [ ] Le pagine, con la voce «Fatture» nella barra
-  - [ ] La prova «zero righe, non 403» e la regola della cache (A-4)
+  - [x] Le rotte: totali, elenco, dettaglio, richiesta della mail — 2027-01-01 (§10.7)
+  - [x] Il processo delle mail: il terzo lavoro — 2027-01-01
+  - [x] Le pagine, con la voce «Fatture» nella barra — 2027-01-01
+  - [x] La prova «zero righe, non 403» e la regola della cache (A-4) — 2027-01-01
+  - [x] «Dichiara inviata» sulla fattura, lato operatore — 2027-01-01
+  - [ ] «Dichiara inviate» sul lotto: la rotta c'è, il pulsante aspetta R-F5 (§10.7)
 - **Fase 3 — Doc e collaudo** (§9)
-  - [ ] Le guide indietro, aggiornate nel giro che le tocca
-  - [ ] La guida d'uso della pagina (A-5)
+  - [x] Le guide indietro, aggiornate nel giro che le tocca — 2027-01-01 (la guida degli accessi)
+  - [x] La guida d'uso della pagina (A-5) — 2027-01-01, `docs/it/uso/area-clienti-fatture.md`
   - [ ] Il collaudo a video
   - [ ] Archiviazione in `work-done/`
 
@@ -82,7 +87,7 @@ D-F7 … D-F20 e P-1 il 2026-12-31, S-1 … S-6 il 2027-01-01.
 > | [gestione-dei-pagamenti](../../guide/gestione-dei-pagamenti.md), «I saldi» e «Chi vede che cosa» | **coerente**: i numeri vengono dalla base unica dei saldi, e «in lavorazione» al cliente non si mostra |
 > | [fatturazione](../../guide/fatturazione.md), gli stati della fattura | **coerente**, ed è da lì che nasce il primo fatto del §4 |
 > | [negozio-area-clienti](../../guide/negozio-area-clienti.md) §6.4, §8, §11 | **guida indietro**: dice che la fattura per mail su richiesta non c'è, e nomina la sola bozza fra le fatture che il cliente non trova. Si aggiorna nel giro DB |
-> | [architettura-multi-face-auth](../../guide/architettura-multi-face-auth.md) §5.1, §7.2, §12 | **guida indietro**: «il cliente vede tutto» va precisato con lo stato della fattura (D-F7), e le fatture escono dall'elenco del non costruito |
+> | [architettura-multi-face-auth](../../guide/architettura-multi-face-auth.md) §5.1, §7.2, §12 | **guida indietro, aggiornata**: «il cliente vede tutto» precisato nel giro DB; il 2027-01-01 il giro BE/FE ha tolto le fatture dall'elenco del non costruito (§12) e scritto nel §7.2 la strada delle fatture e la regola della cache |
 > | [gestione-mail](../../guide/gestione-mail.md), «La mail di un documento stampato» | **guida indietro**: nasce una terza mail preparata da un processo |
 > | [documenti-e-stampe](../../guide/documenti-e-stampe.md) | **coerente** per ciò che ne riporta la guida del negozio (la stampa esce con la regola della mail) |
 > | [termini-di-pagamento](../../guide/termini-di-pagamento.md) | **coerente**: le rate nascono come prima; le letture le leggono soltanto |
@@ -491,9 +496,11 @@ scrivere.
   - [x] `/verifica-db` — 2027-01-01 (§10.5, in fondo)
   - [x] Tid: apply, pgTAP come applicazione, doc rigenerata, commit — 2027-01-01
 - **Passo 3 — Giro BE/FE, uno solo** (§8)
-  - [ ] Rotte, terzo lavoro del processo, pagine, cache, «zero righe, non 403», doc del backend, guida d'uso
-  - [ ] Lato operatore: il pulsante «Dichiara inviata» su fattura e lotto (§10.4)
-  - [ ] Se manca qualcosa al DB, le richieste tornano **tutte insieme** all'arrivo del giro, non una alla volta
+  - [x] Rotte, terzo lavoro del processo, pagine, cache, «zero righe, non 403», doc del backend, guida d'uso —
+        2027-01-01 (§10.7)
+  - [x] Lato operatore: il pulsante «Dichiara inviata» sulla fattura — 2027-01-01
+  - [ ] Lato operatore: il pulsante sul lotto. La rotta è fatta; il pulsante aspetta R-F5 (§10.7)
+  - [x] Se manca qualcosa al DB, le richieste tornano **tutte insieme**: è una sola, R-F5 (§10.7)
 - **Passo 4 — Collaudo e chiusura** (§9)
 
 Perché non due giri DB (prima il perimetro, poi le letture): le letture e la policy chiedono la stessa funzione, e
@@ -723,7 +730,7 @@ di `vendite.correzioni_fatture` per il caso 15, e l'applicazione non ha `INSERT`
 scratch, passava). Ora la correzione la apre il suo verbo, `vendite.fn_apri_correzione_fattura`, su una fattura che
 un lotto ha portato a definitiva e che ha l'ultimo numero del registro. 17 su 17 come applicazione.
 
-**Resta da fare:** il giro BE/FE (§8).
+**Resta da fare:** il giro BE/FE (§8). ⚠️ Fatto il 2027-01-01: §10.7.
 
 ### 10.6 Il contratto delle letture e della mail — confermato da Tid il 2027-01-01
 
@@ -851,6 +858,155 @@ rispondono `E_FATTURA_NON_TROVATA`.
 (`RICHIESTA_MAIL`, un pezzo che la segue) col ramo in `vendite.fn_fatture_legami` (`20261230-40`); l'uso di
 `E_FATTURA_NON_TROVATA` in `shop.fn_fattura_chiedi_mail` per la fattura senza id è legittimo, e la baseline del rubinetto
 degli accumulatori lo registra.
+
+### 10.7 Giro BE/FE: diario — 2027-01-01
+
+Scritto dalla sessione BE/FE (`dev/backend-tid`) su richiesta di Tid. **Niente è committato.** Chi riparte legge
+questa sezione per prima.
+
+**Che cosa è fatto**, coi punti del §8.
+
+| Punto | Che cosa | Dove |
+| --- | --- | --- |
+| 12 | Le quattro rotte del cliente, più il PDF che si è spostato con loro | `apps/portale/api/views_fatture.py`, `services/fatture_service.py`, `db/fatture_repository.py` |
+| 13 | I codici: i nove nuovi hanno la policy generata e il ripiego senza segnaposto | `error_policies_generated.py` (rigenerato), `error_messages_fallback.py` |
+| 14, 16, 17 | Le due pagine, i due gesti, le due cifre in testa, le chiavi in italiano e in inglese | `frontend/src/portale/fatture/`, `locales/` |
+| 15 | Il terzo lavoro, `FATTURA`: allega la stampa del lavoro, non ne produce una, non passa il destinatario | `apps/portale/services/negozio_invio_service.py` |
+| 3 | La voce «Fatture» nella barra, per ogni veste cliente, anche senza negozio | `portale/navigazione.js`, `router/index.js` |
+| 6 | «Zero righe, non 403»: la fattura di un altro, quella non inviata e quella che non esiste | `apps/portale/tests/db/test_fatture_db.py` |
+| 7 | La cache (A-4): `Cache-Control: private, no-store` su ogni risposta dell'area clienti | `PortaleAPIView` in `apps/core/api/base_views.py` |
+| 10 | Verificato: nessuna pagina conta su `E_SHOP_PDF_NON_DISPONIBILE` per una fattura non inviata | — |
+| 11 | «Dichiara inviata»: le due rotte, il dettaglio della fattura che dice se si può, il pulsante sulla **fattura** | `apps/vendite/…/dichiara_inviata_*`, `useDichiaraInviata.js`, `FatturaDrawer.vue` |
+| 9, 18 | La doc del backend e la guida d'uso | `backend/portale/manual/api_fatture.md`, `backend/vendite/manual/api_dichiara_inviata.md`, `uso/area-clienti-fatture.md` |
+
+Le rotte:
+
+| Rotta | Chi |
+| --- | --- |
+| `GET /api/v1/portale/fatture/totali/` | cliente |
+| `GET /api/v1/portale/fatture/?filtro=&data_da=&data_a=&limit=&offset=` | cliente |
+| `GET /api/v1/portale/fatture/<id>/` | cliente |
+| `GET /api/v1/portale/fatture/<id>/pdf/` | cliente (c'era già) |
+| `POST /api/v1/portale/fatture/<id>/chiedi-mail/` | cliente |
+| `POST /api/v1/vendite/fatture/<id>/dichiara-inviata/` | operatore con `dichiara_fatture_inviate` |
+| `POST /api/v1/vendite/lotti/<id>/dichiara-inviate/` | operatore con `dichiara_fatture_inviate` |
+
+**Il censimento applicativo dei lettori** (§6.2), rifatto all'arrivo: il cliente arriva al database solo dai
+repository di `apps/portale/db/`. Nessuno leggeva una fattura non inviata o un ordine in bozza contandoci: niente da
+adeguare oltre a ciò che il giro DB ha già corretto.
+
+**R-F5 — la richiesta al team DB. È una sola.**
+
+Il pulsante «Dichiara inviate» sul lotto non è costruito, perché il frontend non ha da dove sapere **quando
+proporlo**. Le azioni del lotto a video vengono tutte dal database (`script.fn_available_actions_lotto`, con
+`enabled` e `reasons`, e `azioni_permesse` sulla riga della lista): `useLottoAzioni.js` non riscrive nessuna
+precondizione in JavaScript, ed è una regola scritta in testa a quel file dopo un pulsante-vicolo-cieco trovato a
+video. Per la fattura il motivo c'è (`script.fn_check_fattura_dichiarabile_inviata`); per il lotto no.
+
+Che cosa serve:
+
+- che il lotto dica se «dichiara inviate» si può, col motivo quando non si può: nella capability del lotto, come gli
+  altri verbi, e sulla riga della lista per il kebab;
+- la regola di D-F23, qui sotto, decisa: **(b)**. Il lotto dichiara le fatture che si possono ancora dichiarare,
+  salta quelle già inviate e si ferma per gli altri motivi. Il motivo del lotto dice quindi «non si può» quando una
+  fattura è ferma per un motivo diverso da «già inviata», o quando non resta niente da dichiarare.
+
+Lato BE/FE, dopo: una voce in `VERBI` di `useLottoAzioni.js` con la chiamata che c'è già. La rotta oggi passa al
+verbo tutte le fatture del lotto, come dice il §8 punto 11; un lotto senza fatture è rifiutato dal backend con un 400.
+
+**D-F23 — decisa da Tid il 2027-01-02: (b).**
+
+| # | Domanda | Proposta, accolta |
+| --- | --- | --- |
+| D-F23 | **Che cosa fa «Dichiara inviate» su un lotto dove qualche fattura è già inviata?** Il verbo è «tutte o nessuna», e «già inviata» è un rifiuto: un lotto di cui si è dichiarata una fattura singola non si può più dichiarare per intero, e nemmeno quello in cui una fattura è partita verso lo SDI. (a) resta così, e il lotto si dichiara solo quando nessuna sua fattura è uscita; (b) il lotto dichiara le sole fatture che si possono ancora dichiarare, e si ferma per gli altri motivi (senza numero, in correzione, scartata, invio in corso) | **(b)**: «già inviata» è lo stato a cui il gesto vuole arrivare, non un difetto della fattura. Con (a) il gesto sul lotto smette di servire proprio dopo il primo uso di quello sulla fattura. La regola va nel database: o un parametro del verbo, o una funzione del lotto che sceglie le fatture |
+
+**Le scelte fatte scrivendo — confermate da Tid il 2027-01-02, tutte come sono.**
+
+| # | Scelta | Perché |
+| --- | --- | --- |
+| B-1 | L'elenco risponde `{count, results}`, non `{totale_righe, righe}` com'è nel database | le liste dell'API hanno una forma sola (`api.md` §Paginazione, col suo presidio). Le righe passano come sono; `count` è il `totale_righe` della funzione, che segue i filtri anche oltre l'ultima pagina |
+| B-2 | Le fatture hanno i loro file nell'app `portale` (`views_fatture`, `fatture_service`, `fatture_repository`), e il PDF della fattura è uscito da quelli del negozio | le fatture non sono del negozio (§8 punto 1). Il frontend: `src/portale/fatture/` |
+| B-3 | La regola della cache sta nella base di **tutte** le rotte dell'area clienti, non solo in quelle delle fatture | A-4 chiede una regola per l'area. Non copre un rifiuto sollevato dal service, che porta un messaggio e non un documento |
+| B-4 | `a_credito` non si mostra in testa | S-3 lo lascia libero e D-F9 non l'ha deciso. Il credito si legge sulla riga della nota. Aggiungerlo è una riga |
+| B-5 | «Niente da pagare» è un riquadro sopra l'elenco, non uno schermo a sé | D-F13: un elenco solo. Chi non deve niente vede comunque le sue fatture col PDF |
+| B-6 | Nel dettaglio resta la frase «i pagamenti compaiono quando li registriamo», senza data; cadono «Come pagare» e l'IBAN | D-F1. La data di D-F6 c'è solo nei totali, da cui arriva |
+| B-7 | L'assistente non ha un tool per «Dichiara inviata» | è un gesto che non si annulla, con un permesso che nessun profilo riceve alla nascita. Si aggiunge se Tid lo chiede |
+
+**Messo in comune** (regola del 2, dentro l'app `portale`, nessun building block fra domini):
+
+- `apps/portale/api/_comuni.py`: gli schemi delle risposte composte e lo scarico di un file, che erano nelle view
+  del negozio;
+- `apps/portale/db/_helpers.py`: le due forme di lettura di una funzione `shop.fn_*` (una riga, un oggetto);
+- `apps/portale/services/file_concesso.py`: il file che il database ha concesso, pronto per lo scarico;
+- `NegozioInvioService._bozza_da_stampa`: la bozza da una stampa, per conferma d'ordine e fattura (era
+  `_bozza_conferma`);
+- `apps/portale/tests/db/_base.py`: il mondo dei pgTAP, la sessione del cliente e le chiamate, per i test del
+  negozio e delle fatture;
+- la classe `negozio-scelte` in `negozio.css`: i chip di scelta, per le categorie del catalogo e i filtri delle
+  fatture.
+
+Nei cataloghi: la riga di `PortaleAPIView` (backend) porta la cache, e una riga nuova per i pezzi delle fatture
+(frontend). Indici rigenerati.
+
+**Trovato scrivendo.**
+
+- `./manage-env.sh genera_error_policies` ha portato **nove** codici, non otto: c'era anche
+  `E_EMAIL_AZIENDA_INESISTENTE`, del brief del negozio (§21.4). Ha il suo ripiego.
+- §8 punto 18 chiedeva i tre codici nella §Tassonomia errori di `api.md`: quella sezione non elenca i codici uno per
+  uno. Stanno nelle pagine `manual/` delle rotte; in `api.md` sono entrate le due pagine nell'elenco degli endpoint.
+- «Dichiara inviata» su una fattura già inviata resta a video, spento col suo motivo, come «Correggi».
+- Il pre-commit era rosso per una chiave che il database manda e i locales non avevano,
+  `config.tipi_entita.carrello_negozio`: è la richiesta del brief del negozio, §22.5 punto 1. Aggiunta in questo giro,
+  e segnata là.
+
+**I test** (2027-01-01).
+
+| Che cosa | Esito |
+| --- | --- |
+| Backend, senza database e sul database vero come applicazione (`ZEROERP_TEST_DB_E2E=1`): tutta l'app `portale`, «Dichiara inviata» (rotte e database), il dettaglio della fattura, e i cancelli delle rotte, dei codici, dell'envelope e dei mock | 129 su 129 |
+| I file di test nuovi: `portale/tests/api/test_fatture_views.py`, `portale/tests/db/test_fatture_db.py`, `vendite/tests/api/test_dichiara_inviata_api.py`, `vendite/tests/db/test_dichiara_inviata_db.py`; casi nuovi in `test_negozio_invio_db.py` e `test_invia_conferme_negozio.py` | dentro i 129 |
+| Frontend: `portale/fatture/fatture.spec.js` (9), `vendite/composables/useDichiaraInviata.spec.js` (7), più area clienti, componenti di vendite, rotte, icone, traduzioni | 240 su 240 |
+| `ruff`, `mypy` a cricchetto, `eslint` | puliti |
+
+La suite intera non è stata lanciata: si lancia alla chiusura del brief.
+
+**Per il collaudo a video.**
+
+1. Ricaricare il backend (`kill -HUP` sul master di gunicorn) e il frontend.
+2. Da operatore con l'azione `dichiara_fatture_inviate`: aprire una fattura numerata, «Dichiara inviata», confermare.
+3. Dall'area clienti di quel cliente: «Fatture». Totali, filtri, periodo, dettaglio.
+4. Il PDF e la mail chiedono una stampa della fattura: finché non c'è i due pulsanti sono spenti col motivo.
+5. La mail parte col giro di `invia_conferme_negozio`, e la spedisce `send_pending_emails`.
+
+**`/verifica` — 2027-01-01.** Revisione in una sessione nuova, sul lavoro non committato. Niente di classe A.
+
+- Corretto (B): nel dettaglio di un documento a credito il riquadro «A tuo credito» mostrava il residuo col meno
+  («A tuo credito −45,75 €»), che si legge come un debito. Ora la cifra esce senza segno (`credito` in
+  `portale/fatture/formato.js`); il totale del documento tiene il suo. Caso 7-bis di `fatture.spec.js`, rosso col
+  codice di prima.
+- Guide: rilette sugli oggetti del giro fatturazione («Dichiarare inviata una fattura»), negozio-area-clienti §6.4 e
+  §6.5, architettura-multi-face-auth §7.2, gestione-mail. **Coerenti**; nessuna da aggiornare.
+- «Mostra altre» era alla **terza copia** (catalogo, ordini, fatture: stessa lettura a finestra con lo scarto della
+  risposta vecchia). **Estratto il 2027-01-02** (ok Tid) nel building block `useMostraAltre`
+  (`frontend/src/portale/useMostraAltre.js`), con la scelta di Tid sulla paginazione: resta «Mostra altre», non i
+  numeri di pagina, e **l'elenco ricorda la posizione**. Chi apre una fattura (un ordine, un articolo) e torna
+  ritrova filtri, righe a video e altezza della pagina; chi entra dal menu o ricarica la pagina parte dall'inizio. Le
+  righe per volta scendono a 10 su ordini e fatture e a 12 sul catalogo (Tid). Il ricordo sta nella
+  voce di cronologia del browser e tiene solo *quante* righe erano a video: al ritorno si rileggono. Per questo
+  `TornaIndietro` ora torna nella cronologia quando si arriva proprio dalla pagina di sopra, invece di aprirne una
+  voce nuova. File: `useMostraAltre.js` e il suo spec (nuovi), `CatalogoGriglia.vue`, `OrdiniView.vue`,
+  `FattureView.vue`, `TornaIndietro.vue`, i quattro spec, il catalogo dei building block, la guida d'uso delle
+  fatture. Da provare a video nel collaudo: il ritorno col link, col tasto del browser e col gesto del telefono.
+  Niente «Mostra meno» (Tid): al suo posto **«Torna su»**, un pulsante del layout dell'area clienti
+  (`portale/components/TornaSu.vue`) che compare dopo una schermata di scorrimento e riporta in cima, su tutte le
+  pagine. Da provare a video: la posizione sopra la barra in basso del telefono e sopra la barra d'azione del carrello.
+- Per R-F5: la rotta del lotto prende le fatture da `VenditePipelineRepository.list_fatture_by_lotto`, che oltre il
+  suo tetto (50.000) tronca con un avviso nel log. Su «tutte o nessuna» un elenco troncato dichiarerebbe una parte
+  del lotto senza dirlo. La scelta delle fatture del lotto va nel database, con la risposta a D-F23.
+
+**Resta da fare:** R-F5 (sessione DB, con la regola (b) di D-F23), poi il pulsante sul lotto; il collaudo a video (fatto il
+2027-01-02 per gli elenchi: «Mostra altre» col ricordo della posizione e «Torna su»); alla
+chiusura la suite intera, i rimandi del §9 e l'archiviazione.
 
 ---
 {% include-markdown "signature-core.md" %}

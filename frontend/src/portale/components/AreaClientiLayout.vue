@@ -22,6 +22,9 @@
 //       barra (Tid, 2026-12-31): dentro la barra il suo logo finiva accanto al
 //       benvenuto, e sembrava il logo di chi e' entrato. La riga scorre via
 //       con la pagina; la barra resta.
+//       ⭐ «Torna su» (`TornaSu`, Tid 2027-01-02) sta qui, una volta per tutte
+//       le pagine: gli elenchi si allungano («Mostra altre») e filtri e totali
+//       restano in cima.
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
@@ -30,6 +33,7 @@ import SchedaUtentePopover from '../../core/components/SchedaUtentePopover.vue'
 import InformazioniDialog from '../../core/components/InformazioniDialog.vue'
 import AreaClientiAzienda from './AreaClientiAzienda.vue'
 import AreaClientiNav from './AreaClientiNav.vue'
+import TornaSu from './TornaSu.vue'
 import { useAuthStore } from '../../stores/auth'
 import { useUiStore } from '../../stores/ui'
 import { useVociUtente } from '../../core/composables/useVociUtente'
@@ -165,6 +169,7 @@ const vociUtente = computed(() => [tema.value, lingua.value, informazioni.value,
       :numeri="numeri"
       forma="basso"
     />
+    <TornaSu :sopra-barra="navInBasso || conBarraAzione" />
     <InformazioniDialog v-model:visible="informazioniVisibile" />
   </div>
 </template>

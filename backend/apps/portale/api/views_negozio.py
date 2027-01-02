@@ -20,9 +20,7 @@ from __future__ import annotations
 from uuid import UUID
 
 from django.http import HttpResponse, JsonResponse
-from django.utils.http import content_disposition_header
-from drf_spectacular.utils import OpenApiParameter, extend_schema, inline_serializer
-from rest_framework import serializers
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework.request import Request
 
 from apps.core.api.base_views import PortaleAPIView
@@ -38,6 +36,7 @@ from apps.core.api.payload_validators import (
 from apps.core.api.risposta_miniatura import etag_noti, risposta_miniatura
 from apps.core.api.schema_da_contratto import Tipi, decimale, intero, schema_da_contratto, testo
 from apps.core.api.success_responses import success_response
+from apps.portale.api._comuni import scarico, schema_elenco, schema_oggetto
 from apps.portale.services.negozio_service import (
     CHIAVI_CONFERMA,
     CHIAVI_CONSEGNA,
@@ -56,25 +55,10 @@ _TIPI: Tipi = {
 }
 
 
-# Scopo: lo schema di una risposta che rende un oggetto composto dal DB.
-def _oggetto(nome: str) -> dict:
-    return {200: inline_serializer(name=nome, fields={"data": serializers.DictField()})}
-
-
-# Scopo: lo schema di un elenco, `{count, results}`.
-def _elenco(nome: str) -> dict:
-    return {200: inline_serializer(name=nome, fields={
-        "data": inline_serializer(name=f"{nome}Data", fields={
-            "count": serializers.IntegerField(),
-            "results": serializers.ListField(child=serializers.DictField()),
-        }),
-    })}
-
-
 class NegozioClientiView(PortaleAPIView):
     """GET dei clienti della veste per cui il negozio e' aperto."""
 
-    @extend_schema(responses=_elenco("NegozioClientiResponse"))
+    @extend_schema(responses=schema_elenco("NegozioClientiResponse"))
     def get(self, request: Request) -> JsonResponse:
         return success_response(NegozioService().list_clienti())
 
@@ -82,7 +66,7 @@ class NegozioClientiView(PortaleAPIView):
 class NegozioCategorieView(PortaleAPIView):
     """GET delle categorie con almeno un articolo in vista."""
 
-    @extend_schema(responses=_elenco("NegozioCategorieResponse"))
+    @extend_schema(responses=schema_elenco("NegozioCategorieResponse"))
     def get(self, request: Request, cliente_id: int) -> JsonResponse:
         return success_response(NegozioService().list_categorie(cliente_id))
 
@@ -99,7 +83,7 @@ class NegozioCatalogoView(PortaleAPIView):
             OpenApiParameter(name="categoria_id", type=int, required=False),
             *parametri_finestra(),
         ],
-        responses=_elenco("NegozioCatalogoResponse"),
+        responses=schema_elenco("NegozioCatalogoResponse"),
     )
     def get(self, request: Request, cliente_id: int) -> JsonResponse:
         qp = request.query_params
@@ -115,7 +99,7 @@ class NegozioCatalogoView(PortaleAPIView):
 class NegozioArticoloView(PortaleAPIView):
     """GET della scheda di un articolo."""
 
-    @extend_schema(responses=_oggetto("NegozioArticoloResponse"))
+    @extend_schema(responses=schema_oggetto("NegozioArticoloResponse"))
     def get(self, request: Request, cliente_id: int, articolo_id: UUID) -> JsonResponse:
         return success_response(NegozioService().get_articolo(cliente_id, str(articolo_id)))
 
@@ -123,7 +107,7 @@ class NegozioArticoloView(PortaleAPIView):
 class NegozioIndirizziConsegnaView(PortaleAPIView):
     """GET degli indirizzi fra cui scegliere la consegna."""
 
-    @extend_schema(responses=_elenco("NegozioIndirizziConsegnaResponse"))
+    @extend_schema(responses=schema_elenco("NegozioIndirizziConsegnaResponse"))
     def get(self, request: Request, cliente_id: int) -> JsonResponse:
         return success_response(NegozioService().list_indirizzi_consegna(cliente_id))
 
@@ -131,7 +115,7 @@ class NegozioIndirizziConsegnaView(PortaleAPIView):
 class NegozioCarrelloView(PortaleAPIView):
     """GET del carrello aperto del cliente."""
 
-    @extend_schema(responses=_oggetto("NegozioCarrelloResponse"))
+    @extend_schema(responses=schema_oggetto("NegozioCarrelloResponse"))
     def get(self, request: Request, cliente_id: int) -> JsonResponse:
         return success_response(NegozioService().get_carrello(cliente_id))
 
@@ -143,7 +127,7 @@ class NegozioCarrelloArticoloView(PortaleAPIView):
         request=schema_da_contratto(
             "NegozioCarrelloMettiRequest", CHIAVI_METTI, tipi=_TIPI, obbligatorie=("quantita",),
         ),
-        responses=_oggetto("NegozioCarrelloMettiResponse"),
+        responses=schema_oggetto("NegozioCarrelloMettiResponse"),
     )
     def put(self, request: Request, cliente_id: int, articolo_id: UUID) -> JsonResponse:
         return success_response(
@@ -159,7 +143,7 @@ class NegozioCarrelloConsegnaView(PortaleAPIView):
             "NegozioCarrelloConsegnaRequest", CHIAVI_CONSEGNA, tipi=_TIPI,
             obbligatorie=CHIAVI_CONSEGNA,
         ),
-        responses=_oggetto("NegozioCarrelloConsegnaResponse"),
+        responses=schema_oggetto("NegozioCarrelloConsegnaResponse"),
     )
     def put(self, request: Request, cliente_id: int) -> JsonResponse:
         return success_response(
@@ -170,7 +154,7 @@ class NegozioCarrelloConsegnaView(PortaleAPIView):
 class NegozioCarrelloChiediPrezzoView(PortaleAPIView):
     """POST della richiesta di prezzo di una riga."""
 
-    @extend_schema(request=None, responses=_oggetto("NegozioCarrelloChiediPrezzoResponse"))
+    @extend_schema(request=None, responses=schema_oggetto("NegozioCarrelloChiediPrezzoResponse"))
     def post(self, request: Request, cliente_id: int, riga_id: int) -> JsonResponse:
         return handle_post_json(
             request, handler=lambda _corpo: NegozioService().chiedi_prezzo(cliente_id, riga_id),
@@ -185,7 +169,7 @@ class NegozioCarrelloConfermaView(PortaleAPIView):
             "NegozioCarrelloConfermaRequest", CHIAVI_CONFERMA, tipi=_TIPI,
             obbligatorie=CHIAVI_CONFERMA,
         ),
-        responses=_oggetto("NegozioCarrelloConfermaResponse"),
+        responses=schema_oggetto("NegozioCarrelloConfermaResponse"),
     )
     def post(self, request: Request, cliente_id: int) -> JsonResponse:
         return handle_post_json(
@@ -209,7 +193,7 @@ class NegozioOrdiniView(PortaleAPIView):
             ),
             *parametri_finestra(),
         ],
-        responses=_elenco("NegozioOrdiniResponse"),
+        responses=schema_elenco("NegozioOrdiniResponse"),
     )
     def get(self, request: Request) -> JsonResponse:
         qp = request.query_params
@@ -224,21 +208,9 @@ class NegozioOrdiniView(PortaleAPIView):
 class NegozioOrdineView(PortaleAPIView):
     """GET del dettaglio di un ordine."""
 
-    @extend_schema(responses=_oggetto("NegozioOrdineResponse"))
+    @extend_schema(responses=schema_oggetto("NegozioOrdineResponse"))
     def get(self, request: Request, ordine_id: int) -> JsonResponse:
         return success_response(NegozioService().get_ordine(ordine_id))
-
-
-# Scopo: la risposta di un file da scaricare, col nome che il DB gli ha dato.
-def _scarico(file: dict) -> HttpResponse:
-    risposta = HttpResponse(file["file_bytes"], content_type=file["mime_type"])
-    risposta["Content-Disposition"] = content_disposition_header(
-        as_attachment=True, filename=file["file_name"],
-    )
-    risposta["Content-Length"] = str(len(file["file_bytes"]))
-    # Il file e' del cliente: nessuna cache condivisa lo tiene.
-    risposta["Cache-Control"] = "private, no-store"
-    return risposta
 
 
 class NegozioOrdinePdfView(PortaleAPIView):
@@ -246,15 +218,7 @@ class NegozioOrdinePdfView(PortaleAPIView):
 
     @extend_schema(responses={200: bytes})
     def get(self, request: Request, ordine_id: int) -> HttpResponse:
-        return _scarico(NegozioService().ordine_pdf(ordine_id))
-
-
-class FatturaPdfView(PortaleAPIView):
-    """GET del PDF di una fattura del cliente, dopo l'invio allo SDI."""
-
-    @extend_schema(responses={200: bytes})
-    def get(self, request: Request, fattura_id: int) -> HttpResponse:
-        return _scarico(NegozioService().fattura_pdf(fattura_id))
+        return scarico(NegozioService().ordine_pdf(ordine_id))
 
 
 class NegozioImmagineView(PortaleAPIView):
@@ -281,7 +245,7 @@ class NegozioFornitureView(PortaleAPIView):
     """GET delle forniture della persona, anche a negozio chiuso: per ognuna
     la consegna abituale e la fatturazione."""
 
-    @extend_schema(responses=_elenco("NegozioFornitureResponse"))
+    @extend_schema(responses=schema_elenco("NegozioFornitureResponse"))
     def get(self, request: Request) -> JsonResponse:
         return success_response(NegozioService().list_forniture())
 
@@ -294,7 +258,7 @@ class NegozioConsegnaAbitualeView(PortaleAPIView):
             "NegozioConsegnaAbitualeRequest", CHIAVI_CONSEGNA, tipi=_TIPI,
             obbligatorie=CHIAVI_CONSEGNA,
         ),
-        responses=_oggetto("NegozioConsegnaAbitualeResponse"),
+        responses=schema_oggetto("NegozioConsegnaAbitualeResponse"),
     )
     def put(self, request: Request, cliente_id: int) -> JsonResponse:
         return success_response(

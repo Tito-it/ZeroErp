@@ -14,6 +14,7 @@ const VOCI = Object.freeze([
   { key: 'catalogo', icon: NAV_ICONS.NEGOZIO_CATALOGO, rotta: 'portale-home' },
   { key: 'ordini', icon: NAV_ICONS.NEGOZIO_ORDINI, rotta: 'portale-ordini' },
   { key: 'carrello', icon: NAV_ICONS.NEGOZIO_CARRELLO, rotta: 'portale-carrello' },
+  { key: 'fatture', icon: NAV_ICONS.AREA_FATTURE, rotta: 'portale-fatture' },
   { key: 'profile', icon: NAV_ICONS.PROFILO, rotta: 'portale-profile' },
 ])
 

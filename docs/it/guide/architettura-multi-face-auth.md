@@ -1,6 +1,6 @@
 # Guida — Architettura Multi-Face Auth
 
-> **Ultimo aggiornamento**: 31 dicembre 2026
+> **Ultimo aggiornamento**: 1 gennaio 2027
 >
 > **Destinatari**: sviluppatori database, backend, frontend e analisti funzionali
 >
@@ -511,6 +511,14 @@ Il negozio segue un'altra strada, per lo stesso fine: il cliente non legge listi
 passa da funzioni del database che decidono per lui che cosa può vedere. La veste e il suo perimetro li leggono dagli
 stessi GUC.
 
+Le **fatture del cliente** seguono la strada del negozio: totali, elenco, dettaglio, PDF e mail su richiesta passano da
+funzioni `shop.fn_*`, che rendono residui, scaduto e stato del pagamento già fatti. Le rotte sono sotto
+`/api/v1/portale/fatture/` e non chiedono il negozio aperto: la pagina serve anche a chi non lo ha.
+
+**Nessuna risposta dell'area clienti resta nella cache del browser.** La base `PortaleAPIView` mette
+`Cache-Control: private, no-store` su ogni risposta che non dichiara una cache sua: portano documenti del cliente, e
+il computer può non essere suo. Le immagini dichiarano la loro (`private, no-cache`, con l'`ETag`).
+
 ### 7.3 Login per porta
 
 Un `auth_user` può avere più vesti attive. Al login **la porta** decide quali vesti si possono usare (non
@@ -892,7 +900,7 @@ cliente attiva l'accesso ed entra dalla porta di quell'azienda.
 
 **Non ancora costruito:**
 
-* le altre **API di dominio** del portale (fatture visibili al cliente, ordini del fornitore, ricevute): chiedono
+* le altre **API di dominio** del portale (ordini del fornitore, ricevute): chiedono
   decisioni di design (quali dati esporre) e si affronteranno quando servirà. Non chiedono di rifare l'auth: si
   aggiungono endpoint sotto `/api/v1/portale/`, sulla loro base;
 * la **RLS del fornitore sui documenti**: le policy su `acquisti.ordini` e `acquisti.ddt` ci sono, la RLS su quelle

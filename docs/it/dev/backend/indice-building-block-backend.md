@@ -1,6 +1,6 @@
 # Indice — Catalogo Building Block — Backend
 
-> **Ultimo aggiornamento**: 30 dicembre 2026
+> **Ultimo aggiornamento**: 1 gennaio 2027
 >
 > ⛔ **File generato: non si modifica a mano.** Si corregge
 > [catalogo-building-block-backend.md](catalogo-building-block-backend.md) e si rigenera con
