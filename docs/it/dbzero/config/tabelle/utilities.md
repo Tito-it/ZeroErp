@@ -15,6 +15,7 @@
 | richiede_pdp | boolean | NO | false |
 | arrotondamento_importi_dec | smallint | NO | 2 |
 | metodo_arrotondamento_importi | character varying | NO | 'HALF_UP'::character varying |
+| supportato | boolean | NO | false |
 
 ## 🔒 Vincoli
 | Tipo | Nome | Colonne |

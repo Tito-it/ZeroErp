@@ -1,0 +1,86 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2027 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# I PROCESSI DI UN BUSINESS SENZA LA REGOLA DI RIPRESA
+#   vendite.fn_pipeline_processi_senza_policy
+#   Brief: brief-db-be-fe-business-pronto §8.2 (voce 5).
+#
+# ── CHE COSA ─────────────────────────────────────────────────────
+#   Un passo della fatturazione scritto per un business
+#   (vendite.fatturazione_pipeline con l'utility valorizzata) vince sul passo
+#   comune, e niente lega i processi che nomina alle loro regole di ripresa
+#   (vendite.fatturazione_pipeline_task_policy). Il processo senza regola
+#   non ferma il lotto: l'orchestratore lo esegue senza registrarne la corsa, e
+#   al rilancio non sa se saltarlo o riprenderlo. Nessuno lo segnala.
+#   Questo lettore li elenca prima, per la lettura «questo business e' pronto?».
+#
+# ── LA REGOLA NON SI RISCRIVE ────────────────────────────────────
+#   «La regola c'e'» lo dice vendite.fn_lookup_pipeline_task_policy (20261230-48),
+#   lo stesso lettore di chi esegue: qui si chiama.
+#
+# ── ROLLBACK ─────────────────────────────────────────────────────
+#   Toglie la funzione.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/vendite/20261230-51-create-fn-pipeline-processi-senza-policy-mctit.yaml
+
+  - changeSet:
+      id: 20261230-51-create-fn-pipeline-processi-senza-policy
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        vendite.fn_pipeline_processi_senza_policy: i processi dei passi di fatturazione scritti per un
+        business che non hanno la regola di ripresa. Brief: brief-db-be-fe-business-pronto §8.2.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_pipeline_processi_senza_policy(
+                  p_utility_id vendite.fatturazione_pipeline.utility_id%TYPE)
+              RETURNS TABLE(
+                  pipeline_id vendite.fatturazione_pipeline.id%TYPE,
+                  task_code   vendite.fatturazione_pipeline_task_policy.task_code%TYPE)
+              LANGUAGE sql
+              STABLE
+              SECURITY INVOKER
+              AS $function$
+                  -- Solo i passi ACCESI scritti per questa utility: il passo comune
+                  -- (utility vuota) e' dell'installazione, non del business.
+                  -- `processi` e' un elenco di {fase, task, params}: conta il nome del
+                  -- processo, una volta per passo. Un valore che non e' un elenco non ha
+                  -- processi.
+                  SELECT fp.id, t.task_code
+                    FROM vendite.fatturazione_pipeline fp
+                   CROSS JOIN LATERAL (
+                          SELECT DISTINCT (e.elemento ->> 'task')::varchar AS task_code
+                            FROM jsonb_array_elements(
+                                     CASE WHEN jsonb_typeof(fp.processi) = 'array'
+                                          THEN fp.processi ELSE '[]'::jsonb END) AS e(elemento)
+                           WHERE e.elemento ->> 'task' IS NOT NULL) t
+                   WHERE fp.attivo IS TRUE
+                     AND fp.utility_id = p_utility_id
+                     AND NOT EXISTS (
+                           SELECT 1
+                             FROM vendite.fn_lookup_pipeline_task_policy(fp.id, t.task_code))
+                   ORDER BY fp.id, t.task_code;
+              $function$;
+
+              COMMENT ON FUNCTION vendite.fn_pipeline_processi_senza_policy(
+                      vendite.fatturazione_pipeline.utility_id%TYPE) IS
+                  'LETTORE: i processi nominati dai passi di fatturazione accesi scritti per l''utility (vendite.fatturazione_pipeline.processi) che non hanno la regola di ripresa accesa: l''orchestratore li esegue senza registrarne la corsa, e a un rilancio non sa se saltarli o riprenderli. Una riga per passo e processo; nessuna riga se l''utility non ha passi suoi, o se e'' NULL. La regola la decide vendite.fn_lookup_pipeline_task_policy, chiamata e non riscritta. I passi comuni a tutte le utility non entrano. La chiama anagrafiche.fn_business_pronto. STABLE, LANGUAGE sql.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP FUNCTION IF EXISTS vendite.fn_pipeline_processi_senza_policy(
+                  vendite.fatturazione_pipeline.utility_id%TYPE);

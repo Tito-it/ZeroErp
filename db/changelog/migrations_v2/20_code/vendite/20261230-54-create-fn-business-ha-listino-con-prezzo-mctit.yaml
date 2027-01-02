@@ -1,0 +1,89 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2027 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# UN LISTINO CON UN PREZZO PER L'AZIENDA E IL BUSINESS
+#   vendite.fn_business_ha_listino_con_prezzo
+#   Brief: brief-db-be-fe-business-pronto §7.3, §8.2 (voce 6).
+#
+# ── CHE COSA ─────────────────────────────────────────────────────
+#   Un'azienda che ha acceso un business ma non ha un listino da cui prendere
+#   un prezzo non viene fermata da nessuno: scopre il buco alla prima riga
+#   dell'ordine. E' l'unica voce della lettura «questo business e' pronto?»
+#   che nessun guard dice gia': la regola nasce qui, ed e' un avviso.
+#
+# ── LA REGOLA ────────────────────────────────────────────────────
+#   C'e' un prezzo se un listino acceso dell'azienda e dell'utility ha una
+#   versione in vigore oggi con almeno un articolo. «In vigore» e «gli
+#   articoli della versione» non si riscrivono: li dicono
+#   vendite.fn_listino_versione_in_vigore e vendite.fn_espandi_listino_versione,
+#   gli stessi lettori di chi compone il documento.
+#
+#   INVOKER: i listini hanno RLS, e chi chiama vede quelli delle sue aziende.
+#
+# ── ROLLBACK ─────────────────────────────────────────────────────
+#   Toglie la funzione.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/vendite/20261230-54-create-fn-business-ha-listino-con-prezzo-mctit.yaml
+
+  - changeSet:
+      id: 20261230-54-create-fn-business-ha-listino-con-prezzo
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        vendite.fn_business_ha_listino_con_prezzo: l'azienda ha, per l'utility, un listino acceso con una
+        versione in vigore oggi e almeno un articolo. Brief: brief-db-be-fe-business-pronto §8.2.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_business_ha_listino_con_prezzo(
+                  p_emittente_soggetto_ruolo_id vendite.listini.emittente_soggetto_ruolo_id%TYPE,
+                  p_utility_id                  vendite.listini.utility_id%TYPE)
+              -- un si' o un no: nessuna colonna dietro
+              RETURNS boolean
+              LANGUAGE sql
+              STABLE
+              SECURITY INVOKER
+              AS $function$
+                  -- Listino acceso dell'azienda e dell'utility, con la versione in vigore
+                  -- oggi (al piu' una per listino) e almeno un articolo dentro.
+                  -- La variazione non conta: qui si chiede se un prezzo c'e', non quanto.
+                  SELECT EXISTS (
+                      SELECT 1
+                        FROM vendite.listini l
+                       CROSS JOIN LATERAL (
+                              SELECT vendite.fn_listino_versione_in_vigore(
+                                         l.id, script.fn_data_operativa()) AS versione_id) v
+                       WHERE l.emittente_soggetto_ruolo_id = p_emittente_soggetto_ruolo_id
+                         AND l.utility_id                  = p_utility_id
+                         AND l.attivo IS TRUE
+                         AND v.versione_id IS NOT NULL
+                         AND EXISTS (
+                               SELECT 1
+                                 FROM vendite.fn_espandi_listino_versione(
+                                          v.versione_id, NULL, NULL))
+                  );
+              $function$;
+
+              COMMENT ON FUNCTION vendite.fn_business_ha_listino_con_prezzo(
+                      vendite.listini.emittente_soggetto_ruolo_id%TYPE,
+                      vendite.listini.utility_id%TYPE) IS
+                  'L''azienda ha un prezzo da cui partire per l''utility: true se un suo listino acceso di quell''utility ha una versione in vigore oggi (vendite.fn_listino_versione_in_vigore alla data operativa) con almeno un articolo (vendite.fn_espandi_listino_versione). Azienda o utility NULL: false. INVOKER: vede i listini che vede chi chiama. La chiama anagrafiche.fn_business_pronto, per l''avviso NESSUN_LISTINO_CON_PREZZO. STABLE, LANGUAGE sql, non STRICT.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP FUNCTION IF EXISTS vendite.fn_business_ha_listino_con_prezzo(
+                  vendite.listini.emittente_soggetto_ruolo_id%TYPE,
+                  vendite.listini.utility_id%TYPE);

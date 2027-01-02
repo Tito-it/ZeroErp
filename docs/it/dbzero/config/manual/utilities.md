@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `config.utilities`
 
-> **Ultimo aggiornamento**: 29 dicembre 2026
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
 > 👀 **Vedi anche**
 >
@@ -12,6 +12,7 @@
 >
 > Approfondimento funzioni:
 >
+> * [anagrafiche.fn_business_pronto](/dbzero/anagrafiche/funzioni/fn_business_pronto) — che cosa manca a un'azienda e a un suo business per la prima fattura
 > * [anagrafiche.fn_parametri_importo_utility](/dbzero/anagrafiche/funzioni/fn_parametri_importo_utility) — i parametri d'importo effettivi
 > * [config.trgfn_utilities_guard_pdp_su_aperta](/dbzero/config/funzioni/trgfn_utilities_guard_pdp_su_aperta) — quando il contatore non si può rendere obbligatorio
 >
@@ -58,6 +59,16 @@ Dice se quel business consegna in un punto fisico misurato (PDP).
 
 È il solo posto dove la regola è scritta: nessun controllo nomina i singoli business. Un'utility che un'azienda tiene
 aperta a chi si iscrive da sé non può passare ad «acceso», perché chi si iscrive non ha un contatore.
+
+---
+
+### La dichiarazione: `supportato`
+
+Dice che il percorso di quel business, dal cliente alla prima fattura, è coperto da una prova automatica. È una
+dichiarazione su ZeroErp, non sull'azienda, e non è una regola: un'utility non supportata si accende e si usa lo stesso.
+
+Nasce spenta, anche per un'utility creata dal pannello; il programma la accende solo su «Base». Si cambia dal pannello
+di configurazione.
 
 ---
 

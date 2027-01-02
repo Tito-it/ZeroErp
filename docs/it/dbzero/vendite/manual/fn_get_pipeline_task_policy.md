@@ -8,8 +8,8 @@ Restituisce la policy runtime attiva di un task pipeline (`annullabile`, `resume
 
 * `p_pipeline_id` obbligatorio (`> 0`)
 * `p_task_code` obbligatorio
-* cerca solo policy `attivo = true`
-* in assenza policy genera errore applicativo `scope=LOTTO`
+* la policy la cerca [vendite.fn_lookup_pipeline_task_policy](/dbzero/vendite/funzioni/fn_lookup_pipeline_task_policy), che guarda solo quella accesa
+* se manca o è spenta solleva `E_CONFIG_MANCANTE`
 
 ---
 
@@ -18,7 +18,7 @@ Restituisce la policy runtime attiva di un task pipeline (`annullabile`, `resume
 Una riga con:
 * `annullabile`
 * `resume_mode`
-* `attivo`
+* `attivo`, sempre vero: una policy spenta non si restituisce
 * `meta`
 
 ---

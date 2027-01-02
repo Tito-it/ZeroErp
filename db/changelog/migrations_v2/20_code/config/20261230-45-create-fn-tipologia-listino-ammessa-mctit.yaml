@@ -1,0 +1,77 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2027 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LA COPPIA UTILITY E TIPO DI LISTINO: IL PREDICATO
+#   config.fn_tipologia_listino_ammessa
+#   Brief: brief-db-be-fe-business-pronto §7.3, §8.1.
+#
+# ── CHE COSA ─────────────────────────────────────────────────────
+#   «Questa utility ammette questo tipo di listino» si leggeva in due corpi:
+#   il guard dei listini (vendite.trgfn_listini_guard_tipologia_utility) e la
+#   check delle righe di offerta e contratto (script.fn_check_riga_erogazione).
+#   Qui nasce la sede unica della domanda; le due funzioni la chiamano dai
+#   changeSet 20261230-46 e 20261230-47, e la lettura «questo business e'
+#   pronto?» la usa per dire che un business non ha nessun tipo ammesso.
+#
+# ── LA FORMA ─────────────────────────────────────────────────────
+#   LANGUAGE sql col corpo in stringa, STABLE, INVOKER: la matrice non ha RLS.
+#   Non STRICT: con un parametro NULL risponde false, come il predicato che
+#   sostituisce.
+#
+# ── ROLLBACK ─────────────────────────────────────────────────────
+#   Toglie la funzione. Va fatto dopo il rollback dei due chiamanti.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/config/20261230-45-create-fn-tipologia-listino-ammessa-mctit.yaml
+
+  - changeSet:
+      id: 20261230-45-create-fn-tipologia-listino-ammessa
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        config.fn_tipologia_listino_ammessa: sede unica della domanda «l'utility ammette questo
+        tipo di listino». Brief: brief-db-be-fe-business-pronto §7.3.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION config.fn_tipologia_listino_ammessa(
+                  p_utility_id   config.listini_tipologie_utilities.utility_id%TYPE,
+                  p_tipologia_id config.listini_tipologie_utilities.tipologia_id%TYPE)
+              -- un si' o un no: nessuna colonna dietro
+              RETURNS boolean
+              LANGUAGE sql
+              STABLE
+              SECURITY INVOKER
+              AS $function$
+                  -- Riga accesa = ammessa; nessuna riga = no; NULL = no.
+                  SELECT EXISTS (
+                      SELECT 1
+                        FROM config.listini_tipologie_utilities ltu
+                       WHERE ltu.utility_id   = p_utility_id
+                         AND ltu.tipologia_id = p_tipologia_id
+                         AND ltu.attivo
+                  );
+              $function$;
+
+              COMMENT ON FUNCTION config.fn_tipologia_listino_ammessa(
+                      config.listini_tipologie_utilities.utility_id%TYPE,
+                      config.listini_tipologie_utilities.tipologia_id%TYPE) IS
+                  'L''utility ammette il tipo di listino: true se config.listini_tipologie_utilities ha una riga accesa per la coppia. Nessuna riga, riga spenta, utility NULL o tipo NULL: false. Sede unica della domanda: la chiamano il guard dei listini (vendite.trgfn_listini_guard_tipologia_utility), la check delle righe di offerta e contratto (script.fn_check_riga_erogazione) e la lettura anagrafiche.fn_business_pronto. STABLE, LANGUAGE sql, non STRICT.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP FUNCTION IF EXISTS config.fn_tipologia_listino_ammessa(
+                  config.listini_tipologie_utilities.utility_id%TYPE,
+                  config.listini_tipologie_utilities.tipologia_id%TYPE);

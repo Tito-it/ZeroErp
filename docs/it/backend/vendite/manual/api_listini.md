@@ -189,7 +189,7 @@ Campi ammessi (tutti opzionali; almeno uno deve essere presente):
 
 - `codice` è immutabile a livello API (trigger DB `trg_listini_a10_protect_codice_upd` lo conferma).
 - `utility_id` e `tipologia_id` non possono essere inviati a `null`: se presenti nel payload devono essere interi positivi. Il cambio coppia è validato dal trigger DB `trg_listini_a10_guard_tipologia_utility_ins_upd` contro la matrice `config.listini_tipologie_utilities`.
-- ⚠️ Il guard ricontrolla la coppia ogni volta che una delle due chiavi è nel payload, anche con il valore di prima. Se il tipo è stato spento dopo la creazione del listino, chi corregge altri campi non le manda: altrimenti `E_LISTINO_TIPOLOGIA_UTILITY`.
+- Il guard giudica la coppia solo quando cambia. Un listino il cui tipo è stato spento dopo la creazione si corregge anche rimandando `utility_id` e `tipologia_id` di prima; spostarlo su una coppia non ammessa dà `E_LISTINO_TIPOLOGIA_UTILITY`.
 - La `PATCH` legge il corpo con `corpo_oggetto` (corpo non oggetto → `400 E_VALIDATION_INPUT`); una chiave fuori elenco → `400 E_VENDITE_VALIDATION`.
 - Se nessun campo supportato è presente nel payload, restituisce `400` `E_VENDITE_VALIDATION`.
 

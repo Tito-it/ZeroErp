@@ -1,0 +1,57 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2027 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL BUSINESS «SUPPORTATO»: CHI E' ACCESO DALL'INIZIO
+#   config.utilities.supportato
+#   Brief: brief-db-be-fe-business-pronto §8.5 (Q-BP-7, seguito).
+#
+# ── CHE COSA ─────────────────────────────────────────────────────
+#   Solo BASE, il commercio generico: e' il percorso che tutti i business
+#   condividono. Gli altri si accendono dal pannello, quando la prova del
+#   percorso li copre.
+#
+# ── PERCHE' UN UPDATE E NON IL MIRROR ────────────────────────────
+#   Un database ricostruito da zero prende il valore dal CSV
+#   (80_data/sql/config/utilities.csv), col caricatore 20250716-05. Su un
+#   database che c'e' gia' quel caricatore non riparte, e non si riancora:
+#   config.utilities si modifica dal pannello, e un mirror runOnChange
+#   riscriverebbe codice, descrizione e supportato scelti dall'installazione
+#   a ogni ritocco del file. Qui si scrive una volta la sola colonna nuova,
+#   appena nata, come fece 20260215-11 per richiede_pdp.
+#
+# ── ROLLBACK ─────────────────────────────────────────────────────
+#   Nessuno: la colonna la toglie il rollback di 20261230-44.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/80_data/changelog/20261230-56-set-supportato-utilities-mctit.yaml
+
+  - changeSet:
+      id: 20261230-56-set-supportato-utilities
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        config.utilities.supportato acceso sul business BASE. Brief: brief-db-be-fe-business-pronto §8.5.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              UPDATE config.utilities
+                 SET supportato = TRUE
+               WHERE codice_interno = 'BASE'
+                 AND supportato IS FALSE;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              -- La colonna la toglie il rollback di 20261230-44.
+              SELECT 1;

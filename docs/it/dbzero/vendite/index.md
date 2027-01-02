@@ -132,6 +132,7 @@ search:
 - [fn_blocca_sequenza_progressivo](funzioni/fn_blocca_sequenza_progressivo.md)
 - [fn_build_fattura_key](funzioni/fn_build_fattura_key.md) — (latest review 29-01-2026)   La funzione **`vendite.fn_build_fattura_key()`** costruisce la **chiave logica** di aggregazione documento a partire da una riga di `attivita_fatturabili`.
 - [fn_build_gruppo_fatturabile_key](funzioni/fn_build_gruppo_fatturabile_key.md) — Costruire la chiave del **gruppo fatturabile** di una riga di commessa. È l'**unica fonte di verità** della chiave: la usano sia l'elenco che l'operatore legge, sia i filtri che l'emissione applica. Se la forma cambiasse qui, cambierebbe ovunque insieme.
+- [fn_business_ha_listino_con_prezzo](funzioni/fn_business_ha_listino_con_prezzo.md)
 - [fn_calcola_data_documento](funzioni/fn_calcola_data_documento.md) — **Che data porta un documento emesso su questo registro?**
 - [fn_cambia_stato_commessa](funzioni/fn_cambia_stato_commessa.md)
 - [fn_cambia_stato_contratto](funzioni/fn_cambia_stato_contratto.md)
@@ -182,7 +183,7 @@ search:
 - [fn_contratto_righe_preview](funzioni/fn_contratto_righe_preview.md)
 - [fn_contratto_sovrapposto](funzioni/fn_contratto_sovrapposto.md) — `vendite.fn_contratto_sovrapposto(...)` risponde a una sola domanda, **senza modificare nulla**: *«per questo cliente/utility e in questo periodo esiste già un contratto attivo?»*. È il **rilevamento** del meccanismo generico di successione contratti (il "chiudi il vecchio e apri il nuovo").
 - [fn_contributo_arrotondamento](funzioni/fn_contributo_arrotondamento.md) — Dice quanto una fattura ha chiesto in più o in meno del dovuto per effetto dell'arrotondamento: precedente più attuale. È positivo se ha chiesto di più, negativo se ha chiesto di meno; un importo vuoto vale zero.
-- [fn_coppie_fattura_scoperte](funzioni/fn_coppie_fattura_scoperte.md) — (18-10-2026 — R-BE-14, decisioni D-14a … D-14d di Tid, `brief-db-processi-accensione-per-ambiente` §6.14)
+- [fn_coppie_fattura_scoperte](funzioni/fn_coppie_fattura_scoperte.md) — **I documenti fiscali che un emittente non saprebbe numerare.** Per ogni emittente attivo, o per quello indicato, restituisce le coppie (tipo documento, natura) per cui non c'è un registro delle fatture: quelle su cui l'emissione si fermerebbe con «registro non risolto».
 - [fn_correzione_riprendi_attivita](funzioni/fn_correzione_riprendi_attivita.md)
 - [fn_crea_famiglia_documento](funzioni/fn_crea_famiglia_documento.md) — *(rev 2026-09-01 — funzione nata il 2026-09-01)*
 - [fn_crea_revisione_offerta](funzioni/fn_crea_revisione_offerta.md) — (rev 2026-05-25; ultima revisione 2026-12-01)
@@ -231,6 +232,7 @@ search:
 - [fn_esito_gruppi_giro](funzioni/fn_esito_gruppi_giro.md) — (latest review 15-08-2026)
 - [fn_espandi_listino_versione](funzioni/fn_espandi_listino_versione.md)
 - [fn_fail_lotto_task_run](funzioni/fn_fail_lotto_task_run.md) — Chiude un task run in errore impostando `task_stato = ERRORE`, codice e messaggio.
+- [fn_famiglie_senza_registro](funzioni/fn_famiglie_senza_registro.md)
 - [fn_fattura_incoerenze](funzioni/fn_fattura_incoerenze.md)
 - [fn_fattura_inviata_sdi](funzioni/fn_fattura_inviata_sdi.md) — Dice se una fattura è stata **inviata** al Sistema di Interscambio. È la sede unica di questa regola.
 - [fn_fattura_origini](funzioni/fn_fattura_origini.md) — **I documenti a monte che una fattura cita**: la bolla, l'ordine, il contratto, l'offerta, il preventivo; per una nota di credito anche la fattura che corregge e il reso. Sono tutte sorgenti, di tipo diverso: una regola sola per ogni documento. Non la commessa, che per il cliente è un contenitore interno. La stampa e il dettaglio della fattura leggono la stessa risposta.
@@ -311,6 +313,7 @@ search:
 - [fn_log_event](funzioni/fn_log_event.md) — `vendite.fn_log_event` fornisce un entrypoint unico (DB) per registrare eventi append-only in `vendite.event_log`, sia da servizi Python sia da funzioni SQL.
 - [fn_log_lotto_esito_fatture](funzioni/fn_log_lotto_esito_fatture.md) — (latest review 29-01-2026)   La funzione **`vendite.fn_log_lotto_esito_fatture()`** registra un log di esito lotto dedotto dai log fatture associate al lotto.
 - [fn_log_pipeline_fase](funzioni/fn_log_pipeline_fase.md) — (latest review 2026-09-08)   La funzione **`vendite.fn_log_pipeline_fase()`** inserisce un record nel log del lotto per registrare l’avanzamento (fase) della pipeline.
+- [fn_lookup_pipeline_task_policy](funzioni/fn_lookup_pipeline_task_policy.md)
 - [fn_lookup_registro_documento](funzioni/fn_lookup_registro_documento.md) — (latest review 31-08-2026)
 - [fn_lookup_registro_id](funzioni/fn_lookup_registro_id.md) — **Cercare il sezionale di numerazione, e basta.**
 - [fn_lotto_da_emit_batch](funzioni/fn_lotto_da_emit_batch.md) — (latest review 12-09-2026)
@@ -338,6 +341,7 @@ search:
 - [fn_ordine_riga_spedita](funzioni/fn_ordine_riga_spedita.md)
 - [fn_origine_prezzo_ammessa](funzioni/fn_origine_prezzo_ammessa.md)
 - [fn_partite_merce](funzioni/fn_partite_merce.md) — `vendite.fn_partite_merce` è **il conto della merce** — lo stesso di [`vw_partite_merce`](/dbzero/vendite/views/vw_partite_merce), che ne è la proiezione senza filtro — calcolato **per i documenti che si chiedono**, non per tutti.
+- [fn_pipeline_processi_senza_policy](funzioni/fn_pipeline_processi_senza_policy.md)
 - [fn_popola_fatture_rettifiche](funzioni/fn_popola_fatture_rettifiche.md) — (rev 2026-08-18)
 - [fn_porta_correzione_fattura_aperta](funzioni/fn_porta_correzione_fattura_aperta.md)
 - [fn_porta_recupero_numeri_aperta](funzioni/fn_porta_recupero_numeri_aperta.md)
@@ -516,7 +520,7 @@ search:
 - [trgfn_fondi_source_guard_transizione](funzioni/trgfn_fondi_source_guard_transizione.md) — (latest review 22-08-2026)
 - [trgfn_guard_fatturazione_immediata_immutabile](funzioni/trgfn_guard_fatturazione_immediata_immutabile.md) — Impedisce la modifica di `fatturazione_immediata` su un documento che sta in una commessa **aperta**. È montata su preventivi, ordini, contratti e bolle di vendita.
 - [trgfn_listini_guard_spegnimento_storia](funzioni/trgfn_listini_guard_spegnimento_storia.md) — (rev 2026-10-22, decisione di Tid del 2026-10-21)
-- [trgfn_listini_guard_tipologia_utility](funzioni/trgfn_listini_guard_tipologia_utility.md) — Guard defense-in-depth: verifica che la coppia `(utility_id, tipologia_id)` su `vendite.listini` sia ammessa dalla matrice `config.listini_tipologie_utilities` con `attivo = true`.
+- [trgfn_listini_guard_tipologia_utility](funzioni/trgfn_listini_guard_tipologia_utility.md) — Un listino nasce, o cambia utility e tipo, solo su una coppia che l'utility ammette. La coppia la giudica [config.fn_tipologia_listino_ammessa](/dbzero/config/funzioni/fn_tipologia_listino_ammessa), la stessa che usano le righe di offerta e di contratto.
 - [trgfn_listini_kit_guard](funzioni/trgfn_listini_kit_guard.md)
 - [trgfn_listini_righe_comp_guard_immutabilita_v5](funzioni/trgfn_listini_righe_comp_guard_immutabilita_v5.md)
 - [trgfn_listini_righe_guard_stato](funzioni/trgfn_listini_righe_guard_stato.md) — Il guard delle righe di listino secondo lo stato della versione: **le righe si scrivono solo in bozza**. La regola non sta qui: sta in [`script.fn_check_listino_riga_scrivibile`](/dbzero/script/manual/fn_check_listino_riga_scrivibile), e il guard ne solleva il primo motivo (`script.fn_raise_primo_motivo_se_presente`). Le stesse risposte le danno le superfici che il frontend legge, quindi il pulsante e l'errore non possono dire due cose diverse (linee guida SQL §12.5.2).

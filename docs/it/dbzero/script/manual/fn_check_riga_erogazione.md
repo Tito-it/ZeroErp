@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_check_riga_erogazione`
 
-> **Ultimo aggiornamento**: 21 dicembre 2026
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
 > 👀 **Vedi anche**
 >
@@ -13,6 +13,7 @@
 >
 > Approfondimento funzioni:
 >
+> * [config.fn_tipologia_listino_ammessa](/dbzero/config/funzioni/fn_tipologia_listino_ammessa) — l'utility ammette la tipologia dell'articolo: il primo motivo
 > * [vendite.fn_articolo_erogazioni](/dbzero/vendite/funzioni/fn_articolo_erogazioni) — le combinazioni che l'articolo ammette: il perimetro
 > * [script.trgfn_righe_guard_erogazione_perimetro](/dbzero/script/funzioni/trgfn_righe_guard_erogazione_perimetro) — il guard che ne solleva il primo motivo
 > * [vendite.fn_documento_riga_erogazioni](/dbzero/vendite/funzioni/fn_documento_riga_erogazioni) — la lista del form: chiama la stessa check, senza sollevare

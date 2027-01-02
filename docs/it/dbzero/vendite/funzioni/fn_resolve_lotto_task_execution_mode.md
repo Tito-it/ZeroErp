@@ -17,7 +17,8 @@ CREATE OR REPLACE FUNCTION vendite.fn_resolve_lotto_task_execution_mode(p_lotto_
  LANGUAGE plpgsql
 AS $function$
 DECLARE
-    v_policy   vendite.fatturazione_pipeline_task_policy%ROWTYPE;
+    -- la riga del lookup: policy_id, annullabile, resume_mode, meta
+    v_policy   RECORD;
     v_last_run vendite.fatturazione_lotti_task_runs%ROWTYPE;
 BEGIN
     IF p_lotto_id IS NULL OR p_lotto_id <= 0 THEN
@@ -33,8 +34,10 @@ BEGIN
             jsonb_build_object('parametro', 'p_task_code', 'valore', p_task_code), NULL::uuid, 'p_task_code obbligatorio');
     END IF;
 
-    SELECT p.* INTO v_policy FROM vendite.fatturazione_pipeline_task_policy p
-     WHERE p.pipeline_id = p_pipeline_id AND p.task_code = p_task_code AND p.attivo IS TRUE;
+    -- La regola la cerca il lookup, che guarda solo quella accesa.
+    SELECT k.policy_id, k.annullabile, k.resume_mode, k.meta
+      INTO v_policy
+      FROM vendite.fn_lookup_pipeline_task_policy(p_pipeline_id, p_task_code) k;
 
     IF NOT FOUND THEN
         PERFORM script.fn_log_and_raise_error('vendite', 'fn_resolve_lotto_task_execution_mode', 'E_CONFIG_MANCANTE',
@@ -56,9 +59,8 @@ BEGIN
     RETURN QUERY SELECT
         CASE WHEN v_last_run.task_stato = 'COMPLETATO' THEN 'SKIP'
              WHEN v_last_run.task_stato IN ('IN_ESECUZIONE', 'ERRORE') THEN
-                 -- rev 2026-09-12: RESUME_STEP e' RITIRATO (00_schema/20260912-32).
-                 --   Era trattato identico a RESUME_TASK e nessuno lo implementava;
-                 --   la «ripresa a livello di step» vive nell'orchestratore.
+                 -- La ripresa dentro il processo e' il solo modo RESUME: la
+                 --   ripresa a livello di passo vive nell'orchestratore.
                  CASE WHEN v_policy.resume_mode = 'RESUME_TASK' THEN 'RESUME' ELSE 'RESET_REQUIRED' END
              WHEN v_last_run.task_stato = 'ANNULLATO' THEN 'RUN' ELSE 'RUN' END::TEXT,
         v_policy.annullabile, v_policy.resume_mode, v_last_run.task_stato,
@@ -67,7 +69,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION vendite.fn_resolve_lotto_task_execution_mode(p_lotto_id bigint, p_pipeline_id bigint, p_stato_doc_fiscale_id bigint, p_task_code character varying)
-IS 'Decide PER TASK come il runner deve trattare un task dello step al (ri)lancio di un lotto, leggendo la policy attiva e l''ULTIMA corsa di quel task: nessuna corsa → RUN; COMPLETATO → SKIP; IN_ESECUZIONE/ERRORE → RESUME se resume_mode = RESUME_TASK, altrimenti RESET_REQUIRED; ANNULLATO → RUN. ⚠️ Risponde alla domanda che gli si fa, per task: la domanda «qualcosa a monte e'' stato eseguito in QUESTO giro?» la sa solo l''orchestratore, ed e'' li'' che vive la regola di catena (a valle di un task eseguito nessun task si salta — PipelineStepExecutor, 12-09-2026). Rev 2026-09-12: RESUME_STEP ritirato dal vocabolario (brief-db-rilancio-step-non-rivede-le-proprie-commesse §10.3).';
+IS 'Dice come trattare un processo di un passo quando un lotto parte o riparte, dalla sua regola di ripresa accesa (vendite.fn_lookup_pipeline_task_policy) e dalla sua ultima corsa (vendite.fatturazione_lotti_task_runs): nessuna corsa o ANNULLATO: RUN; COMPLETATO: SKIP; IN_ESECUZIONE o ERRORE: RESUME se resume_mode e'' RESUME_TASK, altrimenti RESET_REQUIRED. Regola mancante o spenta: E_CONFIG_MANCANTE. Lotto, pipeline o processo non validi: E_PARAMETRO_INVALIDO. Guarda un processo alla volta: se a monte qualcosa e'' stato rieseguito nello stesso giro lo sa solo l''orchestratore, che in quel caso non tiene conto dello SKIP.';
 ```
 
 </div>

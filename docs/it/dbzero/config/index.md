@@ -201,6 +201,7 @@ search:
 - [fn_sorgente_livelli](funzioni/fn_sorgente_livelli.md)
 - [fn_sorgente_tabella](funzioni/fn_sorgente_tabella.md)
 - [fn_spegni_token_pendenti](funzioni/fn_spegni_token_pendenti.md)
+- [fn_tipologia_listino_ammessa](funzioni/fn_tipologia_listino_ammessa.md)
 - [trgfn_area_model_relations_guard_un_livello](funzioni/trgfn_area_model_relations_guard_un_livello.md) — Guard `BEFORE INSERT OR UPDATE` (fase `a10`) di `config.area_model_relations`. Le relazioni fra oggetti hanno due livelli soli: la matrice dei permessi mostra un figlio accanto ai suoi padri, non un albero. Un oggetto che è figlio in una riga non può essere padre in un'altra, e viceversa.
 - [trgfn_comuni_protect_update](funzioni/trgfn_comuni_protect_update.md) — (latest review 29-12-25) Impedire la modifica dei campi chiave di `config.comuni` quando il comune e' gia' utilizzato nello stradario.
 - [trgfn_credenziali_guard_ultimo_super_admin](funzioni/trgfn_credenziali_guard_ultimo_super_admin.md) — (scritta il 25-09-2026)

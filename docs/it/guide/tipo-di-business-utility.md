@@ -1,6 +1,6 @@
 # Guida — L'utility: per quale tipo di business lavora l'azienda
 
-> **Ultimo aggiornamento**: 29 dicembre 2026
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
 > **Destinatari**: chi configura ZeroErp per un'azienda, analisti funzionali, sviluppatori. È la prima guida da
 > leggere per capire come lo stesso programma serve attività diverse
@@ -18,6 +18,8 @@
 > **Vedi anche** — funzioni e trigger DB:
 >
 > * [anagrafiche.fn_utilities_emittente](/dbzero/anagrafiche/funzioni/fn_utilities_emittente) — i business che un'azienda può attivare e quelli che gestisce
+> * [anagrafiche.fn_business_pronto](/dbzero/anagrafiche/funzioni/fn_business_pronto) — che cosa manca a un'azienda e a un suo business per la prima fattura
+> * [config.fn_tipologia_listino_ammessa](/dbzero/config/funzioni/fn_tipologia_listino_ammessa) — il business ammette quel tipo di listino
 > * [anagrafiche.fn_parametri_importo_utility](/dbzero/anagrafiche/funzioni/fn_parametri_importo_utility) — gli arrotondamenti effettivi per azienda e business
 > * [vendite.trgfn_listini_guard_tipologia_utility](/dbzero/vendite/funzioni/trgfn_listini_guard_tipologia_utility) — un listino nasce solo di un tipo ammesso per il suo business
 > * [config.trgfn_utilities_guard_pdp_su_aperta](/dbzero/config/funzioni/trgfn_utilities_guard_pdp_su_aperta) — un business aperto all'iscrizione non passa a chiedere il contatore
@@ -138,7 +140,7 @@ Un mobilificio vuole listini e registri suoi. Nell'ordine:
 | # | Che cosa | Dove | Se manca |
 | --- | --- | --- | --- |
 | 1 | La riga dell'utility: codice, descrizione, e se chiede il contatore | Pannello di configurazione | Il business non esiste |
-| 2 | I ruoli ammessi: almeno l'azienda che emette e il cliente | Matrice Utilities/Ruoli | Nessuno può trattarlo |
+| 2 | I ruoli ammessi: almeno l'azienda che emette e il cliente | Matrice Utilities/Ruoli | Senza il ruolo dell'azienda il business non si accende. Senza quello del cliente si accende, ma **sparisce dalla scelta** quando si crea un conto, e nessun messaggio lo dice |
 | 3 | I tipi di listino ammessi, per esempio prodotti e servizi | Matrice Utility/Tipi di listino, dal super admin | Non si può creare un listino |
 | 4 | Il business acceso sull'azienda | Scheda dell'emittente, dal super admin | Non si può creare un conto cliente |
 | 5 | Listini, registri e passi della fatturazione suoi | Solo dove servono diversi | Registri e passi usano quelli comuni; senza listino il programma non ha un prezzo da proporre |
@@ -148,6 +150,42 @@ prezzi, ma non se ne creano di nuovi, e gli articoli di quel tipo non entrano pi
 
 ⛔ Un business acceso su un'azienda **non si spegne**. Se è stato un errore si cancella, ma solo finché nessun conto e
 nessun documento lo usano.
+
+## Il business è pronto?
+
+Un business acceso non è ancora un business che arriva alla fattura. Che cosa manca lo dice una lettura sola,
+[anagrafiche.fn_business_pronto](/dbzero/anagrafiche/funzioni/fn_business_pronto): una riga per ogni azienda e per ogni
+business che l'azienda gestisce.
+
+**Un blocco** impedisce di arrivare alla fattura. Il business è pronto quando non ne ha nessuno:
+
+| Blocco | Che cosa succede se resta |
+| --- | --- |
+| Il ruolo cliente non è ammesso | Il business non si può scegliere creando il conto |
+| Nessun tipo di listino ammesso | Non nasce un listino, e nessun articolo entra in offerte e contratti |
+| La fattura non ha un registro | La fattura non si emette |
+| Un documento che porta alla fattura (ordine, bolla, commessa) non ha un registro acceso | Il documento non nasce |
+
+**Un avviso** non cambia la risposta: alla prima fattura si arriva lo stesso, ma c'è qualcosa da sistemare:
+
+| Avviso | Che cosa succede se resta |
+| --- | --- |
+| Nessun listino in vigore con almeno un articolo | Il prezzo si scrive a mano: il programma non ne ha uno da proporre |
+| Le note di credito o di debito non hanno un registro | La prima nota si ferma |
+| Il reso o la distinta di incasso non hanno un registro acceso | Il documento non nasce |
+| Un passo della fatturazione scritto per il business usa un processo senza la sua regola di ripresa | Il processo gira, ma la sua corsa non resta registrata: se il lotto si rilancia, il programma non sa se saltarlo o riprenderlo |
+
+I registri nascono con l'azienda: mancano solo se qualcuno li ha spenti o scollegati. Le aziende spente o ritirate non
+compaiono, perché non ci nasce più niente di nuovo.
+
+La lettura non ha regole sue: chiede a chi fermerebbe davvero l'operatore. L'unica eccezione è l'avviso del listino.
+
+### «Supportato» è un'altra cosa
+
+La colonna `supportato` di [config.utilities](/dbzero/config/tabelle/utilities) è una dichiarazione su **ZeroErp**, non
+sull'azienda: dice che il percorso di quel business, dal cliente alla prima fattura, è coperto da una prova automatica.
+Nasce accesa solo su `BASE`, e si cambia dal pannello di configurazione. Non vieta niente: un business non supportato si
+accende e si usa come gli altri.
 
 ## Quando la configurazione non basta
 
