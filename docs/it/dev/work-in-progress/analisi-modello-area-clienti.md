@@ -1,13 +1,13 @@
 # Analisi del modello — L'area clienti: una porta sola, l'iscrizione da sé, il documento scelto all'ordine
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-31
+## ⏭️ Chi riparte — aggiornato al 2027-01-02
 
 **Riparte: Tid, col collaudo a video (riga 1).** Il modello degli accessi è deciso e costruito su DB, backend e
 frontend: nessun team ha un giro aperto. Il **negozio** non sta più qui: ha la sua analisi,
 [analisi-negozio-area-clienti](analisi-negozio-area-clienti.md).
 
 ⭐ **2026-12-31** (sessione DB, su richiesta di Tid): le fatture nell'area clienti hanno il loro brief,
-[brief-area-clienti-fatture-e-saldi](brief-area-clienti-fatture-e-saldi.md). Il lavoro si segue lì: qui restano le decisioni
+[brief-area-clienti-fatture-e-saldi](../work-done/2027/brief-area-clienti-fatture-e-saldi.md). Il lavoro si segue lì: qui restano le decisioni
 già prese (§11.1). Leggendo ciò che esiste sono nate sette domande, D-F7 … D-F13: Tid le ha decise lo stesso giorno (valgono le
 proposte; gli ordini entrano nello stesso giro), e per D-F10 a video va la descrizione della modalità di
 pagamento, senza l'etichetta «Addebito» (§5 del brief).
@@ -40,7 +40,7 @@ nella storia di questo file (`git log`) e nei brief archiviati qui sotto.
 | 2 | team BE/FE | **D-M9 (b)**, il secondo fattore *proposto con forza* al privato che entra con email e password: non costruito e non ancora in un brief | §7 | — |
 | 3 | sessione DB | La doc manuale ancora ferma alle due vesti (classe C: si corregge quando il lavoro tocca l'oggetto): l'elenco al §5.2 | §5.2 | — |
 | 4 | Tid | **D-M6, seconda metà**: a che cosa si lega la ricevuta. Con lei si decide che cosa diventano la porta `/api/v1/shop/token/` e il guard della ricevuta | §7 | le ricevute, fuori dal pilota |
-| 5 | team BE/FE | **Le fatture nell'area clienti**: elenco, dettaglio, PDF, e che cosa resta da pagare. Disegno approvato e D-S3 decisa (Tid, 2026-12-29); non iniziate. Le decisioni sulla pagina, D-F1 … D-F6 (Tid, 2026-12-30). ⭐ Dal 2026-12-31 il piano è nel [brief delle fatture](brief-area-clienti-fatture-e-saldi.md) | §11.1 | il via di Tid al giro DB, poi R-F2, R-F3 e R-F4 dalla sessione DB. Lo scarico del PDF è scritto (R-14 del brief del negozio, §17: `shop.fn_fattura_pdf`, da applicare); la base dell'area clienti ([brief del negozio](brief-negozio-area-clienti.md) §5.1) |
+| ~~5~~ | — | ✅ **Le fatture nell'area clienti**: fatte, brief chiuso il 2027-01-02 ([brief delle fatture](../work-done/2027/brief-area-clienti-fatture-e-saldi.md)). Resta il collaudo a video ([copione](collaudo-in-app-fatturazione.md)) | §11.1 | — |
 | 6 | team BE/FE, sessione DB | I residui degli accessi | §11.2 | ciascuno il suo momento |
 | 7 | chi chiude | Archiviazione in `work-done/` | — | 1 … 6 |
 
@@ -367,7 +367,9 @@ archiviato lo stesso giorno, rilette sul codice. Il negozio e «I miei ordini» 
 
 ### 11.1 Le fatture nell'area clienti
 
-> ⭐ **Dal 2026-12-31 il lavoro si segue nel [brief delle fatture](brief-area-clienti-fatture-e-saldi.md).** Questa sezione
+> ✅ **Fatto: il brief è chiuso il 2027-01-02.**
+>
+> ⭐ **Dal 2026-12-31 il lavoro si segue nel [brief delle fatture](../work-done/2027/brief-area-clienti-fatture-e-saldi.md).** Questa sezione
 > resta la sede delle decisioni D-S3 e D-F1 … D-F6. ⚠️ R-F3 («le bozze vanno escluse») è precisata di là: anche la
 > fattura «emessa», non ancora numerata, va esclusa (§4, F-1), e la regola va nella policy (§6.2). Le scadenze del
 > cliente, che erano nel brief degli incassi, sono assorbite nello stesso brief.

@@ -10,7 +10,8 @@
 #
 # ⛔ QUI NON C'E' NESSUNA REGOLA. Permesso, perimetro, lucchetti e motivi li
 #    decide il verbo, nella sua prima riga. Tutte o nessuna: una fattura
-#    rifiutata ferma l'intera dichiarazione.
+#    rifiutata ferma l'intera dichiarazione. Sul lotto anche la SCELTA delle
+#    fatture e' del verbo (brief §10.8, D-F23): qui non si legge nessun elenco.
 
 from __future__ import annotations
 
@@ -33,6 +34,20 @@ class DichiaraInviataRepository:
                 "  FROM vendite.fn_dichiara_fatture_inviate(%s::bigint[]) d"
                 " ORDER BY d.fattura_id",
                 [fattura_ids],
+            )
+            return rows_to_list(cursor)
+
+    # Scopo: dichiara inviate le fatture del lotto che si possono ancora
+    #        dichiarare (`vendite.fn_dichiara_lotto_inviato`). Rende una riga
+    #        per fattura DICHIARATA ORA, con le stesse tre colonne: quelle
+    #        gia' inviate il verbo le salta, e qui non ci sono.
+    def dichiara_lotto(self, lotto_id: int) -> list[dict[str, Any]]:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT d.fattura_id, d.fattura_sdi_id, d.tentativo_num"
+                "  FROM vendite.fn_dichiara_lotto_inviato(%s::bigint) d"
+                " ORDER BY d.fattura_id",
+                [lotto_id],
             )
             return rows_to_list(cursor)
 

@@ -591,7 +591,7 @@
     attesa; `script.fn_sorgente_provenienza` e `script.fn_get_catasto_source_by_istanza` non hanno un pgTAP proprio.
 
 - **Residui di `work-done/2026/brief-db-be-residui-fattura-numerata.md`** [Tid] (ereditati il 2026-12-27 dalla chiusura): il collaudo a
-  video. Il codice è provato dai test, non a schermo:
+  video, dal 2027-01-02 nella parte III di `work-in-progress/collaudo-in-app-fatturazione.md`. Il codice è provato dai test, non a schermo:
   - **le testate uscite dal lotto** (§2.2): nella lista delle fatture non si vedono, l'interruttore «Mostra uscite dal lotto» dice quante
     sono e le mostra col segno; l'export segue la videata;
   - **«escludi dal giro»** su una fattura recuperata e già stampata (§1.2): il messaggio dice quante fatture sono uscite vuote;

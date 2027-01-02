@@ -12,7 +12,7 @@
 #        Per cambiare la classe di un codice si cambia il CATALOGO
 #        (`db/changelog/migrations_v2/80_data/sql/config/codici_errore.csv`) e si
 #        rigenera. Il commento sopra ogni voce e' la sua `note` a catalogo.
-# Note: ⚠️ Le voci sono 1564, di cui 168 RITIRATE. Un codice
+# Note: ⚠️ Le voci sono 1565, di cui 168 RITIRATE. Un codice
 #        ritirato resta qui e continua a risolvere, ed e' voluto: il diario
 #        (`dbops.error_log`) contiene le sue righe e devono restare leggibili.
 #        `obsoleto_dal` non e' `attivo = false`.
@@ -1471,6 +1471,8 @@ CLASSE_PER_CODICE: dict[str, str] = {
     # Ridondante rispetto al precedente per scelta del DB, e va tenuto: · guarda il NUMERO della fattura, non lo stato che dovrebbe implicarlo. · Cancellare una fattura numerata aprirebbe un buco nella numerazione.
     "E_LOTTO_FATTURE_NUMERATE": "CONFLITTO_STATO",
     "E_LOTTO_FATTURE_STATO_INCOERENTE": "CONFLITTO_STATO",
+    # script.fn_check_lotto_dichiarabile_inviato, letta da vendite.fn_dichiara_lotto_inviato e da script.fn_available_actions_lotto: nessuna fattura del lotto si puo' dichiarare inviata, perche' il lotto non ha fatture o sono gia' tutte inviate. «Gia' inviata» sul lotto non e' un rifiuto della singola fattura: il gesto la salta, e si ferma solo quando non resta niente. Nessun valore. Nasce il 2027-01-02 (brief-area-clienti-fatture-e-saldi §10.8, R-F5).
+    "E_LOTTO_NIENTE_DA_DICHIARARE_INVIATO": "CONFLITTO_STATO",
     # Precondizioni dei due verbi distruttivi del lotto (DB 2026-08-04, · changeSet 20260804-02..05): le due fn di mutazione sollevano ora il · codice del PRIMO motivo restituito dalle fn_check pure, al posto dei · generici E_PARAMETRO_INVALIDO / E_VALORE_MANCANTE. Sono le STESSE · fn_check da cui `script.fn_available_actions_lotto` ricava · `enabled`/`reasons`: se l'operatore vede l'errore, e` perche' ha · forzato un'azione che il drawer mostrava gia` disabilitata col motivo · — quindi conflitto di stato (409), non input malformato.
     "E_LOTTO_NON_ANNULLABILE": "CONFLITTO_STATO",
     # C-4: «Rendi definitive» su lotto non in EMESSA (gate fiscale I-7): · conflitto di stato (409), non un semplice bad-request.

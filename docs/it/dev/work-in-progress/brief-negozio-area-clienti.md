@@ -2328,7 +2328,7 @@ Gli ultimi due non hanno a che fare col negozio: sono test col calendario scritt
 
 ## 22. Le tre decisioni del §21.7: l'entità del carrello, il legame della richiesta di mail, il rubinetto (DB) — 2027-01-01
 
-I punti 2 e 3 toccano oggetti di [brief-area-clienti-fatture-e-saldi](brief-area-clienti-fatture-e-saldi.md): sono qui
+I punti 2 e 3 toccano oggetti di [brief-area-clienti-fatture-e-saldi](../work-done/2027/brief-area-clienti-fatture-e-saldi.md): sono qui
 perché Tid li ha decisi insieme al primo, e quel brief rimanda a questa sezione.
 
 ### 22.1 L'entità del carrello

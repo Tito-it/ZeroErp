@@ -18,13 +18,14 @@ import { MANAGE_ICONS } from './constants'
 import { ASPETTO_AZIONE, RIPIEGO, aspettoAzione } from './aspettoAzioni'
 
 // I verbi che il DB emette, dall'inventario del brief (§6.1 e §6.2): quindici
-// dalle matrici di transizione e cinque scritti nelle funzioni. Un verbo nuovo
+// dalle matrici di transizione e sei scritti nelle funzioni. Un verbo nuovo
 // a DB entra QUI e nella mappa, insieme.
 const VERBI_DB = [
   'annulla', 'accetta', 'conferma', 'emetti', 'spedisci', 'consegna', 'reso',
   'rifiuta', 'attiva', 'cessa', 'rendi_pronta', 'chiudi', 'riapri', 'numera',
   'riporta_a_draft',
   'ristampa', 'crea_revisione', 'push_commessa', 'push_contratto', 'genera_ordine',
+  'dichiara_inviate',
 ]
 
 // Le severity dei pulsanti PrimeVue che le barre sanno rendere.

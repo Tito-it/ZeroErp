@@ -217,6 +217,9 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
 - ⏳ **Agenda dell'operatore, calendario ed eventi** (`work-in-progress/collaudo-in-app-agenda-operatore-e-calendario.md`).
 - ⏳ **Titoli IVA**: la nota di credito che rende il plafond; in più il cambio di natura col titolo di un'altra azienda (§7-bis)
   (`work-in-progress/collaudo-in-app-titoli-iva-restituzione-plafond.md`).
+- ⏳ **Fatturazione**: «Dichiara inviata» su fattura e lotto, le fatture e i saldi nell'area clienti, la mail su richiesta; in più
+  i cinque passi ereditati della fattura numerata (`work-in-progress/collaudo-in-app-fatturazione.md`). Il lavoro è chiuso il
+  2027-01-02 in `work-done/2027/brief-area-clienti-fatture-e-saldi.md`.
 
 **Fermi o non iniziati**
 
@@ -229,17 +232,7 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
   (`work-done/2026/brief-db-accessi-area-clienti.md`) e la guida multi-face è sul modello nuovo (Tid, 2026-12-26).
   Restano il collaudo a video, la seconda metà di D-M6 (la ricevuta), D-M9 (b), il secondo fattore proposto al
   privato, senza brief, la doc manuale del DB ancora sulle due vesti (§5.2) e, passate qui il 2026-12-29 da
-  `sviluppo-multi-face-da-completare` (archiviato), le fatture nell'area clienti e i residui degli accessi (§11). Il negozio ne è uscito: voce qui sotto.
-- 📝 **L'area clienti: le fatture e che cosa resta da pagare** [DB, poi BE/FE] (`work-in-progress/brief-area-clienti-fatture-e-saldi.md`,
-  2026-12-31): elenco, dettaglio, saldi, PDF e mail su richiesta. Le decisioni sulla pagina sono prese (D-F1 … D-F6); il brief
-  assorbe le scadenze del cliente dal brief degli incassi (§3.3). Decise il 2026-12-31 le domande del §5 (il cliente vede la
-  fattura dall'invio allo SDI; la stessa regola di perimetro va nella policy, e gli ordini si allineano nello stesso giro).
-  Dopo la rilettura critica (§10, 2026-12-31) le domande D-F14 … D-F20 sono decise e Tid ha dato il via al
-  giro DB, sul piano a un giro DB e un giro BE/FE (§10.3). Prima metà del giro DB scritta e provata sullo scratch il
-  2026-12-31 (§10.5): il perimetro del cliente su fatture e ordini, il verbo «dichiara
-  inviata», la valuta della fattura obbligatoria (`20261230-28` … `-33`). Il 2027-01-01 Tid ha confermato il contratto
-  (§10.6) e la seconda metà è scritta e provata sullo scratch: le tre letture, la mail su richiesta, la postura,
-  il destinatario della bozza del processo (`20261230-34` … `-38`). Il giro DB è applicato e committato il 2027-01-01 (`/verifica-db` passata, pgTAP verdi come applicazione). Il giro BE/FE è scritto e provato lo stesso giorno (§10.7): rotte del cliente, terzo lavoro del processo delle mail, le pagine «Fatture», «Dichiara inviata» sulla fattura, doc e guida d'uso. Restano il collaudo a video, il pulsante «Dichiara inviate» sul lotto: il lato DB (R-F5, brief §10.8) è applicato e committato il 2027-01-02 (changeSet `20261230-41` … `-43`, `/verifica-db` passata, pgTAP verdi come applicazione); ora tocca al BE/FE (D-F23: il lotto dichiara le fatture ancora dichiarabili e salta le già inviate). Le scelte B-1 … B-7 sono confermate.
+  `sviluppo-multi-face-da-completare` (archiviato), i residui degli accessi (§11); le fatture nell'area clienti sono fatte. Il negozio ne è uscito: voce qui sotto.
 - 📝 **Il negozio dell'area clienti: catalogo col prezzo del cliente, carrello, ordine, import**
   (`work-in-progress/analisi-negozio-area-clienti.md`, Tid 2026-12-27; scorporata lo stesso giorno dal §10
   dell'analisi dell'area clienti): verificato e deciso nelle linee (sei decisioni, otto problemi del software),
