@@ -7,7 +7,8 @@ più niente: D-F23 è decisa il 2027-01-02, (b).** Il giro BE/FE
 è **scritto e provato** il 2027-01-01 (§10.7): le rotte del cliente, il terzo lavoro del processo delle mail, la
 cache, le due pagine «Fatture» con la voce nella barra, «Dichiara inviata» sulla fattura, la doc e la guida d'uso.
 **Manca un pezzo solo:** il pulsante «Dichiara inviate» sul **lotto**. La rotta c'è ed è provata; il pulsante aspetta
-che il database dica quando proporlo (§10.7, R-F5). Niente è committato.
+che il database dica quando proporlo (§10.7, R-F5). Il giro BE/FE è **committato** il 2027-01-02 (`20e72661d`, su
+`dev/backend-tid`), con «Mostra altre» col ricordo della posizione e «Torna su».
 Il giro DB è chiuso e applicato dal 2027-01-01 (§10.5); il piano in vigore è quello del §10.3.
 
 | # | Chi | Che cosa | Dove | Aspetta |
@@ -22,13 +23,14 @@ Il giro DB è chiuso e applicato dal 2027-01-01 (§10.5); il piano in vigore è 
 | 5 | team BE/FE | Le rotte e le pagine | §8, §10.7 | fatto il 2027-01-01, tranne il pulsante sul lotto |
 | 5-bis | Tid, poi sessione DB | R-F5: il lotto dice se si può dichiarare inviato, e che cosa fa con le fatture già inviate | §10.7 | **tocca alla sessione DB**: D-F23 decisa il 2027-01-02, (b) |
 | 5-ter | team BE/FE | Il pulsante «Dichiara inviate» sul lotto | §10.7 | la riga 5-bis |
-| 6 | Tid | Il collaudo a video (non aspetta il lotto) | §10.7, «Per il collaudo» | **tocca a lui** |
+| 6 | Tid | Il collaudo a video (non aspetta il lotto) | §10.7, «Per il collaudo» | **tocca a lui**; fatto il 2027-01-02 per gli elenchi («Mostra altre» col ricordo, «Torna su») |
 | 7 | chi chiude | Guide, guida d'uso, archiviazione in `work-done/` | §9 | 1 … 6 |
 
 **Decisioni aperte di Tid:** D-F22, trovata nel giro DB, che non ferma niente (§10.5, «Da decidere»). Chiuse:
 D-F7 … D-F21, D-F23 (il lotto: (b), 2027-01-02), P-1, S-1 … S-6, e le scelte B-1 … B-7 del giro BE/FE, confermate
 come sono il 2027-01-02 (§10.7).
-**Da committare:** tutto il giro BE/FE (§10.7 elenca i file), questo brief, `.codex/PROJECT_CONTEXT.md`.
+**Committato** il 2027-01-02 (`20e72661d`): tutto il giro BE/FE (§10.7 elenca i file), questo brief,
+`.codex/PROJECT_CONTEXT.md`. Da committare restano le sole righe di stato scritte dopo.
 
 ## 0. Il piano da percorrere
 
@@ -1002,7 +1004,8 @@ La suite intera non è stata lanciata: si lancia alla chiusura del brief.
   suo tetto (50.000) tronca con un avviso nel log. Su «tutte o nessuna» un elenco troncato dichiarerebbe una parte
   del lotto senza dirlo. La scelta delle fatture del lotto va nel database, con la risposta a D-F23.
 
-**Resta da fare:** R-F5 (sessione DB, con la regola (b) di D-F23), poi il pulsante sul lotto; il collaudo a video; alla
+**Resta da fare:** R-F5 (sessione DB, con la regola (b) di D-F23), poi il pulsante sul lotto; il collaudo a video (fatto il
+2027-01-02 per gli elenchi: «Mostra altre» col ricordo della posizione e «Torna su»); alla
 chiusura la suite intera, i rimandi del §9 e l'archiviazione.
 
 ---
